@@ -2,9 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { AppConfig } from '../../config/configuration';
-import { AuthModule } from '../auth/auth.module';
-import { CatalogoModule } from '../catalogo/catalogo.module';
+import { AuthModule } from '../auth';
+import { CatalogoModule } from '../catalogo';
 import { AdminNegociosController } from './controllers/admin-negocios.controller';
+import { NegociosController } from './controllers/negocios.controller';
 import { PagosWebhookController } from './controllers/pagos-webhook.controller';
 import { Negocio } from './entities/negocio.entity';
 import { Suscripcion } from './entities/suscripcion.entity';
@@ -27,7 +28,11 @@ import { SuscripcionesService } from './services/suscripciones.service';
     AuthModule,
     CatalogoModule,
   ],
-  controllers: [AdminNegociosController, PagosWebhookController],
+  controllers: [
+    AdminNegociosController,
+    NegociosController,
+    PagosWebhookController,
+  ],
   providers: [
     NegocioRepository,
     SuscripcionRepository,

@@ -7,6 +7,7 @@ import {
 import {
   Rol,
   type ActualizarNegocioPeticion,
+  type ActualizarNegocioPropioPeticion,
   type CategoriaPublica,
   type ContactoNegocio,
   type CrearNegocioPeticion,
@@ -116,6 +117,63 @@ export class NegociosService {
     );
 
     return NegocioDto.desde(fila, categoria);
+  }
+
+  /**
+   * PATCH /negocios/:id (E-21). Un negocio inexistente y uno ajeno responden
+   * el mismo 404 para no filtrar la existencia del recurso (B0105-12).
+   */
+  async actualizarPropio(
+    id: string,
+    usuarioId: string,
+    datos: ActualizarNegocioPropioPeticion,
+  ): Promise<NegocioDto> {
+    if (!UUID.test(id)) {
+      throw noEncontrado();
+    }
+
+    const existente = await this.negocios.buscarPorId(id);
+    if (!existente || existente.propietario_id !== usuarioId) {
+      throw noEncontrado();
+    }
+
+    const cambios: CambiosNegocio = {};
+    if (datos.nombre !== undefined) {
+      cambios.nombre = datos.nombre;
+    }
+    if (datos.contacto !== undefined) {
+      cambios.contacto = this.normalizarContacto(datos.contacto);
+    }
+
+    if (Object.keys(cambios).length === 0) {
+      throw datosInvalidos(
+        'cuerpo',
+        'Debe indicar al menos un campo para actualizar.',
+      );
+    }
+
+    const actualizado = await this.negocios.actualizar(id, cambios);
+    if (!actualizado) {
+      throw noEncontrado();
+    }
+
+    const categoria = await this.resolverCategoriaOpcional(
+      undefined,
+      actualizado,
+    );
+
+    this.logger.log(
+      {
+        bitacora: 'anfitriones',
+        accion: 'negocio.actualizar.propio',
+        usuarioId,
+        negocioId: actualizado.id,
+        campos: Object.keys(cambios),
+      },
+      NegociosService.name,
+    );
+
+    return NegocioDto.desde(actualizado, categoria);
   }
 
   private async buscarObligatorio(id: string): Promise<FilaNegocio> {

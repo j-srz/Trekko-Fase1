@@ -3,6 +3,7 @@
  * Otros módulos usan únicamente estos servicios; nunca repositories,
  * entities ni dto internos.
  */
+export { CatalogoModule } from './catalogo.module';
 export { CatalogoService } from './services/catalogo.service';
 export {
   AdminCatalogoService,

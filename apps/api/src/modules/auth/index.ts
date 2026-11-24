@@ -3,6 +3,7 @@
  * Otros módulos (gamificación, anfitriones) usan `otorgarRol`/`retirarRol`
  * desde aquí; nunca importan repositories, entities ni dto internos.
  */
+export { AuthModule } from './auth.module';
 export { AuthService } from './services/auth.service';
 export { UsuarioPublicoDto } from './dto/usuario-publico.dto';
 export {
