@@ -40,6 +40,7 @@ en `infra/docker/.env` (ignorado por git) o en los secretos de GitHub.
    apuntando al VPS y el puerto 80 abierto):
 
    ```sh
+   set -a; . infra/docker/.env; set +a   # carga DOMAIN y CERTBOT_EMAIL
    docker run --rm -p 80:80 \
      -v "$PWD/infra/nginx/certs:/etc/letsencrypt" \
      certbot/certbot certonly --standalone \
@@ -58,6 +59,7 @@ en `infra/docker/.env` (ignorado por git) o en los secretos de GitHub.
    docker compose -f infra/docker/docker-compose.prod.yml up -d --build
    docker compose -f infra/docker/docker-compose.prod.yml ps
    curl -fsS https://<dominio>/health
+   # En staging con certificado autofirmado: curl -kfsS https://localhost/health
    ```
 
    El `entrypoint.api.sh` aplica las migraciones con `MIGRATION_DATABASE_URL`
