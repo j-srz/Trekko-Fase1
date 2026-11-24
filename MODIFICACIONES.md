@@ -76,3 +76,18 @@
 - `infra/docker/docker-compose.dev.yml` (nombre de volumen explícito)
 - `MODIFICACIONES.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Fuera de paso: instrucciones para agentes.**
+
+## Qué se agregó o cambió
+- Se creó `AGENTS.md` en la raíz con el flujo spec-driven, comandos reales (`corepack pnpm`), operación de la BD local y trampas conocidas (test de "sin tablas" que caducará en DB-02, stack anterior detenido, versiones fijadas).
+
+## Motivo
+- No está definido en `docs/specs/`; se solicitó explícitamente para que futuras sesiones de OpenCode no repitan errores de entorno ni rompan el orden de los pasos.
+
+## Archivos afectados
+- `AGENTS.md` (nuevo), `MODIFICACIONES.md`
+
+
