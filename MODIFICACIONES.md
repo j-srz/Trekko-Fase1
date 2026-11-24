@@ -225,6 +225,21 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 3 / FRONT-01 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-01 tal cual, sin ajustes. `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y `main` se lleva a punta de `step/FRONT-01` con fast-forward, replicando el cierre de DB-01 y BACK-01.
+- Se abre `step/DB-02` (siguiente paso del tablero) sin tocar los artefactos de FRONT-01.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md` (estado del monorepo), `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
