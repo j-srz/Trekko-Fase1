@@ -200,6 +200,31 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 3 / FRONT-01 — Validación.**
+
+## Qué se agregó o cambió
+- **Verificación del workspace móvil:** `corepack pnpm --filter mobile typecheck` ✔, `lint` ✔ y `test` ✔ (**13 suites, 61 pruebas**), incluida la prueba que ejecuta el CLI de ESLint y demuestra que los imports prohibidos fallan y los permitidos en `services` pasan.
+- **Revalidación del api tras actualizar el lockfile:** `typecheck` ✔, `lint` ✔, `lint:arch` ✔ (66 módulos, 99 dependencias), `build` ✔.
+- **Bundle de producción:** `corepack pnpm exec expo export --platform android` ✔ genera `_expo/static/js/android/entry-*.hbc` (2.9 MB); confirma que Metro resuelve los alias `@/*`, el monorepo pnpm y `@expo/vector-icons`.
+- **Proyecto nativo:** `corepack pnpm exec expo prebuild --platform android --clean` ✔; `AndroidManifest.xml` declara `ACCESS_COARSE_LOCATION` y `ACCESS_FINE_LOCATION` y **no** `ACCESS_BACKGROUND_LOCATION`.
+- **Build Android (no completado, F0101-19).** Intentos y causa:
+  1. `gradlew :app:assembleDebug` → `Could not start '...\prefab_command.bat'` por los espacios en `Trekko - copia` (CreateProcess error=2).
+  2. `subst T:` + `-PreactNativeArchitectures=x86_64` → `CMAKE_OBJECT_PATH_MAX` (265 > 250) por la longitud de `.pnpm`.
+  3. Worktree corto `C:\trekko-f01` → `ninja: error: manifest 'build.ninja' still dirty after 100 tries`.
+  El emulador `Medium_Phone_API_37.0` sí arrancó (`sys.boot_completed=1`), Metro quedó sirviendo en `:8081` con `adb reverse` y se instaló NDK 27.1, Build-Tools 37 y CMake 3.22.1; aun así el APK no se generó.
+- **Limpieza:** se detuvieron Metro y el emulador, se eliminó el worktree `C:\trekko-f01` (con prefijo `\\?\` por rutas largas), se deshizo el `subst T:` y se borraron `apps/mobile/android` y `apps/mobile/dist` (ambos generados e ignorados por git).
+- **Criterios de aceptación:** contrastes ✔, lint de fronteras ✔ (probado), accesibilidad de los 8 componentes ✔, orden de las 4 pestañas ✔ (prueba) y app abierta en development build **pendiente** de un entorno con ruta corta sin espacios (F0101-19).
+
+## Motivo
+- Cerrar la validación con evidencia reproducible y distinguir con claridad los defectos de código (ninguno) de las limitaciones de la máquina.
+
+## Archivos afectados
+- `apps/mobile/android` y `apps/mobile/dist` (generados y eliminados; no versionados)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
