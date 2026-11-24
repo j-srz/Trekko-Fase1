@@ -1,9 +1,9 @@
-# CI de Trekko. `api` (BACK-01) valida lint, arquitectura, pruebas y build.
-# `mobile` (FRONT-01) valida lint, tipos y pruebas; el development build se
-# verifica localmente con `expo prebuild`/`expo run:android` (no hay EAS en CI).
+# CI de Trekko. `api` (BACK-01/BACK-07) valida lint, arquitectura, pruebas,
+# build y auditoría de dependencias de producción; `mobile` (FRONT-01) valida
+# lint, tipos y pruebas; `docker` valida que la imagen multi-etapa construye.
 # `test` del api incluye e2e contra PostgreSQL+PostGIS, por eso ese job levanta
 # un contenedor de servicio con la MISMA imagen que el entorno de desarrollo
-# (postgis/postgis:17-3.7). Decisión B0101-05 aprobada por el humano.
+# (postgis/postgis:17-3.7). Decisiones B0101-05 y B0107-04.
 
 name: CI
 
@@ -14,7 +14,7 @@ on:
 
 jobs:
   api:
-    name: API (lint, arquitectura, pruebas, build)
+    name: API (lint, arquitectura, pruebas, build, auditoría)
     runs-on: ubuntu-latest
 
     services:
@@ -45,6 +45,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Historial completo para que gitleaks revise todos los commits.
+          fetch-depth: 0
 
       - name: pnpm (desde packageManager)
         uses: pnpm/action-setup@v4
@@ -69,6 +72,40 @@ jobs:
 
       - name: Build
         run: pnpm --filter api build
+
+      # Gate de BACK-07: falla ante vulnerabilidades high/critical en
+      # dependencias de producción. Equivalente pnpm de `npm audit --omit=dev`
+      # (decisión B0107-04). Hoy: 0 high/critical.
+      - name: Auditoría de dependencias de producción
+        run: pnpm audit --prod --audit-level high
+
+      # A02 de QA-01: ningún secreto real en el árbol ni en el historial. Las
+      # credenciales desechables de pruebas están en la allowlist.
+      - name: Buscar secretos (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source /repo --config /repo/infra/gitleaks.toml --no-banner
+
+  docker:
+    name: Imagen Docker (build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir la imagen del api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          tags: trekko-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   mobile:
     name: Móvil (lint, tipos, pruebas)

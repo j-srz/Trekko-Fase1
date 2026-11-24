@@ -1,0 +1,17 @@
+# Configuración de gitleaks (BACK-07, QA-01 A02).
+#
+# Las únicas coincidencias del repositorio son credenciales desechables de
+# pruebas (apps/api/test/*.e2e-spec.ts) y placeholders de .env.example. No son
+# secretos reales: las pruebas las generan/usar solo contra trekko_test y el
+# ejemplo no contiene valores operativos.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Credenciales de prueba y placeholders, nunca secretos reales"
+paths = [
+  '''apps/api/test/.*\.e2e-spec\.ts''',
+  '''apps/api/\.env\.example''',
+  '''infra/docker/\.env\.prod\.example''',
+]
