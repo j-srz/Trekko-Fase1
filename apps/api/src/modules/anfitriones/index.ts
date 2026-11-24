@@ -1,6 +1,6 @@
 /**
- * API pública del módulo anfitriones.
- * Esqueleto BACK-01: sin exportaciones todavía; la lógica llega en BACK-05.
- * Regla 01 §2.2: otros módulos solo pueden importar desde este archivo.
+ * API pública del módulo anfitriones (01 §2.2 R1).
+ * Otros módulos usan únicamente estos servicios y eventos; nunca
+ * repositories, entities ni dto internos.
  */
-export {};
+export { AnfitrionesService } from './services/anfitriones.service';
