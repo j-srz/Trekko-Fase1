@@ -7,7 +7,7 @@
 #
 # Programar en el cron del host (ver infra/README.md):
 #   15 3 * * * BACKUP_PASSPHRASE_FILE=/etc/trekko/backup.pass \
-#     /opt/trekko/infra/scripts/backup.sh >> /var/log/trekko-backup.log 2>&1
+#     sh /opt/trekko/infra/scripts/backup.sh >> /var/log/trekko-backup.log 2>&1
 set -eu
 umask 077
 

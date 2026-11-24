@@ -33,6 +33,9 @@ en `infra/docker/.env` (ignorado por git) o en los secretos de GitHub.
    chmod 600 infra/docker/.env
    ```
 
+   Usa contraseñas **URL-safe** (`A-Z a-z 0-9 - _ . ~`): se insertan sin
+   codificación en `DATABASE_URL` y `MIGRATION_DATABASE_URL`.
+
 4. Emitir el certificado de Let's Encrypt (una sola vez, con el dominio ya
    apuntando al VPS y el puerto 80 abierto):
 

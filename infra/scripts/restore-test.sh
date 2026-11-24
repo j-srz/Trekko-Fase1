@@ -4,7 +4,7 @@
 #
 # Programar mensualmente en el cron del host (ver infra/README.md):
 #   30 4 1 * * BACKUP_PASSPHRASE_FILE=/etc/trekko/backup.pass \
-#     /opt/trekko/infra/scripts/restore-test.sh >> /var/log/trekko-restore.log 2>&1
+#     sh /opt/trekko/infra/scripts/restore-test.sh >> /var/log/trekko-restore.log 2>&1
 set -eu
 umask 077
 
