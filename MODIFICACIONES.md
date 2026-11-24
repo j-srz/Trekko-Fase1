@@ -441,3 +441,19 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 7 / BACK-03 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-03 tal cual, sin ajustes. `docs/PROGRESO.md` pasa a ?? (revisado por Humano) y `main` se lleva a punta de `step/BACK-03` con fast-forward, replicando el cierre de DB-01, BACK-01, FRONT-01, DB-02, DB-03 y BACK-02.
+- `AGENTS.md` refleja BACK-03 como aprobado y deja **BACK-05 (Portal de anfitriones)** como siguiente paso; la rama `step/BACK-05` se crea desde `main` y queda lista, sin iniciar su implementación.
+- No hubo ajustes de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana ? registro ? merge ? recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
