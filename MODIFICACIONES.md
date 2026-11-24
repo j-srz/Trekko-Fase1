@@ -384,4 +384,22 @@
 ## Archivos afectados
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 6 / BACK-02 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-02 tal cual, destacando la seguridad de tokens, la igualdad de tiempos de login y las pruebas e2e. `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y `main` se lleva a punta de `step/BACK-02` con fast-forward, replicando el cierre de DB-01, BACK-01, FRONT-01, DB-02 y DB-03.
+- `AGENTS.md` refleja BACK-02 como aprobado y deja **BACK-03 (Catálogo y POIs)** como siguiente paso; la rama `step/BACK-03` se crea desde `main` y queda lista, sin iniciar su implementación.
+- No hubo ajustes de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
 
