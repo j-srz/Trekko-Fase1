@@ -102,6 +102,29 @@
 | DB03-07 | `@types/bcrypt 6.0.0` como devDependency exacta del api | `bcrypt@6` no trae declaraciones propias y el `typecheck` strict falla con TS7016; no cambia el runtime (B0101-23 sigue válido) | Implementado |
 | DB03-08 | `seed:dev` usa `tsx` sobre `src/` y el CSV se resuelve con `__dirname`; el bloqueo de producción se aplica dentro de `ejecutarSeed()` | Un guard en script de shell no es portable ni cubre invocaciones programáticas; `tsx` ya es el runner de migraciones (DB01-11). `nest build` no copia el CSV a `dist`, pero el comando oficial del paso no usa `dist` | Implementado |
 
+## BACK-02 — Módulo de autenticación y perfiles (2026-11-24)
+
+| ID | Decisión | Motivo | Estado |
+|---|---|---|---|
+| B0102-01 | **Google Sign-In (tarea 10 / D-10) se omite en BACK-02** | La spec lo condiciona a autorización humana. Implementarlo exige `google-auth-library` y una variable nueva (`GOOGLE_CLIENT_ID`) no prevista en 01 §5; queda en Pendientes | Aprobado por el humano |
+| B0102-02 | `POST /auth/logout` responde **204 sin cuerpo** y es idempotente | El contrato no define payload de logout; 204 evita inventar una forma | Aprobado por el humano |
+| B0102-03 | Refresh inválido, expirado, revocado o reutilizado → **401 `NO_AUTENTICADO`**; `CREDENCIALES_INVALIDAS` queda solo para login | Un único código no revela si el token existió ni su estado | Aprobado por el humano |
+| B0102-04 | En login, `suspendida`/`bloqueada` → **403 `CUENTA_SUSPENDIDA` solo después de validar la contraseña** | Comprobar el estado antes permitiría enumerar correos; con contraseña mala se responde el 401 genérico | Aprobado por el humano |
+| B0102-05 | `GET /perfil`, `PATCH /perfil` y `POST /perfil/modo` devuelven **`UsuarioResumen` de CONTRATO_API_REST §4.1** | No inventar campos; `reputacion`/`puntos` llegarán con gamificación (FRONT-08/BACK-08) | Aprobado por el humano |
+| B0102-06 | `JwtStrategy` **consulta la cuenta en BD** en cada petición autenticada y usa sus `roles`/`modo_activo` actuales; si no existe → 401, si no está `activa` → 403 `CUENTA_SUSPENDIDA` | Una suspensión o cambio de rol aplica de inmediato; el access sigue siendo de 15 min pero no se confía en claims obsoletos | Aprobado por el humano |
+| B0102-07 | Validación de contraseña de registro por **bytes UTF-8 (8–72)**, no por caracteres | bcrypt trunca en 72 bytes; `@Length` de class-validator cuenta caracteres y aceptaría `ñ`/emoji que exceden el límite | Implementado |
+| B0102-08 | En login el DTO solo exige `password` de 1–256 caracteres; **nunca** 8–72 | Cualquier fallo de credenciales debe ser 401 genérico, no un 400 que delate reglas internas | Implementado |
+| B0102-09 | Se agrega `EstadoCuenta` a `@trekko/contracts` (valores 1:1 con `estado_cuenta`) y los tipos `ActualizarPerfilPeticion` y `PayloadAccessToken` | La entidad y la estrategia necesitan el enum/claim tipados; son tipos de auth y contracts solo permite agregarlos | Implementado |
+| B0102-10 | `LoginThrottleGuard` usa el **`ThrottlerStorage` global** con ventana fija de 60 s y clave `sha256(IP + correo normalizado)`; límite `LOGIN_THROTTLE_LIMIT` | Cumple el throttle propio por IP+correo sin un contador artesanal. El storage es en memoria: en varias instancias habría que usar Redis (BACK-07) | Implementado |
+| B0102-11 | Refresh = **32 bytes aleatorios base64url**; en BD solo `sha256`; familia por sesión; rotación atómica (`UPDATE` condicional + `INSERT` en una transacción) | Evita guardar el token en claro y carreras de rotación; si el `UPDATE` no afecta filas se revoca la familia | Implementado |
+| B0102-12 | El registro comprueba el correo antes de hashear y crea con **`ON CONFLICT (correo) DO NOTHING`** (sin lanzar `23505`) | Un `INSERT` fallido hacía que TypeORM registrara el hash bcrypt en sus parámetros de log, prohibido por BACK-02 §6. `ON CONFLICT` cubre también la carrera | Implementado |
+| B0102-13 | Los e2e corren contra `trekko_test` con correos `auth-e2e-*` y limpian en `afterAll`; el test de refresh verifica `revocado_en` en BD | Evita acumulación de filas y prueba la revocación de familia, no solo el 401 | Implementado |
+| B0102-14 | Se añade `@Publico()` al controlador efímero de `test/validacion.e2e-spec.ts` | El guard JWT ya es real; sin `@Publico()` los casos de validación recibirían 401 antes de los pipes. Es un ajuste exclusivamente de prueba (precedente DB02-04) | Implementado |
+| B0102-15 | Archivos extra al listado de estructura: `dto/usuario-publico.dto.ts` y `dto/respuesta-auth.dto.ts` | La spec exige exportar `UsuarioPublicoDto` y documentar en Swagger los esquemas de §4.1; el listado de `dto/` no nombra esos archivos | Implementado |
+| B0102-16 | `AuthService.otorgarRol/retirarRol` (y `UsuariosService`) **prohíben `admin`**; retirar el modo activo cambia a otro rol poseído y nunca deja la lista vacía (409 `ESTADO_INVALIDO`) | BACK-02 §8 prohíbe endpoints que asignen admin; `ck_usuario_modo_en_roles` exige coherencia | Implementado |
+| B0102-17 | Evento `auth.usuario.registrado` con `{usuarioId, correo, ocurridoEn}`, emitido tras persistir la cuenta | 01 §6 pide emitir después del commit; en F1 solo alimenta bitácora | Implementado |
+| B0102-18 | Swagger documenta E-01…E-07 y los esquemas; `@ApiBearerAuth()` queda sin `addBearerAuth()` porque `main.ts` no está entre los archivos permitidos del paso | El criterio exige esquemas y rutas (probado en e2e); el candado de autorización de Swagger se añadirá en BACK-07 | Pendiente en BACK-07 |
+
 ## Pendientes
 
 - **FRONT-02**: validar `@nozbe/watermelondb 0.28.0` (última estable, abril-2025; declara "RN 0.74+") contra **RN 0.88.1 / SDK 58** en un development build real. Si no compila/corre, la salida es fijar un SDK anterior (57 → RN 0.86.3, 56 → RN 0.85.3) y registrar la decisión **antes** de construir pantallas (riesgo F0101-01).
@@ -109,7 +132,11 @@
 - **Máquina local**: instalar el **VC++ Redistributable 2015-2022** (o mantener `jbr\bin` en el `PATH`) para que `jest` y `tsc`/lint del móvil funcionen sin workaround (F0101-08).
 - **FRONT-01 / verification build**: el APK de development build no se pudo generar en esta máquina por el entorno Windows (F0101-19). Reintentar en una ruta corta sin espacios (p. ej. `C:\trekko`) con `pnpm install` limpio y el VC++ Redistributable instalado, o usar un runner Linux/EAS. Comandos: `cd apps/mobile && corepack pnpm exec expo prebuild --platform android && corepack pnpm exec expo run:android`.
 
-- **BACK-02**: implementar la estrategia JWT y reemplazar el cuerpo passthrough del `JwtAuthGuard` (decisión B0101-04); poblar `UsuarioAutenticado` desde el payload real.
+- **BACK-02 / Google (D-10)**: `POST /auth/google` quedó fuera de BACK-02 (B0102-01). Si se autoriza, añadir `google-auth-library` y `GOOGLE_CLIENT_ID` (registrar la variable), verificar el ID token con la librería oficial y vincular/crear la cuenta sin aceptar URLs del cliente.
+- **BACK-02 / Swagger**: añadir `.addBearerAuth()` al `DocumentBuilder` de `main.ts` (B0102-18) para que el candado de autorización funcione en `/docs`.
+- **BACK-02 / refresh**: no hay job de limpieza de filas expiradas/revocadas de `refresh_token`; el DDL no lo exige. Evaluar un job de mantenimiento en BACK-07.
+- **BACK-07 / logs**: el registro de duplicados ya no genera un `INSERT` fallido (B0102-12), pero TypeORM (`logging: ['error']`) aún podría incluir parámetros de consulta —y por tanto un hash bcrypt— si un `INSERT` de usuario fallara por otra causa (caída de BD, violación inesperada). En BACK-07 se debe evaluar un logger de TypeORM que redacte parámetros o desactivar el log de parámetros.
+- **BACK-07 / throttle**: `LoginThrottleGuard` usa el storage en memoria de `@nestjs/throttler` (B0102-10). Con más de una instancia del api hace falta un storage compartido (Redis) para que el límite sea global.
 - **BACK-04 / BACK-08**: completar las formas mínimas de `RutaParada` y `ResenaPublica` en `@trekko/contracts` (B0101-13).
 - **BACK-07**: reevaluar la migración a Nest 12 (+Vitest) como decisión registrada; elidida en BACK-01 por el conflicto ESM/Jest (B0101-01). La estrategia de migraciones compiladas para producción sigue pendiente.
 - **CI**: `ci.yml` está listo pero **sin ejecutar**: el repo aún no tiene remoto en GitHub. Correrla al publicar el repo.

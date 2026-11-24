@@ -329,6 +329,49 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 6 / BACK-02 (Módulo Auth y perfiles).**
+
+## Qué se agregó o cambió
+- **Contratos (solo auth):** `EstadoCuenta` en `packages/contracts/src/enums.ts` (1:1 con `estado_cuenta`), `ActualizarPerfilPeticion` y `PayloadAccessToken` en `tipos/auth.ts`. No se tocó ninguna otra forma del contrato.
+- **Entidades y repositories:** `Usuario` (`hash_password` con `select:false`, enum arrays `rol_usuario[]`/`estado_cuenta`) y `RefreshToken`; `UsuarioRepository` (búsqueda con hash para login, alta con `ON CONFLICT (correo) DO NOTHING`, nombre, modo, roles) y `RefreshTokenRepository` (alta, búsqueda por hash, rotación atómica y revocación de familia). Todo el SQL vive en `repositories/`.
+- **Tokens:** `TokenService` firma access HS256 con claims `{sub, roles, modo}` y TTL `JWT_ACCESS_TTL`; refresh opaco de 32 bytes base64url guardado solo como sha256, con familia por sesión y rotación transaccional. `JwtStrategy` + `JwtAuthGuard` reales; expirado → 401 `TOKEN_EXPIRADO`, inválido → 401 `NO_AUTENTICADO`, cuenta suspendida → 403 `CUENTA_SUSPENDIDA` (consulta BD por petición, B0102-06).
+- **Throttle de login:** `common/guards/login-throttle.guard.ts` sobre el storage global de `@nestjs/throttler`, clave `sha256(IP + correo)` y ventana de 60 s con `LOGIN_THROTTLE_LIMIT` (5 por defecto).
+- **Registro/login/refresh/logout:** `AuthService` + `UsuariosService` con DTOs de `CONTRATO_API_REST §4.1`; contraseña por bytes UTF-8 (8–72), correo normalizado, `aceptaAviso === true`, bcrypt con `BCRYPT_COST`, hash ficticio del mismo costo para igualar tiempos, 409 `CORREO_EN_USO` genérico, 401 `CREDENCIALES_INVALIDAS` idéntico para correo inexistente/contraseña mala y 403 `CUENTA_SUSPENDIDA` solo tras validar la contraseña. Reutilización de refresh revoca la familia completa.
+- **Perfiles:** `GET /perfil`, `PATCH /perfil` (solo nombre) y `POST /perfil/modo` (solo roles poseídos) devuelven `UsuarioPublicoDto` (§4.1); `AuthService.otorgarRol/retirarRol` públicos, sin permitir `admin`, con coherencia de `modo_activo`.
+- **Evento:** `auth.usuario.registrado` con `UsuarioRegistradoEvent`, emitido después de persistir la cuenta.
+- **Swagger:** E-01…E-07 documentados con `RegisterDto`, `LoginDto`, `RefreshDto`, `ActualizarPerfilDto`, `CambiarModoDto`, `UsuarioPublicoDto`, `TokensAccesoDto` y `RespuestaAuthDto`.
+- **Pruebas:** unitarias de la jerarquía de `RolesGuard`, del validador de contraseña por bytes, de `TokenService` (hash/familia/rotación fallida) y de `AuthService` (admin prohibido y 401 genérico); e2e `test/auth.e2e-spec.ts` con 14 casos (registro, duplicado, 7/73 bytes, login, credenciales, 429, expirado/basura, reutilización, logout, perfil, modo, jerarquía con `otorgarRol`, suspendida y Swagger). Se añadió `@Publico()` al controlador efímero de `test/validacion.e2e-spec.ts` (B0102-14).
+- **Archivos extra al listado:** `dto/usuario-publico.dto.ts` y `dto/respuesta-auth.dto.ts` (B0102-15), necesarios para exportar el DTO público y los esquemas Swagger.
+- **Sin dependencias nuevas** (`pnpm-lock.yaml` no cambia).
+
+## Motivo
+- Ejecutar únicamente BACK-02 con las seis decisiones críticas aprobadas por el humano: omitir Google (tarea 10), logout 204, refresh inválido 401 `NO_AUTENTICADO`, suspensión después de la contraseña, perfil `UsuarioResumen` §4.1 y validación del usuario/estado en BD por petición.
+- Se corrigió un hallazgo de seguridad durante la implementación: el alta duplicada generaba un `INSERT` fallido y TypeORM registraba el hash bcrypt en sus parámetros de log. Ahora se comprueba el correo antes y se usa `ON CONFLICT (correo) DO NOTHING`; el test del duplicado ya no emite `query failed` ni el hash (B0102-12).
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✔
+- `corepack pnpm --filter api lint` ✔
+- `corepack pnpm --filter api lint:arch` ✔ (100 módulos, 248 dependencias)
+- `corepack pnpm --filter api test` ✔ (**14 suites, 90 pruebas**; incluye DB-01/02/03 y las nuevas de auth)
+- `corepack pnpm --filter api build` ✔
+- `node dist/main.js` arranca en :3000; `GET /health` 200; `GET /docs` 200 y `/docs-json` contiene `/auth/register|login|refresh|logout`, `/perfil`, `/perfil/modo` y los esquemas de auth.
+- Flujo manual: registro 201 y login/perfil 200 sin `hashPassword` ni prefijo `$2b$` en las respuestas.
+- **Tiempo de login:** 5 intentos con correo existente (media 0.7801 s) vs 5 con correo inexistente (media 0.7982 s) → **desviación 2.32 %** (criterio ±20 %).
+- El 6.º intento de login con el mismo IP+correo en un minuto devolvió 429 `DEMASIADAS_PETICIONES`.
+- Datos manuales de `trekko_dev` y datos `auth-e2e-*` de `trekko_test` eliminados; el servidor se detuvo al terminar.
+- Incidencia de entorno: la primera corrida completa de `auth.e2e-spec.ts` se detuvo ~396 s en el caso de cuenta suspendida; al repetirla (dos veces, incluida la suite completa) terminó en ~33 s / 67 s sin cambios de código. Se atribuye a una pausa del entorno Windows/BD, no a un fallo reproducible.
+
+## Archivos afectados
+- `packages/contracts/src/enums.ts`, `packages/contracts/src/tipos/auth.ts`
+- `apps/api/src/modules/auth/{auth.module.ts,index.ts}`, `controllers/{auth,perfil}.controller.ts`, `dto/{register,login,refresh,actualizar-perfil,cambiar-modo,usuario-publico,respuesta-auth}.dto.ts`, `services/{auth,token,usuarios}.service.ts`, `repositories/{usuario,refresh-token}.repository.ts`, `entities/{usuario,refresh-token}.entity.ts`, `strategies/jwt.strategy.ts`, `events/usuario-registrado.event.ts`
+- `apps/api/src/common/guards/{jwt-auth.guard.ts,login-throttle.guard.ts}` y pruebas en `__tests__/`
+- `apps/api/test/auth.e2e-spec.ts` (nuevo), `apps/api/test/validacion.e2e-spec.ts` (`@Publico()`)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 5 / DB-03 — Aprobación humana.**
 
 ## Qué se agregó o cambió

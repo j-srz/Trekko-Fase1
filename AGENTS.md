@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02 y DB-03 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado y seeds base cargados). El siguiente paso es **BACK-02** (Auth y perfiles), aún no iniciado.
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02 y DB-03 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado y seeds base cargados). **BACK-02 (Auth y perfiles) está implementado en `step/BACK-02` y pendiente de revisión humana**; el siguiente paso tras la aprobación es **BACK-03** (Catálogo y POIs), aún no iniciado.
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -20,7 +20,7 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 9 suites: DB-01/02/03 + BACK-01 (requiere db:up)
+corepack pnpm --filter api test          # 14 suites / 90 pruebas: DB-01/02/03 + BACK-01/02 (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03 en trekko_dev (falla con NODE_ENV=production)
@@ -73,7 +73,9 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - Versiones fijadas a propósito y no obvias: **TypeORM 0.3.31**, **TypeScript 5.9.3**, **Jest 29.7 + ts-jest 29.4**, **NestJS 11.2.11** (ver arriba). No actualizar majors sin validar y registrar la decisión.
 - **depcruiser (`lint:arch`) requiere `tsPreCompilationDeps: true`** (ya configurado): sin él, los imports usados solo como TIPO (p. ej. `constructor(ds: DataSource)`) se eliminan al transpilar y la regla de SQL solo-en-repositories dejaría pasarlos. También rechaza regex "inseguras": mantener los patrones simples.
 - `packages/contracts` se consume COMPILADO (`dist`): tras editarlo hay que recompilar (los scripts del api ya lo encadenan; si se invoca `jest`/`tsc` a mano, compilar antes).
-- El `JwtAuthGuard` global es un esqueleto passthrough hasta BACK-02 (decisión B0101-04): no confundir su "dejar pasar" con autenticación real.
+- El `JwtAuthGuard` global **ya es real desde BACK-02**: valida `Authorization: Bearer`, distingue `TOKEN_EXPIRADO` de `NO_AUTENTICADO` y consulta la cuenta en BD (roles/modo actuales, suspensión inmediata). Cualquier controlador nuevo debe marcarse `@Publico()` si no requiere JWT.
+- **Auth (BACK-02):** el throttle de login es propio (`common/guards/login-throttle.guard.ts`, IP+correo, 60 s, storage en memoria) y el registro usa `ON CONFLICT (correo) DO NOTHING` para no loguear el hash bcrypt en INSERT fallidos. Los e2e de auth usan correos `auth-e2e-*@trekko.test` y limpian en `afterAll`. `apps/api/test/validacion.e2e-spec.ts` usa un controlador efímero con `@Publico()` porque el guard ya exige token.
+- **Swagger (BACK-02):** las rutas y esquemas de auth están documentados, pero `main.ts` aún no llama `.addBearerAuth()` (fuera de los archivos permitidos del paso); queda para BACK-07 (B0102-18).
 - El `package.json` raíz define scripts `db:up/db:down/db:logs`; los scripts de BD de la app viven en `apps/api/package.json`.
 - La CI (`.github/workflows/ci.yml`) **nunca se ha ejecutado**: el repo no tiene remote. Ejecutarla al publicar el repo.
 - **Móvil: ESLint está en 9.39.5, no en 10** (F0101-05). `eslint-config-expo@58.0.4` arrastra `eslint-plugin-react@7.37.5`, que usa `context.getFilename` (eliminado en ESLint 10); el api sí sigue en 10.15.0. No "unificar" majors sin verificar esos plugins.
