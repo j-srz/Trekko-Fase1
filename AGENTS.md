@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01 aprobado; BACK-01 implementado en `step/BACK-01` pendiente de revisión**.
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01 y BACK-01 aprobados** (API NestJS 11 operativa en `apps/api`); el siguiente paso es FRONT-01 (Expo).
 
 ## Fuente de verdad y flujo de trabajo
 

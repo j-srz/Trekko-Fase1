@@ -149,4 +149,18 @@
 ## Archivos afectados
 - `MODIFICACIONES.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-01 tal cual, sin ajustes. `PROGRESO.md` pasa a 🟩 (revisado por Humano) y `main` se lleva a punta de `step/BACK-01` con fast-forward, replicando el cierre de DB-01.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md` (estado del monorepo), `MODIFICACIONES.md`
+
 
