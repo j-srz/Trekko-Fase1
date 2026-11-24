@@ -1,0 +1,322 @@
+import bcrypt from 'bcrypt';
+import { dataSource } from '../src/database/data-source';
+import { ejecutarSeed, type ResumenSeed } from '../src/database/seeds';
+import { CATEGORIAS_F1 } from '../src/database/seeds/categorias';
+import { leerMunicipiosCsv, MUNICIPIOS_F1 } from '../src/database/seeds/municipios';
+import { POIS_DEMO } from '../src/database/seeds/pois-demo';
+import { CORREO_SISTEMA } from '../src/database/seeds/usuarios';
+
+/**
+ * DB-03 — seeds base de Fase 1 (§5.3).
+ * Ejecuta el seed DOS veces sobre `trekko_test` y verifica que la carga sea
+ * idempotente: 5 municipios, 6 categorías, 1 admin, 1 usuario de sistema y
+ * 12 POIs `[DEMO]`, sin duplicados. También comprueba el bloqueo en producción.
+ */
+
+const CORREO_ADMIN = 'admin-seed-prueba@trekko.local';
+const PASSWORD_ADMIN = 'Clave-De-Prueba-123';
+const COSTO_BCRYPT = 12;
+
+interface FilaMunicipio {
+  clave: string;
+  nombre: string;
+  es_pueblo_magico: boolean;
+  lat: number;
+  lng: number;
+  srid: number;
+}
+
+interface FilaCategoria {
+  slug: string;
+  nombre: string;
+  tipo_gasto: string;
+}
+
+interface FilaUsuario {
+  correo: string;
+  roles: string[];
+  modo_activo: string;
+  hash_password: string | null;
+  proveedor_auth: string;
+  acepto_aviso: boolean;
+}
+
+interface FilaPoiDemo {
+  nombre: string;
+  municipio: string;
+  verificado_en_campo: boolean;
+  costo_promedio: string;
+  duracion_visita_min: number;
+  contacto: { telefono?: string; whatsapp?: string };
+  horario: Record<string, [string, string][]>;
+  lat: number;
+  lng: number;
+  centro_lat: number;
+  centro_lng: number;
+}
+
+let resumenPrimera: ResumenSeed;
+let resumenSegunda: ResumenSeed;
+let hashAdminPrimera = '';
+let hashAdminSegunda = '';
+let hashSistema = '';
+
+async function contar(sql: string, parametros: unknown[] = []): Promise<number> {
+  const filas = await dataSource.query<Array<{ total: number }>>(sql, parametros);
+  return filas[0]?.total ?? 0;
+}
+
+describe('DB-03 — seeds base de Fase 1', () => {
+  beforeAll(async () => {
+    process.env.ADMIN_SEED_CORREO = CORREO_ADMIN;
+    process.env.ADMIN_SEED_PASSWORD = PASSWORD_ADMIN;
+    process.env.BCRYPT_COST = String(COSTO_BCRYPT);
+
+    await dataSource.initialize();
+    await dataSource.runMigrations();
+
+    // Arranque limpio de los datos que este seed crea. El resto de la BD de
+    // pruebas no se toca: los municipios y categorías se validan por clave.
+    await dataSource.query('DELETE FROM usuario WHERE correo IN ($1, $2)', [
+      CORREO_ADMIN,
+      CORREO_SISTEMA,
+    ]);
+    await dataSource.query("DELETE FROM poi WHERE nombre LIKE '[DEMO]%'");
+
+    resumenPrimera = await ejecutarSeed(dataSource);
+
+    const trasPrimera = await dataSource.query<Array<{ hash_password: string | null }>>(
+      'SELECT hash_password FROM usuario WHERE correo = $1',
+      [CORREO_ADMIN],
+    );
+    hashAdminPrimera = trasPrimera[0]?.hash_password ?? '';
+
+    resumenSegunda = await ejecutarSeed(dataSource);
+
+    const trasSegunda = await dataSource.query<Array<{ hash_password: string | null }>>(
+      'SELECT hash_password FROM usuario WHERE correo = $1',
+      [CORREO_ADMIN],
+    );
+    hashAdminSegunda = trasSegunda[0]?.hash_password ?? '';
+
+    const sistema = await dataSource.query<Array<{ hash_password: string | null }>>(
+      'SELECT hash_password FROM usuario WHERE correo = $1',
+      [CORREO_SISTEMA],
+    );
+    hashSistema = sistema[0]?.hash_password ?? '';
+  });
+
+  afterAll(async () => {
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
+  });
+
+  it('se niega a ejecutarse con NODE_ENV=production', async () => {
+    const anterior = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await expect(ejecutarSeed(dataSource)).rejects.toThrow(/production/i);
+    } finally {
+      if (anterior === undefined) {
+        delete process.env.NODE_ENV;
+      } else {
+        process.env.NODE_ENV = anterior;
+      }
+    }
+  });
+
+  it('siembra exactamente 5 municipios con el centroide oficial de INEGI', async () => {
+    const esperados = leerMunicipiosCsv();
+    expect(esperados).toHaveLength(5);
+
+    const filas = await dataSource.query<FilaMunicipio[]>(
+      `
+        SELECT
+          clave, nombre, es_pueblo_magico,
+          ST_Y(centroide) AS lat, ST_X(centroide) AS lng, ST_SRID(centroide) AS srid
+        FROM municipio
+        WHERE clave = ANY($1)
+      `,
+      [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+    );
+
+    expect(filas).toHaveLength(5);
+
+    for (const esperado of esperados) {
+      const fila = filas.find((candidata) => candidata.clave === esperado.clave);
+      expect(fila).toBeDefined();
+      expect(fila?.nombre).toBe(esperado.nombre);
+      expect(fila?.es_pueblo_magico).toBe(esperado.esPuebloMagico);
+      expect(fila?.lat).toBeCloseTo(esperado.lat, 6);
+      expect(fila?.lng).toBeCloseTo(esperado.lng, 6);
+      expect(fila?.srid).toBe(4326);
+    }
+  });
+
+  it('siembra las 6 categorías con su tipo de gasto', async () => {
+    const filas = await dataSource.query<FilaCategoria[]>(
+      'SELECT slug, nombre, tipo_gasto FROM categoria WHERE slug = ANY($1)',
+      [CATEGORIAS_F1.map((categoria) => categoria.slug)],
+    );
+
+    expect(filas).toHaveLength(6);
+
+    for (const esperada of CATEGORIAS_F1) {
+      const fila = filas.find((candidata) => candidata.slug === esperada.slug);
+      expect(fila).toMatchObject({
+        slug: esperada.slug,
+        nombre: esperada.nombre,
+        tipo_gasto: esperada.tipoGasto,
+      });
+    }
+  });
+
+  it('crea un único admin con hash bcrypt costo 12 y rol admin activo', async () => {
+    const filas = await dataSource.query<FilaUsuario[]>(
+      `
+        SELECT correo, roles::text[] AS roles, modo_activo, hash_password, proveedor_auth,
+               acepto_aviso_en IS NOT NULL AS acepto_aviso
+        FROM usuario
+        WHERE correo = $1
+      `,
+      [CORREO_ADMIN],
+    );
+
+    expect(filas).toHaveLength(1);
+    const admin = filas[0];
+    expect(admin?.roles).toEqual(expect.arrayContaining(['explorador', 'admin']));
+    expect(admin?.modo_activo).toBe('admin');
+    expect(admin?.proveedor_auth).toBe('local');
+    expect(admin?.acepto_aviso).toBe(true);
+    expect(admin?.hash_password).toMatch(/^\$2[ab]\$12\$/);
+    expect(await bcrypt.compare(PASSWORD_ADMIN, admin?.hash_password ?? '')).toBe(true);
+  });
+
+  it('crea un único usuario de sistema sin login posible', async () => {
+    const filas = await dataSource.query<FilaUsuario[]>(
+      `
+        SELECT correo, roles::text[] AS roles, modo_activo, hash_password, proveedor_auth,
+               acepto_aviso_en IS NOT NULL AS acepto_aviso
+        FROM usuario
+        WHERE correo = $1
+      `,
+      [CORREO_SISTEMA],
+    );
+
+    expect(filas).toHaveLength(1);
+    const sistema = filas[0];
+    expect(sistema?.proveedor_auth).toBe('local');
+    expect(sistema?.roles).toEqual(['explorador']);
+    expect(sistema?.modo_activo).toBe('explorador');
+    expect(sistema?.hash_password).toMatch(/^\$2[ab]\$12\$/);
+    expect(hashSistema).not.toBe(hashAdminPrimera);
+    // El valor hasheado se descartó: ninguna contraseña conocida coincide.
+    for (const intento of ['', 'sistema', 'trekko', PASSWORD_ADMIN]) {
+      expect(await bcrypt.compare(intento, hashSistema)).toBe(false);
+    }
+  });
+
+  it('es idempotente: la segunda corrida no duplica ni reescribe contraseñas', async () => {
+    expect(resumenPrimera.admin).toBe('creado');
+    expect(resumenPrimera.sistema).toBe('creado');
+    expect(resumenPrimera.poisDemo.insertados).toBe(12);
+    expect(resumenPrimera.poisDemo.total).toBe(12);
+
+    expect(resumenSegunda.admin).toBe('existente');
+    expect(resumenSegunda.sistema).toBe('existente');
+    expect(resumenSegunda.poisDemo.insertados).toBe(0);
+    expect(resumenSegunda.poisDemo.existentes).toBe(12);
+    expect(resumenSegunda.poisDemo.total).toBe(12);
+
+    expect(hashAdminSegunda).toBe(hashAdminPrimera);
+    expect(hashAdminSegunda).not.toBe('');
+
+    expect(
+      await contar('SELECT count(*)::int AS total FROM municipio WHERE clave = ANY($1)', [
+        MUNICIPIOS_F1.map((municipio) => municipio.clave),
+      ]),
+    ).toBe(5);
+    expect(
+      await contar('SELECT count(*)::int AS total FROM categoria WHERE slug = ANY($1)', [
+        CATEGORIAS_F1.map((categoria) => categoria.slug),
+      ]),
+    ).toBe(6);
+    expect(
+      await contar('SELECT count(*)::int AS total FROM usuario WHERE correo IN ($1, $2)', [
+        CORREO_ADMIN,
+        CORREO_SISTEMA,
+      ]),
+    ).toBe(2);
+  });
+
+  it('siembra 12 POIs demo, marcados y distribuidos 2–3 por municipio', async () => {
+    const filas = await dataSource.query<FilaPoiDemo[]>(`
+      SELECT
+        p.nombre,
+        m.clave AS municipio,
+        p.verificado_en_campo,
+        p.costo_promedio::text,
+        p.duracion_visita_min,
+        p.contacto,
+        p.horario,
+        ST_Y(p.ubicacion) AS lat,
+        ST_X(p.ubicacion) AS lng,
+        ST_Y(m.centroide) AS centro_lat,
+        ST_X(m.centroide) AS centro_lng
+      FROM poi p
+      JOIN municipio m ON m.id = p.municipio_id
+      WHERE p.nombre LIKE '[DEMO]%'
+      ORDER BY p.nombre
+    `);
+
+    expect(filas).toHaveLength(POIS_DEMO.length);
+    expect(filas).toHaveLength(12);
+
+    // Nombres y distribución esperados por la spec, sin depender del orden.
+    const porMunicipio = new Map<string, number>();
+    for (const fila of filas) {
+      expect(fila.nombre.startsWith('[DEMO]')).toBe(true);
+      expect(fila.verificado_en_campo).toBe(false);
+      porMunicipio.set(fila.municipio, (porMunicipio.get(fila.municipio) ?? 0) + 1);
+    }
+    expect([...porMunicipio.keys()].sort()).toEqual(
+      MUNICIPIOS_F1.map((municipio) => municipio.clave).sort(),
+    );
+    for (const cantidad of porMunicipio.values()) {
+      expect(cantidad).toBeGreaterThanOrEqual(2);
+      expect(cantidad).toBeLessThanOrEqual(3);
+    }
+
+    // Costos 0–400 MXN y contacto de prueba.
+    for (const fila of filas) {
+      const costo = Number(fila.costo_promedio);
+      expect(costo).toBeGreaterThanOrEqual(0);
+      expect(costo).toBeLessThanOrEqual(400);
+      expect(fila.duracion_visita_min).toBeGreaterThan(0);
+      expect(fila.contacto.telefono).toBe('+520000000000');
+      expect(fila.contacto.whatsapp).toBe('+520000000000');
+    }
+
+    // Horarios variados: al menos uno cierra domingo y al menos uno abre 24 h.
+    expect(
+      filas.some((fila) => (fila.horario.dom ?? []).length === 0),
+    ).toBe(true);
+    expect(
+      filas.some(
+        (fila) => fila.horario.dom?.[0]?.[0] === '00:00' && fila.horario.dom?.[0]?.[1] === '24:00',
+      ),
+    ).toBe(true);
+
+    // Las coordenadas son desplazamientos sintéticos del centroide de INEGI:
+    // cercanas (≤ 0.01°) pero nunca iguales al centroide.
+    for (const fila of filas) {
+      const dLat = Math.abs(fila.lat - fila.centro_lat);
+      const dLng = Math.abs(fila.lng - fila.centro_lng);
+      expect(dLat).toBeGreaterThan(0);
+      expect(dLng).toBeGreaterThan(0);
+      expect(dLat).toBeLessThanOrEqual(0.0100001);
+      expect(dLng).toBeLessThanOrEqual(0.0100001);
+    }
+  });
+});
