@@ -653,3 +653,22 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
 
 ---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 10 / FRONT-02 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-02 tal cual, destacando la resolución del parche nativo de WatermelonDB, el mutex de refresh y las 73 pruebas en verde.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y las decisiones F0202-01…12 quedan "Aprobado por el humano".
+- `main` se lleva a punta de `step/FRONT-02` con fast-forward.
+- Se crea `step/FRONT-03` desde `main` y queda lista, sin iniciar su implementación.
+- `AGENTS.md` refleja FRONT-02 aprobado y FRONT-03 como siguiente paso.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---

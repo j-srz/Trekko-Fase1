@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03, BACK-02, BACK-03, BACK-05 y BACK-07 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados, auth/perfiles reales, catálogo/POIs E-08…E-11, portal de anfitriones A-01…A-04, E-21/E-22 y despliegue/seguridad). `main` está a punta de `step/BACK-07`. La siguiente rama es **`step/FRONT-02`**, creada desde `main` y lista, sin iniciar. El siguiente paso es **FRONT-02** (Capa de datos: API, sesión, WatermelonDB y sync).
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03, BACK-02, BACK-03, BACK-05, BACK-07 y FRONT-02 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados, auth/perfiles reales, catálogo/POIs E-08…E-11, portal de anfitriones A-01…A-04, E-21/E-22, despliegue/seguridad y capa de datos offline-first: cliente API con refresh, SecureStore, WatermelonDB y motor de sync). `main` está a punta de `step/FRONT-02`. La siguiente rama es **`step/FRONT-03`**, creada desde `main` y lista, sin iniciar. El siguiente paso es **FRONT-03** (Pantallas de autenticación).
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -20,7 +20,7 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 17 suites / 133 pruebas: DB-01/02/03 + BACK-01/02/03 (requiere db:up)
+corepack pnpm --filter api test          # 23 suites / 203 pruebas: DB-01/02/03 + BACK-01/02/03/05/07 (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03 en trekko_dev (falla con NODE_ENV=production)
@@ -34,7 +34,7 @@ Comandos del móvil (`apps/mobile`, Expo SDK 58):
 ```powershell
 corepack pnpm --filter mobile lint          # ESLint 9 (flat config + fronteras)
 corepack pnpm --filter mobile typecheck     # tsc --noEmit
-corepack pnpm --filter mobile test          # Jest 30 + RNTL (61 pruebas)
+corepack pnpm --filter mobile test          # Jest 30 + RNTL (73 pruebas; FRONT-02: 18 suites)
 corepack pnpm --filter mobile start         # Metro / dev client
 corepack pnpm --filter mobile exec expo prebuild --platform android --no-install
 corepack pnpm --filter mobile exec expo run:android   # build local en el AVD
@@ -92,11 +92,14 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - **Móvil: ESLint está en 9.39.5, no en 10** (F0101-05). `eslint-config-expo@58.0.4` arrastra `eslint-plugin-react@7.37.5`, que usa `context.getFilename` (eliminado en ESLint 10); el api sí sigue en 10.15.0. No "unificar" majors sin verificar esos plugins.
 - **Jest 30 y `eslint-import-resolver-typescript` necesitan el VC++ Redistributable 2015-2022 en Windows** (usan `unrs-resolver`, un binding nativo). Si `jest` falla con "Cannot find native binding" o el lint con "Resolve error", falta `msvcp140.dll`. Workaround local verificado en esta máquina: prepend de `C:\Program Files\Android\Android Studio\jbr\bin` al `PATH` antes de `lint`/`test` (F0101-08).
 - El `jest.config.js` del móvil **expande el preset** (`require('jest-expo/jest-preset')`) en vez de usar `preset:`: Jest 30 no lo resuelve con los `node_modules` aislados de pnpm de este entorno (F0101-07).
-- **Expo SDK 58 fijada a propósito** (RN 0.88.1, React 19.3.0, TS 6.0.3, Jest 30). Antes de subir de SDK hay que validar **WatermelonDB** (FRONT-02), cuya última estable (0.28.0, abril-2025) solo declara soporte para RN 0.74+ (riesgo F0101-01).
+- **Expo SDK 58 fijada a propósito** (RN 0.88.1, React 19.3.0, TS 6.0.3, Jest 30). **WatermelonDB 0.28.0 se parcheó para RN 0.88** (FRONT-02, decisión F0202-01); ver trampa más abajo. Antes de subir de SDK, revalidar el parche y el dev build físico.
 - `expo prebuild` genera `apps/mobile/android|ios` (ignorados por git). El tema claro en Android requiere `expo-system-ui`; sin él `userInterfaceStyle` se ignora.
 - **El development build Android no se pudo generar en esta máquina** (F0101-19): la ruta `Trekko - copia` rompe el `prefab_command.bat` de AGP, las rutas largas de `.pnpm` exceden `CMAKE_OBJECT_PATH_MAX` y ninja entra en bucle (`build.ninja still dirty`). Reintentar en una ruta corta sin espacios (`C:\trekko`) con VC++ Redistributable instalado, o compilar en CI Linux/EAS. No es un defecto del código: `prebuild` y `expo export` sí pasan.
 - El test `apps/mobile/test/lint-fronteras.test.ts` **ejecuta el CLI de ESLint**: es lento (~1 s por caso) y necesita el runtime MSVC anterior. No sustituirlo por una copia de las reglas.
 - `pnpm install` avisa "Ignored build scripts: esbuild, bcrypt…"; es esperado (`tsx` funciona igual y `bcrypt@6` usa prebuilds en runtime, verificado).
+- **FRONT-02 — WatermelonDB en RN 0.88:** el parche nativo vive en `patches/@nozbe__watermelondb@0.28.0.patch` y se aplica con `patchedDependencies` de `pnpm-workspace.yaml`. Corrige iOS (`RCTCxxBridge *`→`RCTBridge *` + categoría `-runtime`) y Android (`buildFeatures { buildConfig true }`). El adaptador usa `SQLiteAdapter({ jsi: false })` porque el JSI síncrono no está verificado en RN 0.88 (F0202-01). **No** borrar el parche ni pasar a `jsi: true` sin validar en un device físico.
+- **FRONT-02 — decoradores y contratos en el móvil:** `apps/mobile/tsconfig.json` tiene `experimentalDecorators: true` (WatermelonDB) y los modelos usan `static override table` (por `noImplicitOverride`). El móvil importa `@trekko/contracts` **solo con `import type`** (Metro/Jest no lo empaquetan); `tsc --noEmit` sí necesita su `dist`, por eso el job `mobile` de CI compila contratos antes (F0202-12). Un import runtime nuevo de contratos también requeriría `dist` en Metro/Jest.
+- **FRONT-02 — sesión y sync:** los tokens viven en SecureStore + caché en memoria; el cliente hace **un solo** `POST /auth/refresh` concurrente (mutex) y solo reintenta ante `TOKEN_EXPIRADO`. `ErrorApi.statusCode === 0` (`ERROR_DE_RED`) marca errores locales reintentables. El cableado de `restaurarSesion()` y del disparo "recuperó señal" al layout raíz queda para FRONT-03 (F0202-10).
 - **DB-03 — no inventar coordenadas ni contraseñas.** `seeds/data/municipios.csv` sale del Catálogo Único de Claves Geoestadísticas de INEGI (`https://gaia.inegi.org.mx/wscatgeo/v2/localidades/{cvegeoMun}`, DB03-01). Los 12 POIs demo usan desplazamientos sintéticos ≤ ±0.01° del centroide oficial y llevan `[DEMO]` (DB03-06). `ADMIN_SEED_*` vive solo en `apps/api/.env`; el seed no sobrescribe la contraseña de un admin existente (DB03-04). No reemplazar el CSV por coordenadas “razonables”.
 - **BACK-07 — Docker/Compose:** la imagen final copia el árbol de dependencias de `pnpm install --prod --filter api...` (no `pnpm deploy --legacy`: dejaba enlaces absolutos). `infra/docker/entrypoint.api.sh` corre migraciones compiladas con `MIGRATION_DATABASE_URL` (rol `trekko_owner`) y arranca con `DATABASE_URL` (rol `trekko_app`). No publicar 5432 ni 3000: solo Nginx expone 80/443.
 - **Compose y valores negativos (B0107-19):** `${VAR:--102.874177}` pierde el signo (Compose lo interpreta mal). Los cuatro `POI_BBOX_*` son obligatorios (`:?`) y viven en `infra/docker/.env`; `.env.prod.example` es el único `.env.*` versionado.
