@@ -262,6 +262,21 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 4 / DB-02 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó DB-02 tal cual, sin ajustes. `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y `main` se lleva a punta de `step/DB-02` con fast-forward.
+- DB-03 queda marcado 🟥 **bloqueado** hasta recibir `apps/api/src/database/seeds/data/municipios.csv` (la spec prohíbe inventar coordenadas).
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md` (estado del monorepo), `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
