@@ -86,3 +86,79 @@ export interface PoiDetalle extends PoiResumen {
   negocio: NegocioRef | null;
   resenas: { total: number; items: ResenaPublica[] };
 }
+
+/**
+ * Elemento del listado delta `GET /pois?actualizadoDesde=…` (E-10).
+ *
+ * El contrato original solo define `PoiResumen`, que no permite saber si un
+ * POI sigue activo ni desde qué marca continuar la sincronización. Estos dos
+ * campos son exclusivos de E-10 (decisión B0103-01).
+ */
+export interface PoiDelta extends PoiResumen {
+  /** false = dado de baja lógica; el cliente debe borrarlo de su caché. */
+  activo: boolean;
+  /** ISO 8601 de `updated_at`; el cliente avanza su marca con el máximo. */
+  actualizadoEn: string;
+}
+
+/** Tipo de gasto de una categoría (`ck_categoria_tipo_gasto` de DB-02). */
+export type TipoGastoCategoria =
+  | 'comida'
+  | 'hospedaje'
+  | 'acceso'
+  | 'compra'
+  | 'actividad'
+  | 'otro';
+
+/** GET /categorias (E-11). */
+export interface CategoriaPublica {
+  id: number;
+  slug: string;
+  nombre: string;
+  tipoGasto: TipoGastoCategoria;
+  icono: string | null;
+}
+
+/** GET /municipios (E-11). */
+export interface MunicipioPublico {
+  id: number;
+  clave: string;
+  nombre: string;
+  esPuebloMagico: boolean;
+  /** Centroide oficial del municipio, para centrar mapas. */
+  centroide: PuntoGeo;
+}
+
+/**
+ * POI con los datos que necesitan otros módulos (BACK-04: rutas e
+ * itinerarios). Incluye inactivos para que el consumidor pueda decidir.
+ */
+export interface PoiCatalogo {
+  id: string;
+  nombre: string;
+  categoriaSlug: string;
+  municipioId: number;
+  ubicacion: PuntoGeo;
+  costoPromedio: number;
+  duracionVisitaMin: number;
+  horario: Horario;
+  puntoSeguro: boolean;
+  activo: boolean;
+  negocioId: string | null;
+}
+
+/** Entrada de `CatalogoService.actualizarPuntuacion` (evento de reseñas). */
+export interface PuntuacionPoiPeticion {
+  numResenas: number;
+  /** 0–5. */
+  calificacionPromedio: number;
+  /** 0–5; null mientras no haya reseñas ponderables. */
+  puntuacionVisible: number | null;
+}
+
+/** Entrada de `CatalogoService.alternativasCercanas` (BACK-04). */
+export interface AlternativasCercanasPeticion {
+  categoriaId?: number;
+  radioM: number;
+  limite: number;
+}
