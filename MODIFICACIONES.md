@@ -585,3 +585,22 @@
 ### Actualización de la validación (misma fecha)
 - Se añadió una prueba de la redacción de hashes bcrypt en `TypeOrmLoggerRedactado` dentro de `seguridad.e2e-spec.ts`.
 - Recuentos finales: **26 pruebas de seguridad** y **203 pruebas totales** (23 suites). `typecheck`, `lint`, `lint:arch`, `test` y `build` se repitieron en verde tras el cambio.
+---
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 9 / BACK-07 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-07 tal cual, destacando las pruebas de carga k6, los respaldos cifrados, el endurecimiento de Docker/Nginx y la auditoría OWASP.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y las decisiones B0107-01…20 a “Aprobado por el humano”.
+- `main` se lleva a punta de `step/BACK-07` con fast-forward.
+- Se crea `step/FRONT-02` desde `main` y queda lista, sin iniciar su implementación.
+- `AGENTS.md` refleja BACK-07 aprobado y FRONT-02 como siguiente paso.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
