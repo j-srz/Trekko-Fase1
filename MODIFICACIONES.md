@@ -522,3 +522,63 @@
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+
+---
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 9 / BACK-07 (Seguridad transversal, observabilidad, Docker, CI/CD y respaldos).**
+
+## Qué se agregó o cambió
+- **t1 — Dockerfile multi-etapa (`apps/api/Dockerfile` + `.dockerignore`):** build con `node:24.22.0-bookworm-slim` y pnpm 10.34.9; etapa de dependencias `--prod --filter api...`; runtime no-root (`node`), sin `src`/`test`/`.env`, con `tini`, `EXPOSE 3000` y `HEALTHCHECK` real a `/health`. Se documenta que `pnpm deploy --legacy` dejaba enlaces absolutos al workspace y por eso se copia el árbol de dependencias relativo.
+- **t2 — Compose de producción (`infra/docker/docker-compose.prod.yml`):** servicios `db`, `api`, `nginx` y `certbot`; red interna `trekko_interna`; solo Nginx publica 80/443; la BD no publica puertos; api `expose 3000`, `read_only`, `tmpfs /tmp` y `no-new-privileges`; volúmenes nombrados; secretos por `.env` (`.env.prod.example` versionado, `.env` ignorado).
+- **t2/t9 — Roles de BD:** `infra/docker/initdb-prod/01-extensiones-y-roles.sh` crea `trekko_owner` (DDL/migraciones) y `trekko_app` (solo DML), con extensiones y permisos por defecto. `DATABASE_URL` usa el rol app y `MIGRATION_DATABASE_URL` el owner.
+- **t3 — Nginx:** `infra/nginx/trekko.conf` como plantilla `${DOMAIN}` (envsubst): TLS 1.2/1.3, HSTS, CSP, `server_tokens off`, cuerpo 1 MB, `X-Forwarded-*`, `/health` sin access log y upgrade `/ws`. `infra/nginx/default.conf` vacío evita que el server por defecto capture `localhost` en staging. `infra/scripts/generar-certificado-staging.sh` genera el autofirmado con Docker/OpenSSL.
+- **t4 — CI/CD:** `ci.yml` añade `pnpm audit --prod --audit-level high`, gitleaks con `infra/gitleaks.toml` (historial completo) y un job de build Docker. `deploy.yml` (nuevo) se dispara con `workflow_run` solo si CI terminó en verde sobre `main`, publica la imagen `ghcr.io/<repo>/api:<sha>`, la firma con cosign keyless y despliega por SSH con `infra/scripts/deploy.sh` (rollback automático si el `HEALTHCHECK` no llega a healthy).
+- **t5 — Respaldos:** `infra/scripts/backup.sh` (`pg_dump --format=custom` + AES-256-CBC/PBKDF2, retención 7 días, `.sha256`) y `restore-test.sh` (restaura en BD temporal, verifica PostGIS y conteos, limpia). Funcionan en Linux y Windows (OpenSSL nativo o contenedor). Documentado en `infra/README.md`.
+- **t6 — Observabilidad:** `AuditoriaInterceptor` registra `auth.login_fallido` (requestId, IP, hash truncado del correo) y `admin.accion`/`admin.accion_fallida` (usuarioId, método, ruta, status). `TypeOrmLoggerRedactado` omite parámetros SQL en errores. Pino ya redactaba Authorization/cookies/contraseña/refresh/firma.
+- **t7 — Endurecimiento:** `main.ts` añade `.addBearerAuth()`, desactiva `x-powered-by` y desactiva el HSTS de helmet para que HSTS/CSP/Permissions-Policy los ponga Nginx (sin duplicados). `test/crear-app.ts` replica helmet, `x-powered-by` e interceptor de auditoría. Se verificó Swagger con seguridad bearer, `/docs` 404 en producción, CORS estricto, errores sin stack y puertos 5432/3000 cerrados.
+- **t8 — OWASP:** `apps/api/test/seguridad.e2e-spec.ts` (25 pruebas) cubre A01–A10 con datos propios y limpieza. Reporte en `qa/reporte-owasp-2026-11-24.md`; evidencia de respaldo en `qa/evidencia-respaldo-2026-11-24.md`.
+- **t9 — k6:** `infra/k6/pois-cercanos.js` (50 VUs, 2 min, p95 < 1 s, < 1 % de fallos) y `infra/scripts/prueba-carga-k6.sh` (BD temporal `trekko_k6`, 300 POIs `[K6]`, API desde la imagen de producción, limpieza). Como el catálogo exige JWT, `setup()` hace registro/login efímero. Evidencia en `qa/evidencia-k6-2026-11-24.md`.
+- **t10 — Entrypoint:** `infra/docker/entrypoint.api.sh` aplica migraciones compiladas con `MIGRATION_DATABASE_URL` y arranca `node dist/main.js`; `RUN_MIGRATIONS=false` lo omite.
+- **Documentación:** `infra/README.md` (despliegue, TLS/Certbot, respaldos, cron, roles, firewall, rotación, pendientes), `docs/DECISIONES.md` (B0107-01…20 + Pendientes), `docs/PROGRESO.md` (BACK-07 🟨), este registro. `AGENTS.md` se actualizará al aprobar.
+- **Incidencias y ajustes registrados:** Compose recorta el signo en `${VAR:--102.874177}` → los `POI_BBOX_*` son obligatorios desde `.env` (B0107-19); el `default.conf` de Nginx capturaba `localhost` → se monta vacío; `.env.prod.example` quedaba ignorado por `.env.*` → se des-ignora; OpenSSL nativo de Git Bash no entiende `/tmp` → se convierte la ruta y se usan stdin/stdout; k6 sin token devolvía 401 → `setup()` autentica; `infra/docker/.env` y certificados autofirmados quedan ignorados por git.
+
+## Motivo
+- Ejecutar únicamente BACK-07 con las decisiones aprobadas por el humano (puntos 1–10 y detalles menores). No se implementó FRONT-02 ni ningún paso de Fase 2.
+- Cerrar los criterios de aceptación de BACK-07 con evidencia reproducible: compose con TLS (autofirmado local), respaldo cifrado restaurado, CI con gate de auditoría, reporte OWASP sin críticos/altos, k6 p95 < 1 s y puertos correctos.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✔
+- `corepack pnpm --filter api lint` ✔
+- `corepack pnpm --filter api lint:arch` ✔ (164 módulos, 527 dependencias)
+- `corepack pnpm --filter api test` ✔ (**23 suites, 202 pruebas**; incluye las 25 de seguridad)
+- `corepack pnpm --filter api build` ✔ (`dist/main.js` y `dist/database/data-source.js`)
+- `docker build -f apps/api/Dockerfile -t trekko-api:back07 .` ✔; contenedor `healthy` y `/health` 200 con la imagen final.
+- `docker compose -f infra/docker/docker-compose.prod.yml up -d --build` ✔ (TLS autofirmado en `localhost`): HTTP→HTTPS 301, `/health` 200, `/docs` 404, HSTS/CSP/Permissions-Policy, sin `X-Powered-By`; `nginx` y `api` healthy; `trekko_app` no puede crear tablas y sí consulta `migrations`.
+- `backup.sh` + `restore-test.sh` ✔: dump cifrado de 32 592 bytes + `.sha256`, restauración en BD temporal con PostGIS 3.7 y conteos idénticos por tabla.
+- `verificar-gate-audit.sh` ✔: el gate falla con `lodash@4.17.20` high; `pnpm audit --prod --audit-level high` sobre el repo da 0 high/critical (4 moderadas de `glob`).
+- `gitleaks` con `infra/gitleaks.toml` ✔: sin hallazgos (allowlist solo de credenciales de prueba/placeholders).
+- `testssl.sh` contra Nginx ✔: SSLv2/SSLv3/TLS 1.0/TLS 1.1 no ofrecidos; TLS 1.2/1.3 ofrecidos.
+- `nmap` ✔: en el contenedor Nginx solo 80/443; en el host, con la BD dev detenida, solo 80/443 (22 cerrado en local; en VPS se abre para SSH).
+- `prueba-carga-k6.sh` ✔: 312 POIs (300 `[K6]` + 12 demo), 50 VUs/2 min, 11 637 peticiones, **p95 33.62 ms**, **0 % de fallos**.
+- Swagger con `.addBearerAuth()` ✔: `/docs-json` expone `components.securitySchemes.bearer` y 21 rutas; `/docs` 200 en desarrollo.
+- CI/CD **sin ejecutar**: el repositorio no tiene remoto ni VPS; se validaron el build Docker, el compose y los scripts localmente.
+
+## Observaciones
+- `docs/specs/QA/`, `FRONT-10` y `FRONT-11` siguen **sin seguimiento de git**; no se tocaron. El reporte OWASP se guardó en `qa/` (raíz), como pide BACK-07.
+- Los certificados autofirmados (`infra/nginx/certs/`), `infra/docker/.env` y `.deploy/` están ignorados por git.
+- Persisten pendientes operativos documentados: Redis para throttle multi-instancia, firma real de Mercado Pago, job de limpieza de refresh tokens, throttle dedicado del webhook y ejecución real de CI/CD/TLS/uptime en el VPS.
+
+## Archivos afectados
+- `.dockerignore`, `.gitignore`
+- `apps/api/Dockerfile`
+- `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/src/common/interceptors/auditoria.interceptor.ts` (nuevo), `apps/api/src/common/logging/typeorm-logger.ts` (nuevo)
+- `apps/api/test/crear-app.ts`, `apps/api/test/seguridad.e2e-spec.ts` (nuevo)
+- `.github/workflows/ci.yml`, `.github/workflows/deploy.yml` (nuevo)
+- `infra/docker/docker-compose.prod.yml`, `infra/docker/.env.prod.example`, `infra/docker/entrypoint.api.sh`, `infra/docker/initdb-prod/01-extensiones-y-roles.sh` (nuevos)
+- `infra/nginx/trekko.conf`, `infra/nginx/default.conf` (nuevos)
+- `infra/scripts/{backup,restore-test,deploy,generar-certificado-staging,verificar-gate-audit,prueba-carga-k6,verificar-puertos}.sh` (nuevos)
+- `infra/k6/pois-cercanos.js` (nuevo), `infra/gitleaks.toml` (nuevo), `infra/README.md` (nuevo)
+- `qa/reporte-owasp-2026-11-24.md`, `qa/evidencia-respaldo-2026-11-24.md`, `qa/evidencia-k6-2026-11-24.md` (nuevos)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
