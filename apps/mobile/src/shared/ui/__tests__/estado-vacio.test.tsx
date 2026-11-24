@@ -10,14 +10,18 @@ describe('EstadoVacio', () => {
 
     expect(screen.getByText(cadenas.comun.vacio)).toBeOnTheScreen();
     expect(screen.getByText(cadenas.comun.vacioDetalle)).toBeOnTheScreen();
+    expect(screen.getByRole('summary', { name: cadenas.comun.vacio })).toBeOnTheScreen();
   });
 
-  it('acepta título y mensaje personalizados', async () => {
+  it('acepta título y mensaje personalizados y los anuncia', async () => {
     await render(
       <EstadoVacio titulo="Sin rutas guardadas" mensaje="Guarda una ruta para verla aquí." />,
     );
 
     expect(screen.getByText('Sin rutas guardadas')).toBeOnTheScreen();
     expect(screen.getByText('Guarda una ruta para verla aquí.')).toBeOnTheScreen();
+
+    const resumen = screen.getByRole('summary', { name: 'Sin rutas guardadas' });
+    expect(resumen.props.accessibilityHint).toBe('Guarda una ruta para verla aquí.');
   });
 });

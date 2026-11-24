@@ -22,6 +22,6 @@ describe('Tarjeta', () => {
       </Tarjeta>,
     );
 
-    expect(screen.getByLabelText('Ruta Centro Histórico')).toBeOnTheScreen();
+    expect(screen.getByRole('summary', { name: 'Ruta Centro Histórico' })).toBeOnTheScreen();
   });
 });

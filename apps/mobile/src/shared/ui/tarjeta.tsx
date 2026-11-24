@@ -14,6 +14,7 @@ export function Tarjeta({ children, accessibilityLabel, testID }: Props) {
     <View
       accessible={accessibilityLabel !== undefined}
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityLabel === undefined ? undefined : 'summary'}
       testID={testID}
       style={estilos.tarjeta}
     >

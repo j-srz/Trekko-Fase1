@@ -12,14 +12,24 @@ type Props = {
 };
 
 export function EstadoVacio({ titulo, mensaje, testID }: Props) {
+  const tituloFinal = titulo ?? cadenas.comun.vacio;
+  const mensajeFinal = mensaje ?? cadenas.comun.vacioDetalle;
+
   return (
-    <View style={estilos.contenedor} testID={testID}>
+    <View
+      accessible
+      accessibilityHint={mensajeFinal}
+      accessibilityLabel={tituloFinal}
+      accessibilityRole="summary"
+      style={estilos.contenedor}
+      testID={testID}
+    >
       <Ionicons name="compass-outline" size={40} color={colores.textoSecundario} />
       <Text allowFontScaling style={estilos.titulo}>
-        {titulo ?? cadenas.comun.vacio}
+        {tituloFinal}
       </Text>
       <Text allowFontScaling style={estilos.mensaje}>
-        {mensaje ?? cadenas.comun.vacioDetalle}
+        {mensajeFinal}
       </Text>
     </View>
   );
