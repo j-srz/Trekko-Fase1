@@ -4,6 +4,13 @@
  * entities ni dto internos.
  */
 export { CatalogoService } from './services/catalogo.service';
+export {
+  AdminCatalogoService,
+  type DatosPoiImportado,
+  type ErrorImportacionPoi,
+  type FilaImportacionPoi,
+  type ResultadoImportacionPoi,
+} from './services/admin-catalogo.service';
 export { HorarioService, ZONA_HORARIA_CATALOGO } from './services/horario.service';
 export {
   EVENTO_SUSCRIPCION_ACTIVADA,

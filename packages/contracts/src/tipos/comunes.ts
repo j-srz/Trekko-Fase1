@@ -33,3 +33,9 @@ export interface PuntoGeo {
   lat: number;
   lng: number;
 }
+
+/**
+ * Teléfono en formato E.164: `+` y de 8 a 15 dígitos, sin espacios ni guiones.
+ * Lo comparten los DTOs de negocios y POIs (BACK-05).
+ */
+export const PATRON_TELEFONO_E164 = /^\+[1-9]\d{7,14}$/;

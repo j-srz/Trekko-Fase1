@@ -83,6 +83,60 @@ export interface ResultadoListado {
   total: number;
 }
 
+/** Proyección del panel interno de POIs (A-02). */
+export interface FilaPoiAdmin {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  categoria_id: number;
+  categoria_slug: string;
+  categoria_nombre: string;
+  municipio_id: number;
+  lat: number;
+  lng: number;
+  costo_promedio: string;
+  duracion_visita_min: number;
+  horario: Horario;
+  contacto: ContactoPoi | null;
+  direccion: string | null;
+  negocio_id: string | null;
+  activo: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+/** Datos ya validados para un alta o una importación de POI. */
+export interface DatosPoiAdmin {
+  nombre: string;
+  descripcion: string | null;
+  categoriaId: number;
+  municipioId: number;
+  lat: number;
+  lng: number;
+  costoPromedio: number;
+  duracionVisitaMin: number;
+  horario: Horario;
+  contacto: ContactoPoi;
+  direccion: string | null;
+  negocioId: string | null;
+}
+
+/** Cambios parciales de A-02. */
+export interface CambiosPoiAdmin {
+  nombre?: string;
+  descripcion?: string;
+  categoriaId?: number;
+  municipioId?: number;
+  lat?: number;
+  lng?: number;
+  costoPromedio?: number;
+  duracionVisitaMin?: number;
+  horario?: Horario;
+  contacto?: ContactoPoi;
+  direccion?: string;
+  negocioId?: string;
+}
+
 interface UbicacionPoi {
   id: string;
   categoria_id: number;
@@ -409,5 +463,248 @@ export class PoiRepository {
         datos.puntuacionVisible,
       ],
     );
+  }
+
+  // ---------------------------------------------------------------------
+  // A-02: POIs administrables desde el panel interno (BACK-05)
+  // ---------------------------------------------------------------------
+
+  /** Alta desde el panel. `destacado` queda siempre en false. */
+  async insertarAdmin(datos: DatosPoiAdmin): Promise<FilaPoiAdmin> {
+    const filas = await this.dataSource.query<Array<{ id: string }>>(
+      `
+        INSERT INTO poi (
+          nombre, descripcion, categoria_id, municipio_id, ubicacion,
+          direccion, costo_promedio, duracion_visita_min, horario, contacto,
+          negocio_id, activo
+        )
+        VALUES (
+          $1, $2, $3::smallint, $4::smallint,
+          ST_SetSRID(ST_MakePoint($6, $5), 4326),
+          $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
+        )
+        RETURNING id
+      `,
+      [
+        datos.nombre,
+        datos.descripcion,
+        datos.categoriaId,
+        datos.municipioId,
+        datos.lat,
+        datos.lng,
+        datos.direccion,
+        datos.costoPromedio,
+        datos.duracionVisitaMin,
+        JSON.stringify(datos.horario),
+        JSON.stringify(datos.contacto),
+        datos.negocioId,
+      ],
+    );
+
+    return (await this.buscarAdminPorId(filas[0].id)) as FilaPoiAdmin;
+  }
+
+  /** Ficha completa para el panel; incluye POIs inactivos. */
+  async buscarAdminPorId(id: string): Promise<FilaPoiAdmin | null> {
+    const filas = await this.dataSource.query<FilaPoiAdmin[]>(
+      `
+        SELECT
+          p.id, p.nombre, p.descripcion,
+          p.municipio_id,
+          ST_Y(p.ubicacion) AS lat,
+          ST_X(p.ubicacion) AS lng,
+          p.costo_promedio,
+          p.duracion_visita_min,
+          p.horario,
+          p.contacto,
+          p.direccion,
+          p.negocio_id,
+          p.activo,
+          p.created_at,
+          p.updated_at,
+          c.id AS categoria_id,
+          c.slug AS categoria_slug,
+          c.nombre AS categoria_nombre
+        FROM poi p
+        JOIN categoria c ON c.id = p.categoria_id
+        WHERE p.id = $1::uuid
+      `,
+      [id],
+    );
+    return filas[0] ?? null;
+  }
+
+  /** Actualización parcial de A-02; devuelve `null` si el POI no existe. */
+  async actualizarAdmin(
+    id: string,
+    cambios: CambiosPoiAdmin,
+  ): Promise<FilaPoiAdmin | null> {
+    const asignaciones: string[] = [];
+    const parametros: unknown[] = [];
+
+    if (cambios.nombre !== undefined) {
+      parametros.push(cambios.nombre);
+      asignaciones.push(`nombre = $${parametros.length}`);
+    }
+    if (cambios.descripcion !== undefined) {
+      parametros.push(cambios.descripcion);
+      asignaciones.push(`descripcion = $${parametros.length}`);
+    }
+    if (cambios.categoriaId !== undefined) {
+      parametros.push(cambios.categoriaId);
+      asignaciones.push(`categoria_id = $${parametros.length}::smallint`);
+    }
+    if (cambios.municipioId !== undefined) {
+      parametros.push(cambios.municipioId);
+      asignaciones.push(`municipio_id = $${parametros.length}::smallint`);
+    }
+    if (cambios.lat !== undefined && cambios.lng !== undefined) {
+      parametros.push(cambios.lat);
+      const indiceLat = parametros.length;
+      parametros.push(cambios.lng);
+      const indiceLng = parametros.length;
+      asignaciones.push(
+        `ubicacion = ST_SetSRID(ST_MakePoint($${indiceLng}, $${indiceLat}), 4326)`,
+      );
+    }
+    if (cambios.costoPromedio !== undefined) {
+      parametros.push(cambios.costoPromedio);
+      asignaciones.push(`costo_promedio = $${parametros.length}`);
+    }
+    if (cambios.duracionVisitaMin !== undefined) {
+      parametros.push(cambios.duracionVisitaMin);
+      asignaciones.push(
+        `duracion_visita_min = $${parametros.length}::smallint`,
+      );
+    }
+    if (cambios.horario !== undefined) {
+      parametros.push(JSON.stringify(cambios.horario));
+      asignaciones.push(`horario = $${parametros.length}::jsonb`);
+    }
+    if (cambios.contacto !== undefined) {
+      parametros.push(JSON.stringify(cambios.contacto));
+      asignaciones.push(`contacto = $${parametros.length}::jsonb`);
+    }
+    if (cambios.direccion !== undefined) {
+      parametros.push(cambios.direccion);
+      asignaciones.push(`direccion = $${parametros.length}`);
+    }
+    if (cambios.negocioId !== undefined) {
+      parametros.push(cambios.negocioId);
+      asignaciones.push(`negocio_id = $${parametros.length}::uuid`);
+    }
+
+    if (asignaciones.length === 0) {
+      return this.buscarAdminPorId(id);
+    }
+
+    parametros.push(id);
+    const filas = await this.dataSource.query<Array<{ id: string }>>(
+      `
+        UPDATE poi
+        SET ${asignaciones.join(', ')}
+        WHERE id = $${parametros.length}::uuid
+        RETURNING id
+      `,
+      parametros,
+    );
+
+    if (filas.length === 0) {
+      return null;
+    }
+    return this.buscarAdminPorId(id);
+  }
+
+  /** Baja lógica: `activo = false` (nunca DELETE físico). */
+  async darDeBaja(id: string): Promise<FilaPoiAdmin | null> {
+    const filas = await this.dataSource.query<Array<{ id: string }>>(
+      `
+        UPDATE poi
+        SET activo = false
+        WHERE id = $1::uuid
+        RETURNING id
+      `,
+      [id],
+    );
+
+    if (filas.length === 0) {
+      return null;
+    }
+    return this.buscarAdminPorId(id);
+  }
+
+  /** Ids de negocios que existen (validación de `negocio_id` en A-02). */
+  async negociosExistentes(ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) {
+      return new Set();
+    }
+
+    const filas = await this.dataSource.query<Array<{ id: string }>>(
+      'SELECT id FROM negocio WHERE id = ANY($1::uuid[])',
+      [[...new Set(ids)]],
+    );
+    return new Set(filas.map((fila) => fila.id));
+  }
+
+  /**
+   * Importación CSV idempotente por `(nombre, municipio, ubicación)`.
+   * Todo el lote se inserta en UNA transacción (BACK-05 t3); las filas que ya
+   * existían se cuentan como `existentes` y no se duplican.
+   */
+  async insertarLoteIdempotente(
+    filas: DatosPoiAdmin[],
+  ): Promise<{ insertados: number; existentes: number }> {
+    return this.dataSource.transaction(async (manager) => {
+      let insertados = 0;
+      let existentes = 0;
+
+      for (const datos of filas) {
+        const insertadas = await manager.query<Array<{ id: string }>>(
+          `
+            INSERT INTO poi (
+              nombre, descripcion, categoria_id, municipio_id, ubicacion,
+              direccion, costo_promedio, duracion_visita_min, horario, contacto,
+              negocio_id, activo
+            )
+            SELECT
+              $1, $2, $3::smallint, $4::smallint,
+              ST_SetSRID(ST_MakePoint($6, $5), 4326),
+              $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
+            WHERE NOT EXISTS (
+              SELECT 1 FROM poi
+              WHERE nombre = $1
+                AND municipio_id = $4::smallint
+                AND ST_Equals(
+                  ubicacion,
+                  ST_SetSRID(ST_MakePoint($6, $5), 4326)
+                )
+            )
+            RETURNING id
+          `,
+          [
+            datos.nombre,
+            datos.descripcion,
+            datos.categoriaId,
+            datos.municipioId,
+            datos.lat,
+            datos.lng,
+            datos.direccion,
+            datos.costoPromedio,
+            datos.duracionVisitaMin,
+            JSON.stringify(datos.horario),
+            JSON.stringify(datos.contacto),
+            datos.negocioId,
+          ],
+        );
+
+        if (insertadas.length > 0) {
+          insertados += 1;
+        } else {
+          existentes += 1;
+        }
+      }
+
+      return { insertados, existentes };
+    });
   }
 }
