@@ -11,6 +11,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.prod.example
 
 # Logs
 *.log
@@ -38,3 +39,8 @@ apps/mobile/ios/
 # Cachés
 .turbo/
 .cache/
+
+# Certificados autofirmados, respaldos y estado de despliegue (BACK-07)
+infra/nginx/certs/
+infra/backups/
+.deploy/
