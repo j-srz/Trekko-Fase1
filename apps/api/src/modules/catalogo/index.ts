@@ -1,6 +1,12 @@
 /**
- * API pública del módulo catalogo.
- * Esqueleto BACK-01: sin exportaciones todavía; la lógica llega en BACK-03.
- * Regla 01 §2.2: otros módulos solo pueden importar desde este archivo.
+ * API pública del módulo catalogo (01 §2.2 R1).
+ * Otros módulos usan únicamente estos servicios; nunca repositories,
+ * entities ni dto internos.
  */
-export {};
+export { CatalogoService } from './services/catalogo.service';
+export { HorarioService, ZONA_HORARIA_CATALOGO } from './services/horario.service';
+export {
+  EVENTO_SUSCRIPCION_ACTIVADA,
+  EVENTO_SUSCRIPCION_VENCIDA,
+  type SuscripcionEvento,
+} from './events/suscripcion.listener';

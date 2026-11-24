@@ -1,8 +1,31 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { CatalogoReferenciasController } from './controllers/catalogo-referencias.controller';
+import { PoiController } from './controllers/poi.controller';
+import { Categoria } from './entities/categoria.entity';
+import { Municipio } from './entities/municipio.entity';
+import { Poi } from './entities/poi.entity';
+import { SuscripcionListener } from './events/suscripcion.listener';
+import { CategoriaRepository } from './repositories/categoria.repository';
+import { MunicipioRepository } from './repositories/municipio.repository';
+import { PoiRepository } from './repositories/poi.repository';
+import { CatalogoService } from './services/catalogo.service';
+import { EnlacesContactoService } from './services/enlaces-contacto.service';
+import { HorarioService } from './services/horario.service';
 
-/**
- * Esqueleto BACK-01. El catálogo y los POIs se implementan en BACK-03;
- * este módulo se registra vacío para fijar la estructura desde el arranque.
- */
-@Module({})
+/** Módulo Catálogo y POIs (BACK-03). */
+@Module({
+  imports: [TypeOrmModule.forFeature([Poi, Categoria, Municipio])],
+  controllers: [PoiController, CatalogoReferenciasController],
+  providers: [
+    CatalogoService,
+    HorarioService,
+    EnlacesContactoService,
+    PoiRepository,
+    CategoriaRepository,
+    MunicipioRepository,
+    SuscripcionListener,
+  ],
+  exports: [CatalogoService],
+})
 export class CatalogoModule {}
