@@ -1,0 +1,31 @@
+name: trekko
+
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    container_name: trekko-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      # Contraseña SOLO para desarrollo local (127.0.0.1). Sobrescribir con .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trekko_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-trekko_dev}
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8"
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      # Escucha únicamente en loopback: nunca exponer 5432 a la red.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - trekko_pgdata_dev:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-trekko_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  trekko_pgdata_dev:
+    name: trekko_pgdata_dev
