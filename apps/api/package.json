@@ -14,6 +14,7 @@
     "db:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
     "db:migrate:test": "tsx ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
     "seed:dev": "tsx src/database/seeds/index.ts",
+    "cli:import-pois": "tsx src/cli/import-pois.command.ts",
     "test": "tsc -p ../../packages/contracts/tsconfig.json && jest --runInBand",
     "test:db": "jest --runInBand test/db-base.e2e-spec.ts"
   },

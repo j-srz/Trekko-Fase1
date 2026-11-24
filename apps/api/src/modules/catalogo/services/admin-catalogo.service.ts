@@ -55,6 +55,8 @@ export interface ErrorImportacionPoi {
 }
 
 export interface ResultadoImportacionPoi {
+  /** Filas válidas (en `--dry-run` es el total que se habría procesado). */
+  validas: number;
   insertados: number;
   existentes: number;
   errores: ErrorImportacionPoi[];
@@ -146,6 +148,7 @@ export class AdminCatalogoService {
    */
   async importar(
     filas: FilaImportacionPoi[],
+    opciones: { seco?: boolean } = {},
   ): Promise<ResultadoImportacionPoi> {
     const categorias = await this.categorias.listar();
     const municipios = await this.municipios.listar();
@@ -255,7 +258,16 @@ export class AdminCatalogoService {
     }
 
     if (errores.length > 0) {
-      return { insertados: 0, existentes: 0, errores };
+      return { validas: 0, insertados: 0, existentes: 0, errores };
+    }
+
+    if (opciones.seco) {
+      return {
+        validas: validas.length,
+        insertados: 0,
+        existentes: 0,
+        errores: [],
+      };
     }
 
     const resultado = await this.pois.insertarLoteIdempotente(validas);
@@ -269,7 +281,7 @@ export class AdminCatalogoService {
       },
       AdminCatalogoService.name,
     );
-    return { ...resultado, errores: [] };
+    return { validas: validas.length, ...resultado, errores: [] };
   }
 
   private async validarCreacion(

@@ -11,6 +11,7 @@ export {
   type FilaImportacionPoi,
   type ResultadoImportacionPoi,
 } from './services/admin-catalogo.service';
+export { validarHorario } from './dto/horario.dto';
 export { HorarioService, ZONA_HORARIA_CATALOGO } from './services/horario.service';
 export {
   EVENTO_SUSCRIPCION_ACTIVADA,
