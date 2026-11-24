@@ -1,6 +1,7 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import type { INestApplication, Type } from '@nestjs/common';
 import { IsNotEmpty, IsString } from 'class-validator';
+import { Publico } from '../src/common/decorators/publico.decorator';
 import { cliente, crearAppPruebas } from './crear-app';
 
 /**
@@ -14,6 +15,7 @@ class PruebaDto {
   nombre!: string;
 }
 
+@Publico()
 @Controller('prueba')
 class PruebaController {
   @Post()
