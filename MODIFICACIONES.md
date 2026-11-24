@@ -90,4 +90,63 @@
 ## Archivos afectados
 - `AGENTS.md` (nuevo), `MODIFICACIONES.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 2 / BACK-01 (Bootstrap NestJS y capa común).**
+
+## Qué se agregó o cambió
+- **Contratos compartidos (tarea 10, ejecutada primero por dependencia):** `packages/contracts` como paquete workspace `@trekko/contracts` compilado a `dist` (package.json, tsconfig, `src/enums.ts` con `Rol`, `EstadoRuta`, `TipoRuta`, `PlanSuscripcion`, `EstadoSuscripcion` — valores 1:1 con los ENUM de la migración Base — y tipos de `CONTRATO_API_REST §4.1–4.5`). El api lo consume con `workspace:*` y encadena su build en `typecheck`/`test`/`build`/`start:dev` (B0101-06/07). Se eliminó `packages/.gitkeep`.
+- **Proyecto Nest (tarea 1):** `apps/api/package.json` con matriz de versiones exactas (B0101-02). **Cambio de major durante el paso (aprobado por el humano):** se arrancó con NestJS 12.6.0 y se revirtió a **NestJS 11.2.11** porque Nest 12 es ESM-puro y Jest 29 — fijado por la spec — no puede cargarlo (B0101-01). Paquetes agregados no listados por la spec y registrados: `@nestjs/core/common/platform-express/testing`, `@nestjs/cli`, `rxjs`, `passport`, `pino`, `pino-http`, stack ESLint 10 + typescript-eslint 8.74, `dependency-cruiser`, `@types/express|passport|passport-jwt|supertest`. Scripts nuevos: `build`, `start:dev`, `start:prod`, `lint`, `lint:arch`. `bcrypt@6` verificado con smoke-test (prebuild en runtime, pnpm ignora su build script — B0101-23). `tsconfig.build.json` nuevo (rootDir src, sin pruebas).
+- **Esqueleto de módulos (tarea 2):** los 7 módulos de 01 §2 presentes — F1 (`auth`, `catalogo`, `rutas`, `anfitriones`) con la estructura interna §2.1 (`index.ts` vacío, `<modulo>.module.ts` mínimo, `.gitkeep` en subcarpetas); F2 (`gamificacion`, `social`, `analitica`) solo carpeta + `.gitkeep`. Placeholders `.gitkeep` en `common/pipes/`, `common/sync/`, `database/seeds/`, `cli/` para fidelidad al árbol §2.
+- **Config validada (tarea 3):** `config/env.schema.ts` (zod 4, matriz B0101-03, mensaje de error claro variable por variable por stderr) y `config/configuration.ts` (AppConfig tipado, `crearConfiguracion` usable con y sin argumento). `.env.example` ampliado a todas las variables F1 (placeholders, sin secretos) y `.env` local regenerado con secreto aleatorio solo-dev. `SWAGGER_ENABLED` es nueva y quedó registrada.
+- **Bootstrap (tarea 4):** `main.ts` (helmet con CSP off, CORS desde `CORS_ORIGINS`, `ValidationPipe` whitelist/forbidNonWhitelisted/transform, sin prefijo global, `trust proxy=1`, `enableShutdownHooks`, Pino como logger, Swagger en `/docs` condicionado) y `app.module.ts` (Config+Logger+Throttler+TypeORM+EventEmitter+Schedule, `envFilePath` por `__dirname` — B0101-21).
+- **Capa común (tarea 5):** `common/decorators` (`@Publico`, `@Roles`, `@UsuarioActual`), `common/guards` (`JwtAuthGuard` passthrough global — B0101-04 — y `RolesGuard` fail-closed con jerarquía de 01 §4), `common/filters/http-exception.filter.ts` (formato del contrato, sin stack/detalles del driver, requestId, `detalles` solo en 400), `common/interceptors/request-id.interceptor.ts`, `common/dto/paginacion.dto.ts` (+`respuestaPaginada`), `common/utils/{dinero,fechas,geo}.ts` (haversine, `puntoDesde` lng-primero, centavos, fechas/horas con `24:00` como cierre).
+- **Throttler (tarea 6):** `ThrottlerModule.forRootAsync` desde config, `APP_GUARD` Throttler primero (B0101-15), 429 con `DEMASIADAS_PETICIONES`.
+- **TypeORM (tarea 7):** `forRootAsync` con `synchronize:false`, `autoLoadEntities:true`, `logging:['error']`; `data-source.ts` de DB-01 intacto para migraciones.
+- **Health + Swagger (tarea 8):** `common/health/` con `GET /health` `@Publico` (SELECT 1 — B0101-08; fallo → 503 SERVICIO_NO_DISPONIBLE). Swagger UI validado en `/docs`.
+- **Fronteras (tarea 9):** `.dependency-cruiser.cjs` en la raíz con las 3 reglas (cross-module internals, sql-only-in-repositories, contracts-no-logic) + `tsConfig` y `tsPreCompilationDeps:true` (B0101-22). **Criterio probado y revertido:** con violaciones deliberadas en las 3 reglas se obtuvieron 8 errores; al revertir, verde (65 módulos, 98 dependencias). Descubrimientos documentados: regex "seguras" de depcruiser; imports solo-tipo se eliminan al transpilar.
+- **Pruebas (tarea 11):** unitarias del filtro (7 casos: 400 con detalles, 429, 401/404, 503 con código propio, 409→ERROR_INTERNO, 500 sin stack, requestId con respaldo), unitarias de env.schema+configuration (13) y de utils (12); e2e `/health` (200, @Publico, x-request-id entrante y generado), e2e 400 (controlador efímero dentro del test — B0101-19 — campo extra → DATOS_INVALIDOS con `detalles`, cuerpo válido → 201, 404 NO_ENCONTRADO) y e2e 429 (límite 2, restaura env). `jest.config.js` ampliado (B0101-12) + `test/setup-e2e.ts` + `test/crear-app.ts`.
+- **CI (tarea 12):** `.github/workflows/ci.yml` con servicio `postgis/postgis:17-3.7`, `pnpm/action-setup@v4` + `setup-node@v4` (`.nvmrc`, cache pnpm), pasos instalar → lint → lint:arch → test → build; secretos desechables explícitos (B0101-05/20). **Sin ejecutar: no hay remote GitHub** (registrado en Pendientes).
+- **ESLint (para el `lint` de la CI):** `apps/api/eslint.config.mjs` (B0101-11).
+- **Documentación:** `docs/DECISIONES.md` (B0101-01…23 + Pendientes actualizados), `docs/PROGRESO.md` (BACK-01 🟨), este registro. `AGENTS.md` actualizado (estado y trampas nuevas).
+
+## Motivo
+- Ejecutar ÚNICAMENTE el paso BACK-01 con un commit por tarea. Parada por conflicto crítico: la versión de NestJS vigente (12) es ESM-pura e incompatible con el Jest fijado por la spec; se consultó al humano (P1–P4) y se aprobó Nest 11.
+- Detalles técnicos menores resueltos y registrados: ubicación del health, códigos 500/503/409 sin contrato, firma de `puntoDesde`, orden de guards, redacción de logs, `envFilePath` por `__dirname`, regex seguras de depcruiser.
+
+## Archivos afectados
+- `apps/api/package.json`, `apps/api/tsconfig.build.json` (nuevo), `apps/api/jest.config.js`, `apps/api/eslint.config.mjs` (nuevo), `apps/api/.env.example`, `apps/api/.env` (no versionado)
+- `apps/api/src/main.ts`, `apps/api/src/app.module.ts` (nuevos)
+- `apps/api/src/config/{env.schema,configuration}.ts` (nuevos) y `__tests__/env.schema.spec.ts`
+- `apps/api/src/common/decorators/{publico,roles,usuario-actual}.decorator.ts` (nuevos)
+- `apps/api/src/common/guards/{jwt-auth,roles}.guard.ts` (nuevos)
+- `apps/api/src/common/filters/http-exception.filter.ts` y `__tests__/http-exception.filter.spec.ts`
+- `apps/api/src/common/interceptors/request-id.interceptor.ts`, `common/dto/paginacion.dto.ts`, `common/utils/{dinero,fechas,geo}.ts` y `__tests__/utils.spec.ts`
+- `apps/api/src/common/health/{health.module,health.controller}.ts` (nuevos)
+- `apps/api/src/modules/{auth,catalogo,rutas,anfitriones}/` (esqueletos) y `{gamificacion,social,analitica}/.gitkeep`
+- `apps/api/src/common/{pipes,sync}/.gitkeep`, `apps/api/src/database/seeds/.gitkeep`, `apps/api/src/cli/.gitkeep`
+- `apps/api/test/{setup-e2e,crear-app}.ts`, `test/{health,validacion,throttle}.e2e-spec.ts` (nuevos)
+- `packages/contracts/` (nuevo paquete completo), `packages/.gitkeep` (eliminado)
+- `.dependency-cruiser.cjs` (nuevo, raíz), `.github/workflows/ci.yml` (nuevo)
+- `pnpm-lock.yaml`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 2 / BACK-01 — Validación.**
+
+## Qué se agregó o cambió
+- Comandos ejecutados y verdes: `pnpm --filter api typecheck` ✔, `lint` ✔, `lint:arch` ✔ (más prueba de fallo deliberado con 8 violaciones y reversión), `test` ✔ (7 suites, 41 pruebas), `build` ✔ (`dist/main.js`).
+- `pnpm --filter api start:dev` arranca en el puerto 3000: `GET /health` → 200 `{status:"ok"}` con `x-request-id`; `GET /docs` → 200 (Swagger UI); ruta inexistente → 404 con el formato del contrato (`NO_ENCONTRADO`, sin stack; el stack completo solo en logs Pino); helmet presente; redacción de cabeceras en logs verificada.
+- Fail-fast de config probado dos veces: arrancando sin `.env` alcanzable lista las 5 requeridas faltantes; con `JWT_ACCESS_SECRET` comentada en `.env` falla con "falta la variable JWT_ACCESS_SECRET" y salida no-cero. Se endureció `envFilePath` por `__dirname` tras el hallazgo de CWD (B0101-21).
+- Confirmación del runner: Nest 11 restaura la cadena Jest 29.7 + ts-jest de DB-01 sin workarounds.
+
+## Motivo
+- Cerrar los criterios de aceptación de BACK-01 con evidencia reproducible.
+
+## Archivos afectados
+- `MODIFICACIONES.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`
+
 

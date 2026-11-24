@@ -5,7 +5,7 @@ Estados: ⬜ pendiente · 🟨 en curso · 🟩 hecho y revisado · 🟥 bloquea
 | Paso | Estado | Rama | PR / commit | Revisado por | Fecha | Notas / decisiones |
 |---|---|---|---|---|---|---|
 | DB-01 | 🟩 | step/DB-01 | 9 commits locales | Humano | 2026-11-24 | Aprobado tal cual; typecheck + 7 tests verdes; BD dev/test saludables |
-| BACK-01 | ⬜ | step/BACK-01 | | | | |
+| BACK-01 | 🟨 | step/BACK-01 | 11 commits locales | | 2026-11-24 | Implementado, pendiente de revisión. NestJS 11 (conflicto ESM/Jest, B0101-01); typecheck + lint + lint:arch + 41 tests + build verdes; arranque validado en :3000; fail-fast de config probado; CI lista pero sin remote GitHub |
 | FRONT-01 | ⬜ | step/FRONT-01 | | | | |
 | DB-02 | ⬜ | step/DB-02 | | | | |
 | DB-03 | ⬜ | step/DB-03 | | | | Falta CSV de municipios |
