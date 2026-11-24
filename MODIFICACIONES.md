@@ -457,3 +457,51 @@
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 8 / BACK-05 (Portal de anfitriones: panel interno y suscripción).**
+
+## Qué se agregó o cambió
+- **Contratos y configuración (tarea base):** `packages/contracts/src/tipos/anfitriones.ts` con `ContactoNegocio`, `NegocioAdmin`, `CrearNegocioPeticion`, `ActualizarNegocioPeticion`, `ActualizarNegocioPropioPeticion`, `SuscripcionAdmin`, `WebhookPagoPeticion`, `PlanVigente`, `CrearPoiAdminPeticion`, `ActualizarPoiAdminPeticion` y `PoiAdmin`; `PATRON_TELEFONO_E164` en `tipos/comunes.ts`. Variables nuevas `POI_BBOX_*` (con `POI_BBOX_POR_DEFECTO` exportado) en `env.schema.ts`, `configuration.ts`, `.env.example` y `.env` local.
+- **Cuerpo crudo (tarea base):** `main.ts` y `test/crear-app.ts` usan `bodyParser: false` + `express.json({ limit: '1mb', verify })` para que E-22 verifique la firma sobre el cuerpo crudo. `express@5.2.1` pasa a dependencia directa del api. Pino redacta `x-pasarela-firma`.
+- **t1 — Negocios (A-01):** entidades `Negocio`/`Suscripcion`, `NegocioRepository`, `SuscripcionRepository`, `AnfitrionesService` (fachada `obtenerPlan`, `esPropietario`), `NegociosService`, `AdminNegociosController` con `POST/PATCH /admin/negocios` (`@Roles('admin')`). `propietarioId` opcional; se valida el usuario y se otorga `anfitrion` si falta. Bitácora Pino con `adminId`.
+- **t2 — POIs administrables (A-02):** `AdminPoiController` (`POST/PATCH/DELETE /admin/pois`), `AdminCatalogoService`, validación de categoría/municipio/negocio, caja geográfica configurable, horario §4.2 con validador propio, `destacado` fuera del DTO y baja lógica. Métodos nuevos en `PoiRepository` (incluye transacción de lote e idempotencia).
+- **t3 — Importador CSV:** `cli/import-pois.command.ts` + `cli/csv.ts`, script `cli:import-pois`, 12 columnas exactas, validación fila por fila, errores con línea, todo-o-nada en una transacción, `--dry-run`, idempotencia por `(nombre, municipio, ST_Equals(ubicación))`, `horario_json` vacío → `{}`.
+- **t4 — Pasarela:** `PasarelaPagoPort`, `pasarela.factory.ts`, `StubAdapter` (URL local fija y HMAC) y `MercadoPagoAdapter` (host fijo `api.mercadopago.com`). `PASARELA=stub` o `mercadopago` sin token → stub con warning; proveedor desconocido falla al arrancar.
+- **t5 — Suscripciones (A-03/A-04):** `SuscripcionesService`, `POST /admin/negocios/:id/suscripciones`, `POST /admin/suscripciones/:id/activar|cancelar`, eventos `SuscripcionActivadaEvent`/`SuscripcionVencidaEvent` con `{ negocioId }` tras el commit. Una sola activa/pendiente (409), activación idempotente, cancelación emite `.vencida`.
+- **t6 — Webhook E-22:** `PagosWebhookController` `@Publico()` con `X-Pasarela-Firma`, cuerpo `{ referenciaPasarela, estadoPago }`, 401 por firma inválida, 400 > 100 KB, 200 idempotente, sin efecto para `pendiente`/`rechazado`/referencia desconocida.
+- **t7 — Job diario:** `SuscripcionVencimientoJob` con `@Cron('10 0 * * *', { timeZone: 'America/Mexico_City' })`, marca vencidas y emite `.vencida`; método `ejecutar()` reutilizado por la prueba.
+- **t8 — E-21:** `NegociosController` `PATCH /negocios/:id` `@Roles('anfitrion')` + propiedad; solo `nombre` y `contacto`; no-dueño/inexistente → 404; cambio de categoría → 400 por whitelist.
+- **t9 — Pruebas:** unitarias de firma HMAC, `fechaHoy`, `AnfitrionesService` y nombres de eventos; e2e `test/anfitriones.e2e-spec.ts` (30 casos) con A-01…A-04, E-21, E-22, alta de POI, 403 de explorador, importador de 300 filas + bueno/malo/seco, activación → destacado por evento, vencimiento → sin destacado, webhook válido/inválido/repetido, doble activa 409 y Swagger.
+- **Correcciones detectadas durante la implementación:** TypeORM devuelve `[filas, afectadas]` en `UPDATE … RETURNING` (se corrigió en los repositorios nuevos y en `actualizarDestacadoPorNegocio`, que arrastraba el mismo error de BACK-03); las columnas `date` se proyectan con `::text` para no salir como ISO; la CLI no usa el contenedor de Nest porque `tsx`/esbuild no emite `design:paramtypes`.
+- **Documentación:** `docs/DECISIONES.md` (B0105-01…16), `docs/PROGRESO.md` (BACK-05 🟨), `AGENTS.md` (estado y trampas), este registro.
+
+## Motivo
+- Ejecutar únicamente BACK-05 con las decisiones aprobadas por el humano (P1–P8 y detalles menores). No se implementó ningún endpoint de BACK-07 ni de Fase 2.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✔
+- `corepack pnpm --filter api lint` ✔
+- `corepack pnpm --filter api lint:arch` ✔ (162 módulos, 519 dependencias)
+- `corepack pnpm --filter api test` ✔ (**22 suites, 177 pruebas**; incluye DB-01/02/03, BACK-01/02/03 y BACK-05)
+- `corepack pnpm --filter api build` ✔
+- `node dist/main.js` arranca en :3000; `GET /health` 200; `/docs-json` contiene `/admin/negocios`, `/admin/negocios/{id}`, `/admin/pois`, `/admin/pois/{id}`, `/admin/negocios/{id}/suscripciones`, `/admin/suscripciones/{id}/activar|cancelar`, `/negocios/{id}` y `/pagos/webhook`.
+- CLI manual en `trekko_dev`: `--dry-run` reporta 2 filas válidas sin escribir; importación real inserta 2; repetición reporta 0 insertadas/2 existentes; un CSV con categoría desconocida aborta con exit code 1 y la línea exacta. Las filas `[CLI-TEST-BACK05]` se eliminaron después.
+- Servidor detenido al terminar. Los warnings de arranque (`PASARELA_WEBHOOK_SECRET` vacío → webhooks 401 y `mercadopago` sin token → stub) son los esperados en dev (B0105-08).
+
+## Observaciones
+- `PASARELA=mercadopago` con token/secreto vacíos en `.env` hace que dev/test usen el stub y rechacen webhooks; producción debe definir ambos valores.
+- Persisten sin seguimiento `docs/specs/FRONT/FRONT-10`, `FRONT-11` y `docs/specs/QA/`; no se tocaron.
+- El aviso de `git` sobre LF → CRLF es del entorno Windows y no altera el contenido.
+
+## Archivos afectados
+- `packages/contracts/src/tipos/anfitriones.ts` (nuevo), `packages/contracts/src/tipos/comunes.ts`, `packages/contracts/src/index.ts`
+- `apps/api/src/config/{env.schema,configuration}.ts`, `apps/api/.env.example`, `apps/api/.env` (local, no versionado)
+- `apps/api/src/main.ts`, `apps/api/src/app.module.ts`, `apps/api/test/crear-app.ts`, `apps/api/package.json`
+- `apps/api/src/modules/anfitriones/**` (entidades, repositorios, servicios, controladores, DTOs, pasarela, eventos, pruebas)
+- `apps/api/src/modules/catalogo/{admin-catalogo.factory.ts, controllers/admin-poi.controller.ts, services/admin-catalogo.service.ts, repositories/poi.repository.ts, dto/{horario,crear-poi-admin,actualizar-poi-admin,poi-admin}.dto.ts, catalogo.module.ts, index.ts}`
+- `apps/api/src/modules/auth/index.ts`
+- `apps/api/src/cli/{import-pois.command.ts,csv.ts}`
+- `apps/api/test/anfitriones.e2e-spec.ts` (nuevo)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
