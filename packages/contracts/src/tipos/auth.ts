@@ -24,9 +24,28 @@ export interface RefreshPeticion {
   refreshToken: string;
 }
 
+/** PATCH /perfil (solo el nombre visible). */
+export interface ActualizarPerfilPeticion {
+  /** 2–80 caracteres. */
+  nombre: string;
+}
+
 /** POST /perfil/modo (solo roles que el usuario ya posee). */
 export interface CambioModoPeticion {
   modo: Rol;
+}
+
+/**
+ * Claims del access token (CONTRATO_API_REST §4.1):
+ * `{ sub, roles, modo, iat, exp }`.
+ */
+export interface PayloadAccessToken {
+  /** id del usuario. */
+  sub: string;
+  roles: Rol[];
+  modo: Rol;
+  iat?: number;
+  exp?: number;
 }
 
 /** Usuario visible en respuestas de auth y perfil. */
