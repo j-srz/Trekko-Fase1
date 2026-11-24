@@ -1,0 +1,100 @@
+/** Payloads de itinerarios (CONTRATO_API_REST §4.3). */
+
+/** Parámetros aceptados por POST /itinerarios/generar. */
+export interface ParametrosItinerario {
+  municipioId: number;
+  /** YYYY-MM-DD. */
+  fecha: string;
+  /** 1–14. */
+  duracionHoras: number;
+  presupuestoMxn: number;
+  /** Slugs de categorías de interés. */
+  intereses: string[];
+  incluirHospedaje?: boolean;
+  permitirDividirDias?: boolean;
+  /** HH:mm; por defecto "09:00". */
+  horaInicio?: string;
+}
+
+/** Costo y tiempo del traslado hacia una parada; null en la primera. */
+export interface TrasladoParada {
+  km: number;
+  min: number;
+  costoMxn: number;
+}
+
+/** Una parada del itinerario propuesto. */
+export interface Parada {
+  orden: number;
+  poiId: string;
+  nombre: string;
+  categoriaSlug: string;
+  /** HH:mm. */
+  horaLlegada: string;
+  duracionVisitaMin: number;
+  costoMxn: number;
+  traslado: TrasladoParada | null;
+}
+
+export interface DiaItinerario {
+  dia: number;
+  /** YYYY-MM-DD. */
+  fecha: string;
+  paradas: Parada[];
+}
+
+export type CodigoAdvertencia =
+  | 'PRESUPUESTO_EXCEDIDO'
+  | 'DURACION_EXCEDIDA'
+  | 'SIN_CANDIDATOS'
+  | 'POI_CERRADO_OMITIDO';
+
+export interface AdvertenciaItinerario {
+  codigo: CodigoAdvertencia;
+  mensaje: string;
+}
+
+export type TipoSugerencia = 'ALTERNATIVA_ECONOMICA' | 'DIVIDIR_DOS_DIAS';
+
+export interface SugerenciaItinerario {
+  tipo: TipoSugerencia;
+  mensaje: string;
+  poiId?: string;
+}
+
+/** Desglose de costos por rubro, en MXN. */
+export interface DesgloseCostos {
+  accesos: number;
+  comida: number;
+  compras: number;
+  hospedaje: number;
+  traslados: number;
+}
+
+/** Respuesta de POST /itinerarios/generar. */
+export interface ItinerarioPropuesta {
+  parametros: ParametrosItinerario;
+  dias: DiaItinerario[];
+  costoTotalMxn: number;
+  duracionTotalMin: number;
+  desglose: DesgloseCostos;
+  dentroDePresupuesto: boolean;
+  advertencias: AdvertenciaItinerario[];
+  sugerencias: SugerenciaItinerario[];
+  origen: 'servidor' | 'local';
+  datosActualizadosA?: string;
+}
+
+/** POST /itinerarios (guardar; idempotente por opId). */
+export interface GuardarItinerarioPeticion {
+  opId: string;
+  titulo?: string;
+  propuesta: ItinerarioPropuesta;
+}
+
+/** 201 de POST /itinerarios. */
+export interface ItinerarioGuardado extends ItinerarioPropuesta {
+  id: string;
+  titulo?: string;
+  creadoEn: string;
+}

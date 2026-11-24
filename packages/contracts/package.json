@@ -1,0 +1,17 @@
+{
+  "name": "@trekko/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contratos compartidos de Trekko: enums, tipos de respuesta y constantes (sin lógica)",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "files": [
+    "dist"
+  ]
+}
