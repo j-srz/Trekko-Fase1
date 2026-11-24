@@ -4,7 +4,7 @@ Estados: ⬜ pendiente · 🟨 en curso · 🟩 hecho y revisado · 🟥 bloquea
 
 | Paso | Estado | Rama | PR / commit | Revisado por | Fecha | Notas / decisiones |
 |---|---|---|---|---|---|---|
-| DB-01 | 🟨 | step/DB-01 | 6 commits locales | Pendiente | 2026-11-24 | Implementado y validado (typecheck + 7 tests); espera aprobación humana |
+| DB-01 | 🟩 | step/DB-01 | 9 commits locales | Humano | 2026-11-24 | Aprobado tal cual; typecheck + 7 tests verdes; BD dev/test saludables |
 | BACK-01 | ⬜ | step/BACK-01 | | | | |
 | FRONT-01 | ⬜ | step/FRONT-01 | | | | |
 | DB-02 | ⬜ | step/DB-02 | | | | |
