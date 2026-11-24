@@ -22,6 +22,18 @@ const booleano = z
 /** Entero positivo en milisegundos (THROTTLE_TTL). */
 const msPositivo = z.coerce.number().int().min(1);
 
+/**
+ * Extensión oficial del estado de Aguascalientes (INEGI, Marco Geoestadístico;
+ * ver docs/DECISIONES.md B0105-01). Se exporta para que la CLI del importador
+ * aplique la misma caja sin depender de toda la configuración del API.
+ */
+export const POI_BBOX_POR_DEFECTO = {
+  minLat: 21.622266,
+  minLng: -102.874177,
+  maxLat: 22.45959,
+  maxLng: -101.835289,
+} as const;
+
 export const esquemaAmbiente = z.object({
   // Ejecución
   NODE_ENV: z
@@ -69,10 +81,26 @@ export const esquemaAmbiente = z.object({
   // Caja geográfica para altas de POIs del panel interno (BACK-05).
   // Valores por defecto: extensión oficial del estado de Aguascalientes
   // (INEGI, Marco Geoestadístico; ver docs/DECISIONES.md B0105-01).
-  POI_BBOX_MIN_LAT: z.coerce.number().min(-90).max(90).default(21.622266),
-  POI_BBOX_MIN_LNG: z.coerce.number().min(-180).max(180).default(-102.874177),
-  POI_BBOX_MAX_LAT: z.coerce.number().min(-90).max(90).default(22.45959),
-  POI_BBOX_MAX_LNG: z.coerce.number().min(-180).max(180).default(-101.835289),
+  POI_BBOX_MIN_LAT: z.coerce
+    .number()
+    .min(-90)
+    .max(90)
+    .default(POI_BBOX_POR_DEFECTO.minLat),
+  POI_BBOX_MIN_LNG: z.coerce
+    .number()
+    .min(-180)
+    .max(180)
+    .default(POI_BBOX_POR_DEFECTO.minLng),
+  POI_BBOX_MAX_LAT: z.coerce
+    .number()
+    .min(-90)
+    .max(90)
+    .default(POI_BBOX_POR_DEFECTO.maxLat),
+  POI_BBOX_MAX_LNG: z.coerce
+    .number()
+    .min(-180)
+    .max(180)
+    .default(POI_BBOX_POR_DEFECTO.maxLng),
 
   // Pasarela de pagos (BACK-05; D-11)
   PASARELA: z.string().min(1).optional(),

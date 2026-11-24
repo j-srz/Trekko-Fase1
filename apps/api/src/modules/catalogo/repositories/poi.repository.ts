@@ -430,7 +430,8 @@ export class PoiRepository {
     negocioId: string,
     destacado: boolean,
   ): Promise<number> {
-    const filas = await this.dataSource.query<Array<{ id: string }>>(
+    // TypeORM devuelve `[filas, afectadas]` en UPDATE … RETURNING.
+    const [filas] = await this.dataSource.query<[Array<{ id: string }>, number]>(
       `
         UPDATE poi
         SET destacado = $2
@@ -599,7 +600,8 @@ export class PoiRepository {
     }
 
     parametros.push(id);
-    const filas = await this.dataSource.query<Array<{ id: string }>>(
+    // TypeORM devuelve `[filas, afectadas]` en UPDATE … RETURNING.
+    const [filas] = await this.dataSource.query<[Array<{ id: string }>, number]>(
       `
         UPDATE poi
         SET ${asignaciones.join(', ')}
@@ -617,7 +619,7 @@ export class PoiRepository {
 
   /** Baja lógica: `activo = false` (nunca DELETE físico). */
   async darDeBaja(id: string): Promise<FilaPoiAdmin | null> {
-    const filas = await this.dataSource.query<Array<{ id: string }>>(
+    const [filas] = await this.dataSource.query<[Array<{ id: string }>, number]>(
       `
         UPDATE poi
         SET activo = false
@@ -667,16 +669,17 @@ export class PoiRepository {
               negocio_id, activo
             )
             SELECT
-              $1, $2, $3::smallint, $4::smallint,
-              ST_SetSRID(ST_MakePoint($6, $5), 4326),
-              $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
+              $1::varchar, $2::text, $3::smallint, $4::smallint,
+              ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326),
+              $7::text, $8::numeric, $9::smallint, $10::jsonb, $11::jsonb,
+              $12::uuid, true
             WHERE NOT EXISTS (
               SELECT 1 FROM poi
-              WHERE nombre = $1
+              WHERE nombre = $1::varchar
                 AND municipio_id = $4::smallint
                 AND ST_Equals(
                   ubicacion,
-                  ST_SetSRID(ST_MakePoint($6, $5), 4326)
+                  ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326)
                 )
             )
             RETURNING id

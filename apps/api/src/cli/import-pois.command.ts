@@ -1,11 +1,15 @@
-import { NestFactory } from '@nestjs/core';
+import 'reflect-metadata';
+import 'dotenv/config';
 import type { Horario } from '@trekko/contracts';
 import { readFile } from 'node:fs/promises';
-import { AppModule } from '../app.module';
+import { POI_BBOX_POR_DEFECTO } from '../config/env.schema';
+import { dataSource } from '../database/data-source';
 import {
-  AdminCatalogoService,
+  crearAdminCatalogoParaCli,
+  type AdminCatalogoService,
   type ErrorImportacionPoi,
   type FilaImportacionPoi,
+  type PoiBbox,
   type ResultadoImportacionPoi,
 } from '../modules/catalogo';
 import { parsearCsv } from './csv';
@@ -185,12 +189,15 @@ async function ejecutarCli(): Promise<void> {
     return;
   }
 
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: false,
-  });
+  // Se usa el DataSource directamente: `tsx` (esbuild) no emite la metadata de
+  // decoradores que necesita el contenedor de Nest (decisión B0105-15).
+  await dataSource.initialize();
 
   try {
-    const servicio = app.get(AdminCatalogoService);
+    const servicio = crearAdminCatalogoParaCli(
+      dataSource,
+      cajaDesdeEntorno(),
+    );
     const { resultado, erroresSintaxis } = await ejecutarImportacion(
       contenido,
       servicio,
@@ -222,8 +229,29 @@ async function ejecutarCli(): Promise<void> {
       `Importación completada: ${resultado.insertados} insertada(s), ${resultado.existentes} existente(s).\n`,
     );
   } finally {
-    await app.close();
+    if (dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
   }
+}
+
+/** Caja geográfica del entorno, con los mismos valores por defecto del API. */
+function cajaDesdeEntorno(): PoiBbox {
+  const leer = (clave: string, defecto: number): number => {
+    const crudo = process.env[clave];
+    if (crudo === undefined || crudo.trim() === '') {
+      return defecto;
+    }
+    const numero = Number(crudo);
+    return Number.isFinite(numero) ? numero : defecto;
+  };
+
+  return {
+    minLat: leer('POI_BBOX_MIN_LAT', POI_BBOX_POR_DEFECTO.minLat),
+    minLng: leer('POI_BBOX_MIN_LNG', POI_BBOX_POR_DEFECTO.minLng),
+    maxLat: leer('POI_BBOX_MAX_LAT', POI_BBOX_POR_DEFECTO.maxLat),
+    maxLng: leer('POI_BBOX_MAX_LNG', POI_BBOX_POR_DEFECTO.maxLng),
+  };
 }
 
 if (require.main === module) {

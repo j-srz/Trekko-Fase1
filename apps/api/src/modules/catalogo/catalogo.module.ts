@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import type { AppConfig } from '../../config/configuration';
 import { AdminPoiController } from './controllers/admin-poi.controller';
 import { CatalogoReferenciasController } from './controllers/catalogo-referencias.controller';
 import { PoiController } from './controllers/poi.controller';
@@ -10,7 +12,10 @@ import { SuscripcionListener } from './events/suscripcion.listener';
 import { CategoriaRepository } from './repositories/categoria.repository';
 import { MunicipioRepository } from './repositories/municipio.repository';
 import { PoiRepository } from './repositories/poi.repository';
-import { AdminCatalogoService } from './services/admin-catalogo.service';
+import {
+  AdminCatalogoService,
+  CONFIG_POI_BBOX,
+} from './services/admin-catalogo.service';
 import { CatalogoService } from './services/catalogo.service';
 import { EnlacesContactoService } from './services/enlaces-contacto.service';
 import { HorarioService } from './services/horario.service';
@@ -26,6 +31,12 @@ import { HorarioService } from './services/horario.service';
   providers: [
     CatalogoService,
     AdminCatalogoService,
+    {
+      provide: CONFIG_POI_BBOX,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppConfig, true>) =>
+        config.get('poiBbox', { infer: true }),
+    },
     HorarioService,
     EnlacesContactoService,
     PoiRepository,

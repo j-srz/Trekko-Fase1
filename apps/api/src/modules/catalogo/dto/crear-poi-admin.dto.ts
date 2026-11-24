@@ -41,13 +41,13 @@ export class CrearPoiAdminDto {
   municipioId!: number;
 
   @ApiProperty({ example: 21.88, description: 'Latitud dentro de Aguascalientes.' })
-  @IsNumber({ maxDecimalPlaces: 7 })
+  @IsNumber()
   @Min(-90)
   @Max(90)
   lat!: number;
 
   @ApiProperty({ example: -102.3, description: 'Longitud dentro de Aguascalientes.' })
-  @IsNumber({ maxDecimalPlaces: 7 })
+  @IsNumber()
   @Min(-180)
   @Max(180)
   lng!: number;

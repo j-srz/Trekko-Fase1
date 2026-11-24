@@ -1,16 +1,15 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   PATRON_TELEFONO_E164,
   type ContactoPoi,
   type Horario,
 } from '@trekko/contracts';
-import type { AppConfig } from '../../../config/configuration';
 import { ActualizarPoiAdminDto } from '../dto/actualizar-poi-admin.dto';
 import { CrearPoiAdminDto } from '../dto/crear-poi-admin.dto';
 import { validarHorario } from '../dto/horario.dto';
@@ -25,6 +24,17 @@ import type {
 import { PoiRepository } from '../repositories/poi.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Caja geográfica que valida A-02 (configurable por entorno, B0105-01). */
+export interface PoiBbox {
+  minLat: number;
+  minLng: number;
+  maxLat: number;
+  maxLng: number;
+}
+
+/** Token de inyección de la caja geográfica. */
+export const CONFIG_POI_BBOX = Symbol('CONFIG_POI_BBOX');
 
 /** Fila del CSV ya convertida a tipos; `linea` es la del archivo original. */
 export interface FilaImportacionPoi {
@@ -74,7 +84,7 @@ export class AdminCatalogoService {
     private readonly pois: PoiRepository,
     private readonly categorias: CategoriaRepository,
     private readonly municipios: MunicipioRepository,
-    private readonly config: ConfigService<AppConfig, true>,
+    @Inject(CONFIG_POI_BBOX) private readonly bbox: PoiBbox,
   ) {}
 
   /** POST /admin/pois */
@@ -157,7 +167,7 @@ export class AdminCatalogoService {
 
     const errores: ErrorImportacionPoi[] = [];
     const validas: DatosPoiAdmin[] = [];
-    const bbox = this.config.get('poiBbox', { infer: true });
+    const bbox = this.bbox;
 
     for (const fila of filas) {
       const { datos, linea } = fila;
@@ -417,7 +427,7 @@ export class AdminCatalogoService {
   }
 
   private validarBbox(lat: number, lng: number): void {
-    const bbox = this.config.get('poiBbox', { infer: true });
+    const bbox = this.bbox;
     if (
       lat < bbox.minLat ||
       lat > bbox.maxLat ||

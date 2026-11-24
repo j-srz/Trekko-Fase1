@@ -5,11 +5,13 @@
  */
 export { CatalogoModule } from './catalogo.module';
 export { CatalogoService } from './services/catalogo.service';
+export { crearAdminCatalogoParaCli } from './admin-catalogo.factory';
 export {
   AdminCatalogoService,
   type DatosPoiImportado,
   type ErrorImportacionPoi,
   type FilaImportacionPoi,
+  type PoiBbox,
   type ResultadoImportacionPoi,
 } from './services/admin-catalogo.service';
 export { validarHorario } from './dto/horario.dto';
