@@ -1,6 +1,8 @@
-# CI mínima de BACK-01 (tarea 12): instalar, lint, lint:arch, test, build.
-# `test` incluye e2e contra PostgreSQL+PostGIS, por eso el job levanta un
-# contenedor de servicio con la MISMA imagen que el entorno de desarrollo
+# CI de Trekko. `api` (BACK-01) valida lint, arquitectura, pruebas y build.
+# `mobile` (FRONT-01) valida lint, tipos y pruebas; el development build se
+# verifica localmente con `expo prebuild`/`expo run:android` (no hay EAS en CI).
+# `test` del api incluye e2e contra PostgreSQL+PostGIS, por eso ese job levanta
+# un contenedor de servicio con la MISMA imagen que el entorno de desarrollo
 # (postgis/postgis:17-3.7). Decisión B0101-05 aprobada por el humano.
 
 name: CI
@@ -67,3 +69,32 @@ jobs:
 
       - name: Build
         run: pnpm --filter api build
+
+  mobile:
+    name: Móvil (lint, tipos, pruebas)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm (desde packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Node (desde .nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (incluye fronteras de módulos)
+        run: pnpm --filter mobile lint
+
+      - name: Tipos
+        run: pnpm --filter mobile typecheck
+
+      - name: Pruebas (Jest + React Native Testing Library)
+        run: pnpm --filter mobile test
