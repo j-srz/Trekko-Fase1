@@ -505,3 +505,20 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 8 / BACK-05 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-05 tal cual, sin ajustes, destacando el bounding box oficial de INEGI, el importador CSV transaccional, el webhook HMAC y la corrección del `UPDATE … RETURNING` de TypeORM.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano), se actualizan las decisiones B0105-01…16 a “Aprobado por el humano” y `main` se lleva a punta de `step/BACK-05` con fast-forward.
+- Se crea `step/BACK-07` desde `main` y queda lista para iniciar el siguiente paso, sin implementarlo.
+- `AGENTS.md` refleja BACK-05 aprobado y BACK-07 como siguiente paso.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
