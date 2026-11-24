@@ -6,7 +6,7 @@ Estados: ⬜ pendiente · 🟨 en curso · 🟩 hecho y revisado · 🟥 bloquea
 |---|---|---|---|---|---|---|
 | DB-01 | 🟩 | step/DB-01 | 9 commits locales | Humano | 2026-11-24 | Aprobado tal cual; typecheck + 7 tests verdes; BD dev/test saludables |
 | BACK-01 | 🟩 | step/BACK-01 | 11 commits locales | Humano | 2026-11-24 | Aprobado tal cual; NestJS 11 (conflicto ESM/Jest, B0101-01); typecheck + lint + lint:arch + 41 tests + build verdes; arranque validado en :3000; fail-fast de config probado; CI sin remote GitHub (primera ejecución pendiente de publicar el repo) |
-| FRONT-01 | ⬜ | step/FRONT-01 | | | | |
+| FRONT-01 | 🟨 | step/FRONT-01 | commits locales | | 2026-11-24 | En curso: Expo SDK 58/RN 0.88.1 fijados; estructura, tema accesible, 8 componentes base, i18n, fronteras con `no-restricted-imports`, 61 pruebas y job de CI móvil. `expo prebuild --platform android` validado; build Gradle/AVD documentado. Riesgo registrado: WatermelonDB 0.28.0 sin validar contra RN 0.88 (F0101-01) |
 | DB-02 | ⬜ | step/DB-02 | | | | |
 | DB-03 | ⬜ | step/DB-03 | | | | Falta CSV de municipios |
 | BACK-02 | ⬜ | step/BACK-02 | | | | |

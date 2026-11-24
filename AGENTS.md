@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01 y BACK-01 aprobados** (API NestJS 11 operativa en `apps/api`); el siguiente paso es FRONT-01 (Expo).
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01 aprobados** y **FRONT-01 implementado, pendiente de revisión humana** (app Expo SDK 58 en `apps/mobile`); al aprobarlo, el siguiente paso es DB-02.
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -26,6 +26,17 @@ corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api test:db
 corepack pnpm --filter api exec jest --runInBand test/db-base.e2e-spec.ts   # un solo archivo
 corepack pnpm --filter api exec jest --runInBand -t "PostGIS"               # un solo test
+```
+
+Comandos del móvil (`apps/mobile`, Expo SDK 58):
+
+```powershell
+corepack pnpm --filter mobile lint          # ESLint 9 (flat config + fronteras)
+corepack pnpm --filter mobile typecheck     # tsc --noEmit
+corepack pnpm --filter mobile test          # Jest 30 + RNTL (61 pruebas)
+corepack pnpm --filter mobile start         # Metro / dev client
+corepack pnpm --filter mobile exec expo prebuild --platform android --no-install
+corepack pnpm --filter mobile exec expo run:android   # build local en el AVD
 ```
 
 - La verificación válida es `typecheck` → `lint` → `lint:arch` → `test` → `build` (misma secuencia que la CI).
@@ -61,4 +72,10 @@ corepack pnpm --filter api db:migrate:test
 - El `JwtAuthGuard` global es un esqueleto passthrough hasta BACK-02 (decisión B0101-04): no confundir su "dejar pasar" con autenticación real.
 - El `package.json` raíz define scripts `db:up/db:down/db:logs`; los scripts de BD de la app viven en `apps/api/package.json`.
 - La CI (`.github/workflows/ci.yml`) **nunca se ha ejecutado**: el repo no tiene remote. Ejecutarla al publicar el repo.
+- **Móvil: ESLint está en 9.39.5, no en 10** (F0101-05). `eslint-config-expo@58.0.4` arrastra `eslint-plugin-react@7.37.5`, que usa `context.getFilename` (eliminado en ESLint 10); el api sí sigue en 10.15.0. No "unificar" majors sin verificar esos plugins.
+- **Jest 30 y `eslint-import-resolver-typescript` necesitan el VC++ Redistributable 2015-2022 en Windows** (usan `unrs-resolver`, un binding nativo). Si `jest` falla con "Cannot find native binding" o el lint con "Resolve error", falta `msvcp140.dll`. Workaround local verificado en esta máquina: prepend de `C:\Program Files\Android\Android Studio\jbr\bin` al `PATH` antes de `lint`/`test` (F0101-08).
+- El `jest.config.js` del móvil **expande el preset** (`require('jest-expo/jest-preset')`) en vez de usar `preset:`: Jest 30 no lo resuelve con los `node_modules` aislados de pnpm de este entorno (F0101-07).
+- **Expo SDK 58 fijada a propósito** (RN 0.88.1, React 19.3.0, TS 6.0.3, Jest 30). Antes de subir de SDK hay que validar **WatermelonDB** (FRONT-02), cuya última estable (0.28.0, abril-2025) solo declara soporte para RN 0.74+ (riesgo F0101-01).
+- `expo prebuild` genera `apps/mobile/android|ios` (ignorados por git). El tema claro en Android requiere `expo-system-ui`; sin él `userInterfaceStyle` se ignora.
+- El test `apps/mobile/test/lint-fronteras.test.ts` **ejecuta el CLI de ESLint**: es lento (~1 s por caso) y necesita el runtime MSVC anterior. No sustituirlo por una copia de las reglas.
 - `pnpm install` avisa "Ignored build scripts: esbuild, bcrypt…"; es esperado (`tsx` funciona igual y `bcrypt@6` usa prebuilds en runtime, verificado).

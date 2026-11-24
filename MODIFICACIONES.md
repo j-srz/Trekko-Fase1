@@ -152,6 +152,54 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 3 / FRONT-01 (Bootstrap Expo, estructura y tema).**
+
+## Qué se agregó o cambió
+- **Bootstrap Expo SDK 58 (t1):** `apps/mobile` como workspace `mobile` con versiones exactas (matriz F0101-01/F0101-04), `expo-router`, `expo-dev-client`, `app.config.ts` (nombre Trekko, esquema `trekko`, `com.trekko.app`, tema claro, permisos de ubicación solo en uso con texto en español, `typedRoutes`), `eas.json` con perfiles `development`/`preview`/`production`, `expo-env.d.ts` versionado, `tsconfig.json` estricto con alias `@/*`, `jest.config.js` (preset expandido — F0101-07), `eslint.config.mjs` y `app/_layout.tsx` + `app/index.tsx`.
+- **i18n (t5, adelantada):** `src/core/i18n/es.ts` con todas las cadenas, helper `t('grupo.clave')` y tipo `ClaveCadena` inferido.
+- **Tema (t3):** `src/core/theme/tokens.ts` con los 4 colores de marca exactos, variantes accesibles aprobadas, espaciado, radios, tipografía y área táctil por plataforma; `src/core/a11y/contraste.ts` con canales RGB, luminancia, razón de contraste y `cumpleAA`.
+- **Componentes base (t4):** `src/shared/ui/{pantalla,boton,tarjeta,campo,chip,banner,estado-vacio,cargando}.tsx` + `index.ts`; todos con `allowFontScaling`, etiquetas/roles/estados accesibles, área táctil mínima y estado comunicado con texto o icono (nunca solo color). `Boton` en `cargando` deshabilita el toque y anuncia `busy`.
+- **Estructura y pestañas (t2):** `app/(tabs)/_layout.tsx` con Inicio → Grupos → Mapa → Perfil (orden verificable vía `PESTANAS` exportada) y las 4 pantallas placeholder que solo usan i18n y componentes base; `src/core/{api,auth,db,sync,config,conectividad}`, `src/features` y `app/{(auth),poi,itinerario,ruta,viaje}` con `.gitkeep`.
+- **Fronteras (t6):** `no-restricted-imports` para `axios`, `@/core/api*` y `@nozbe/watermelondb*` en `app/**`, `src/shared/**` y `src/features/**` (excepto `services/`); `react/jsx-no-literals` con `allowedStrings` técnicos.
+- **Pruebas (t7):** 13 suites / 61 pruebas: contraste (matriz completa + casos que documentan las variantes), tokens, i18n, los 8 componentes base, el orden y render de las 4 pestañas, y `test/lint-fronteras.test.ts` que ejecuta el CLI de ESLint y comprueba que los imports prohibidos fallan y que uno permitido en `services` pasa.
+- **CI (t8):** job `mobile` en `.github/workflows/ci.yml` (`lint`, `typecheck`, `test`) sin emulador ni EAS.
+- **Documentación:** `docs/DECISIONES.md` (F0101-01…18 + Pendientes), `docs/PROGRESO.md` (FRONT-01 🟨), `AGENTS.md` (estado, comandos y trampas), `.gitignore` (claves de firma, `.metro-health-check*`).
+
+## Motivo
+- Ejecutar ÚNICAMENTE FRONT-01 con un commit por tarea. Se adelantaron t5/t3/t4 respecto de t2 por dependencia técnica (F0101-06), igual que el precedente B0101-07.
+- Ajustes técnicos no definidos por la spec, registrados: ESLint 9 en mobile por incompatibilidad de `eslint-plugin-react` con ESLint 10 (F0101-05), preset de Jest expandido (F0101-07), `expo-system-ui` añadido para que `userInterfaceStyle: light` aplique en Android (detectado en el primer `expo prebuild`), `PESTANAS` exportada para probar el orden, y `@types/node` en el workspace móvil para la prueba del lint.
+
+## Archivos afectados
+- `apps/mobile/package.json`, `app.config.ts`, `eas.json`, `tsconfig.json`, `expo-env.d.ts`, `jest.config.js`, `eslint.config.mjs`
+- `apps/mobile/app/_layout.tsx`, `app/index.tsx`, `app/(tabs)/{_layout,inicio,grupos,mapa,perfil}.tsx` y carpetas placeholder con `.gitkeep`
+- `apps/mobile/src/core/{i18n/es.ts,theme/tokens.ts,a11y/contraste.ts}` y carpetas `core/*` placeholder
+- `apps/mobile/src/shared/ui/*.tsx` y `apps/mobile/src/shared/ui/__tests__/*`
+- `apps/mobile/src/core/{a11y,theme,i18n}/__tests__/*`, `apps/mobile/test/{configurar-pruebas.ts,pantallas.test.tsx,lint-fronteras.test.ts}`
+- `.github/workflows/ci.yml`, `.gitignore`, `pnpm-lock.yaml`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 3 / FRONT-01 — Incidencias de entorno resueltas durante la implementación.**
+
+## Qué se agregó o cambió
+- **ESLint 10 → 9.39.5 en mobile.** Con ESLint 10, `eslint-config-expo@58.0.4` falla en runtime (`eslint-plugin-react@7.37.5` usa `context.getFilename`, eliminado en 10). El api permanece en 10.15.0; el desfase queda aislado por workspace (F0101-05).
+- **Preset de Jest expandido.** Jest 30 no resuelve `preset: 'jest-expo'` (ni por nombre ni por ruta absoluta) con node_modules aislados de pnpm en este entorno; se importa el preset con `require` y se expande el objeto (F0101-07).
+- **Runtime MSVC ausente.** `unrs-resolver` (usado por Jest 30 y por `eslint-import-resolver-typescript`) no puede cargar su binding nativo porque faltan `msvcp140.dll`/`vcruntime140.dll`. Las validaciones se ejecutaron añadiendo `C:\Program Files\Android\Android Studio\jbr\bin` al `PATH`; la solución permanente es instalar el VC++ Redistributable 2015-2022 (F0101-08).
+- **`expo-system-ui@58.0.7` agregado** tras el primer `expo prebuild`: sin él, Android ignora `userInterfaceStyle: light`.
+- **Comentario con `*/` dentro de un bloque.** El patrón `src/features/*/services` dentro de un comentario JS cerraba el comentario y rompía la carga de `eslint.config.mjs`; se reescribió como `src/features/<feature>/services`.
+
+## Motivo
+- Dejar constancia de bloqueos reales y de sus workarounds, para que la revisión humana pueda reproducir el entorno.
+
+## Archivos afectados
+- `apps/mobile/package.json`, `apps/mobile/eslint.config.mjs`, `apps/mobile/jest.config.js`, `apps/mobile/tsconfig.json`
+- `MODIFICACIONES.md`, `docs/DECISIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
