@@ -4,6 +4,8 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
+    // WatermelonDB define sus modelos con decoradores legacy (FRONT-02).
+    "experimentalDecorators": true,
     "types": ["jest", "node"],
     "paths": {
       "@/*": ["./src/*"]
