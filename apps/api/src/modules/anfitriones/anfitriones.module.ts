@@ -14,6 +14,7 @@ import { NegocioRepository } from './repositories/negocio.repository';
 import { SuscripcionRepository } from './repositories/suscripcion.repository';
 import { AnfitrionesService } from './services/anfitriones.service';
 import { NegociosService } from './services/negocios.service';
+import { SuscripcionVencimientoJob } from './services/suscripcion-vencimiento.job';
 import { SuscripcionesService } from './services/suscripciones.service';
 
 /**
@@ -33,6 +34,7 @@ import { SuscripcionesService } from './services/suscripciones.service';
     AnfitrionesService,
     NegociosService,
     SuscripcionesService,
+    SuscripcionVencimientoJob,
     {
       provide: PASARELA_PAGO,
       inject: [ConfigService],
