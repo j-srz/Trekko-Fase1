@@ -1,0 +1,79 @@
+import 'reflect-metadata';
+import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
+import { AppModule } from './app.module';
+import { AppConfig } from './config/configuration';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor';
+
+/** Bootstrap de la API (BACK-01 tarea 4). */
+async function arranque(): Promise<void> {
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+
+  const config = app.get(ConfigService<AppConfig, true>);
+
+  // Logging estructurado con Pino desde antes del arranque.
+  app.useLogger(app.get(Logger));
+  app.flushLogs();
+
+  // Apagado ordenado: SIGTERM/SIGINT cierran la conexión a BD.
+  app.enableShutdownHooks();
+
+  // Seguridad HTTP. CSP deshabilitada porque Swagger /docs inyecta scripts
+  // inline; Nginx refuerza cabeceras en el borde (BACK-07, decisión B0101-14).
+  app.use(helmet({ contentSecurityPolicy: false }));
+
+  // CORS restringido desde CORS_ORIGINS; el comodín '*' se rechaza en la
+  // validación de entorno, no aquí.
+  app.enableCors({
+    origin: config.get('corsOrigenes', { infer: true }),
+    methods: 'GET,POST,PATCH,DELETE,OPTIONS',
+  });
+
+  // Un solo salto de proxy: Nginx delante de la API (X-Forwarded-For).
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
+  // Validación global de DTOs: whitelist estricta, campo extra → 400.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  // Filtro de errores e interceptor de requestId con DI real.
+  app.useGlobalFilters(app.get(HttpExceptionFilter));
+  app.useGlobalInterceptors(app.get(RequestIdInterceptor));
+
+  // Swagger en /docs; deshabilitado en production salvo SWAGGER_ENABLED=true.
+  if (config.get('swaggerHabilitado', { infer: true })) {
+    const documento = new DocumentBuilder()
+      .setTitle('Trekko API')
+      .setDescription('API REST de Trekko — turismo rural comunitario.')
+      .setVersion('0.1.0')
+      .build();
+    SwaggerModule.setup(
+      'docs',
+      app,
+      SwaggerModule.createDocument(app, documento),
+    );
+  }
+
+  // Sin prefijo global: las rutas del contrato son /auth, /pois, /health…
+  const puerto = config.get('puerto', { infer: true });
+  await app.listen(puerto);
+  app.get(Logger).log(`API de Trekko escuchando en el puerto ${puerto}`);
+}
+
+arranque().catch((error: unknown) => {
+  // La validación de entorno ya imprimió el detalle por stderr (env.schema).
+  process.stderr.write(
+    `\nNo se pudo iniciar la API: ${(error as Error).message}\n`,
+  );
+  process.exitCode = 1;
+});
