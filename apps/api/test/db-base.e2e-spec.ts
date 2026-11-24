@@ -124,30 +124,18 @@ describe('DB-01 — entorno, extensiones, enums y utilidades', () => {
     }
   });
 
-  it('no existen tablas de negocio todavía', async () => {
-    const filas = await dataSource.query<Array<{ relname: string }>>(`
-      SELECT c.relname
-      FROM pg_class c
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      LEFT JOIN pg_depend d
-        ON d.objid = c.oid
-       AND d.classid = 'pg_class'::regclass
-       AND d.deptype = 'e'
-      WHERE n.nspname = 'public'
-        AND c.relkind IN ('r', 'p')
-        AND d.objid IS NULL
-        AND c.relname <> 'migrations'
-      ORDER BY c.relname
-    `);
-
-    expect(filas).toEqual([]);
-  });
-
   it('up → down → up es simétrico y conserva PostGIS', async () => {
     expect(await enumsCreados()).toEqual(expect.arrayContaining(ENUMS_FASE_1));
     expect(await funcionSetUpdatedAtExiste()).toBe(true);
 
-    await dataSource.undoLastMigration();
+    // DB-02 ya aplica sus propias migraciones: se revierten TODAS para probar
+    // el `down` de Base (ajuste registrado en DB-02, decisión DB02-04).
+    const aplicadas = await dataSource.query<Array<{ id: number }>>(
+      'SELECT id FROM migrations',
+    );
+    for (let i = 0; i < aplicadas.length; i += 1) {
+      await dataSource.undoLastMigration();
+    }
 
     const enumsTrasDown = await enumsCreados();
     for (const enumFase1 of ENUMS_FASE_1) {
