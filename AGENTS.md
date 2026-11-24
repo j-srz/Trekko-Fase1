@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03 y BACK-02 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados y auth/perfiles reales). `main` está a punta de `step/BACK-02`. El siguiente paso es **BACK-03** (Catálogo y POIs), aún no iniciado; la rama `step/BACK-03` está creada y lista.
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03 y BACK-02 aprobados**; **BACK-03 implementado en `step/BACK-03` y pendiente de revisión humana** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados, auth/perfiles reales y catálogo/POIs). `main` está a punta de `step/BACK-02`. Tras aprobar BACK-03, el siguiente paso es **BACK-05** (Portal de anfitriones).
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -8,7 +8,7 @@ Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a l
 - Antes de codificar un paso: leer su archivo + `00`, `01` y los contratos. Si falta un dato o hay contradicción, **detenerse y preguntar**; no inventar endpoints, columnas ni versiones.
 - Implementar **solo** el paso asignado y **solo** los archivos de su sección "Archivos permitidos". Cualquier archivo/decisión extra debe registrarse en `MODIFICACIONES.md` (raíz) y `docs/DECISIONES.md`, y el avance se marca en `docs/PROGRESO.md`.
 - Ramas `step/<ID>`; un commit por tarea con Conventional Commits (`feat(catalogo): …`, `chore(db): …`).
-- Archivos que el paquete **no incluye** (no inventarlos): `Trekko_Especificaciones.md` (fuente original), `qa/QA-01*`, `FRONT-10`, `FRONT-11`. Preguntar al llegar a esos pasos.
+- Archivos que el paquete **no incluye** (no inventarlos): `Trekko_Especificaciones.md` (fuente original). `docs/specs/QA/`, `FRONT-10` y `FRONT-11` aparecieron sin seguimiento de git durante BACK-03; no se revisaron ni se tocaron. Preguntar al llegar a esos pasos.
 - Estructura obligatoria del repo y reglas de frontera: `docs/specs/01_REGLAS_GLOBALES_Y_ESTRUCTURA.md` §2–§4. En resumen: un módulo solo importa de otro vía `modules/<otro>/index.ts`; SQL solo en `repositories/`; móvil `Screen → hook → service`; `packages/itinerario-core` sin Node/React/Expo.
 
 ## Comandos (pnpm vía corepack)
@@ -20,7 +20,7 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 14 suites / 90 pruebas: DB-01/02/03 + BACK-01/02 (requiere db:up)
+corepack pnpm --filter api test          # 17 suites / 133 pruebas: DB-01/02/03 + BACK-01/02/03 (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03 en trekko_dev (falla con NODE_ENV=production)
@@ -72,10 +72,15 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - Hay un proyecto anterior en `..\Trekko\trekko-api` con su propio compose que ocupa **5432 y 3000** (`trekko-postgres`, `trekko-api`, `trekko-minio`). Fue detenido, no borrado. No eliminar sus volúmenes ni levantarlo mientras se trabaja aquí.
 - Versiones fijadas a propósito y no obvias: **TypeORM 0.3.31**, **TypeScript 5.9.3**, **Jest 29.7 + ts-jest 29.4**, **NestJS 11.2.11** (ver arriba). No actualizar majors sin validar y registrar la decisión.
 - **depcruiser (`lint:arch`) requiere `tsPreCompilationDeps: true`** (ya configurado): sin él, los imports usados solo como TIPO (p. ej. `constructor(ds: DataSource)`) se eliminan al transpilar y la regla de SQL solo-en-repositories dejaría pasarlos. También rechaza regex "inseguras": mantener los patrones simples.
+- **depcruiser y `$1` (B0103-11):** en `pathNot` hay que escribir `'^apps/api/src/modules/$1/'` **sin escapar**. Con `\\$1`, el regex compilado (`\catalogo`, `\auth`…) interpreta el nombre del módulo como un escape de control y el permiso de imports internos deja de aplicar en módulos que empiezan por `c/n/r/t/u/x/b/f/v`. No volver a escapar esa sustitución.
+- **Catálogo (BACK-03):** `Horario` se interpreta en `America/Mexico_City` (B0103-02), no en UTC. `GET /pois/cercanos` con `abiertoEn` filtra en TS sobre todos los candidatos del radio para que `total` sea real (B0103-06); es la prueba de 5 000 POIs la que vigila el coste. El delta de E-10 usa `PoiDelta` (`activo`, `actualizadoEn`) y `updated_at > actualizadoDesde` con orden `updated_at, id` (B0103-08).
+- **Evento de suscripción (B0103-04):** `catalogo` escucha `anfitriones.suscripcion.activada|vencida` con `{ negocioId }`; es la única vía que cambia `poi.destacado`. BACK-05 debe emitir `.vencida` también al cancelar.
+- **`destacado` y `negocio`:** `PoiDetalle` hace `LEFT JOIN negocio` solo para `{ id, nombre, verificado }` (B0103-09); no se lee `suscripcion` ni `propietario_id`. El módulo no debe empezar a hacer JOIN a tablas de anfitriones más allá de ese resumen.
+- **E2E de catálogo:** `test/catalogo.e2e-spec.ts` crea su propio municipio/categorías/negocio con prefijo `[E2E-CAT-<runId>]`, ejecuta migraciones en `beforeAll` y limpia en `afterAll`; no depende de los seeds. No reutilizar los POIs `[DEMO]` para esas pruebas.
 - `packages/contracts` se consume COMPILADO (`dist`): tras editarlo hay que recompilar (los scripts del api ya lo encadenan; si se invoca `jest`/`tsc` a mano, compilar antes).
 - El `JwtAuthGuard` global **ya es real desde BACK-02**: valida `Authorization: Bearer`, distingue `TOKEN_EXPIRADO` de `NO_AUTENTICADO` y consulta la cuenta en BD (roles/modo actuales, suspensión inmediata). Cualquier controlador nuevo debe marcarse `@Publico()` si no requiere JWT.
 - **Auth (BACK-02):** el throttle de login es propio (`common/guards/login-throttle.guard.ts`, IP+correo, 60 s, storage en memoria) y el registro usa `ON CONFLICT (correo) DO NOTHING` para no loguear el hash bcrypt en INSERT fallidos. Los e2e de auth usan correos `auth-e2e-*@trekko.test` y limpian en `afterAll`. `apps/api/test/validacion.e2e-spec.ts` usa un controlador efímero con `@Publico()` porque el guard ya exige token.
-- **Swagger (BACK-02):** las rutas y esquemas de auth están documentados, pero `main.ts` aún no llama `.addBearerAuth()` (fuera de los archivos permitidos del paso); queda para BACK-07 (B0102-18).
+- **Swagger (BACK-02/BACK-03):** las rutas y esquemas de auth y catálogo están documentados, pero `main.ts` aún no llama `.addBearerAuth()` (fuera de los archivos permitidos de esos pasos); queda para BACK-07 (B0102-18).
 - El `package.json` raíz define scripts `db:up/db:down/db:logs`; los scripts de BD de la app viven en `apps/api/package.json`.
 - La CI (`.github/workflows/ci.yml`) **nunca se ha ejecutado**: el repo no tiene remote. Ejecutarla al publicar el repo.
 - **Móvil: ESLint está en 9.39.5, no en 10** (F0101-05). `eslint-config-expo@58.0.4` arrastra `eslint-plugin-react@7.37.5`, que usa `context.getFilename` (eliminado en ESLint 10); el api sí sigue en 10.15.0. No "unificar" majors sin verificar esos plugins.

@@ -403,3 +403,41 @@
 ---
 
 
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 7 / BACK-03 (Catálogo y POIs).**
+
+## Qué se agregó o cambió
+- **Contratos (`packages/contracts/src/tipos/pois.ts`):** `PoiDelta` (E-10 con `activo`/`actualizadoEn`), `PoiCatalogo`, `CategoriaPublica`, `MunicipioPublico`, `TipoGastoCategoria`, `PuntuacionPoiPeticion` y `AlternativasCercanasPeticion`. No se cambió ninguna forma existente de E-08/E-09.
+- **Entidades y repositories (`modules/catalogo`):** `Categoria`, `Municipio` y `Poi` mapeadas al DDL de DB-02 (sin `synchronize`). `PoiRepository`, `CategoriaRepository` y `MunicipioRepository` concentran todo el SQL parametrizado. La cercanía usa `ST_DWithin`/`ST_Distance` sobre `ubicacion::geography` con `ST_MakePoint(lng, lat)`; `orden` se elige con `switch` y literales. E-10 ordena `updated_at ASC, id ASC` cuando hay delta. `PoiDetalle` hace un `LEFT JOIN negocio` solo para `{ id, nombre, verificado }`.
+- **Servicios:** `HorarioService` (zona `America/Mexico_City`, excepciones por fecha local, `[abre,cierra)`, `24:00`, cruce de medianoche y `null` para horario desconocido), `EnlacesContactoService` (`wa.me`/`tel:` solo desde dígitos; `sitioWeb` solo http(s)) y `CatalogoService` con E-08…E-11 más la API pública de BACK-04/BACK-08.
+- **DTO/controladores:** `PoiCercanosQueryDto` y `PoiListadoQueryDto` con validación estricta (lat/lng, radio 100–50000, limit 1–50, ISO 8601, `categoria` con patrón seguro y `orden` en lista blanca); DTO de Swagger para `PoiResumen`, `PoiDelta`, `PoiDetalle`, categorías y municipios. Rutas `GET /pois/cercanos`, `GET /pois`, `GET /pois/:id`, `GET /categorias`, `GET /municipios`.
+- **Evento:** `events/suscripcion.listener.ts` escucha `anfitriones.suscripcion.activada`/`.vencida` con payload `{ negocioId }` y es la única vía que cambia `poi.destacado`. Los nombres de evento se exportan en `catalogo/index.ts` para BACK-05.
+- **Pruebas:** unitarias de `HorarioService` (11 casos) y `EnlacesContactoService` (3); e2e `test/catalogo.e2e-spec.ts` (29 casos) con cercanía/orden/radio/filtros, `abiertoEn` con horario local y excepciones, paginación, inyección (`categoria=x'; DROP TABLE poi;--` ? 400), validaciones, ficha con enlaces/negocio, delta con inactivos, eventos, API pública, Swagger, rendimiento con 5 000 POIs (p95 < 1 s) y `EXPLAIN` con `idx_poi_ubicacion_geog`.
+- **Corrección de tooling (fuera del listado del paso):** `.dependency-cruiser.cjs` usaba `'^apps/api/src/modules/\\$1/'`; dependency-cruiser compilaba `\catalogo` y no reconocía los imports internos de módulos que empiezan por `c`/`n`/`r`/`t`/`u`/`x`/`b`/`f`/`v`. Se cambió a `'^apps/api/src/modules/$1/'` (B0103-11). Sin este arreglo, `lint:arch` no podía pasar con `catalogo`.
+- **Sin dependencias nuevas:** `pnpm-lock.yaml` no cambió.
+
+## Motivo
+- Ejecutar únicamente BACK-03 con las decisiones aprobadas por el humano (preguntas 1–9 y detalles menores). No se implementó ningún endpoint de BACK-05 (`/admin/*`) ni de BACK-04; la API pública queda lista para que esos pasos la consuman.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ?
+- `corepack pnpm --filter api lint` ?
+- `corepack pnpm --filter api lint:arch` ? (119 módulos, 327 dependencias)
+- `corepack pnpm --filter api test` ? (**17 suites, 133 pruebas**; incluye DB-01/02/03, BACK-01/02 y BACK-03)
+- `corepack pnpm --filter api build` ?
+- `node dist/main.js` arranca en :3000: `GET /health` 200; flujo registro ? `GET /categorias` (6), `GET /municipios` (5), `GET /pois` (12 demo), `GET /pois/cercanos` (3 a 847 m), `GET /pois/:id` (reseñas 0 y enlaces `wa.me`/`tel:`) y `/docs-json` con `/pois/cercanos` y `PoiDeltaDto`. Usuario y datos manuales eliminados; servidor detenido.
+- Rendimiento local con 5 000 POIs: peticiones de ~75–127 ms (p95 muy por debajo de 1 s); `EXPLAIN` usa `idx_poi_ubicacion_geog`.
+
+## Observaciones
+- Durante la sesión aparecieron **sin seguimiento** `docs/specs/FRONT/FRONT-10…`, `FRONT-11…` y `docs/specs/QA/`. No se tocaron ni se incluyeron en esta rama; se revisarán al llegar a esos pasos.
+- El aviso de `git` sobre finales de línea (LF ? CRLF) es del entorno Windows y no altera el contenido.
+
+## Archivos afectados
+- `packages/contracts/src/tipos/pois.ts`
+- `apps/api/src/modules/catalogo/{catalogo.module.ts,index.ts}` y `controllers/{poi,catalogo-referencias}.controller.ts`, `dto/{poi-cercanos.query,poi-listado.query,poi-resumen,poi-detalle,catalogo-referencias}.dto.ts`, `entities/{poi,categoria,municipio}.entity.ts`, `repositories/{poi,categoria,municipio}.repository.ts`, `services/{catalogo,horario,enlaces-contacto}.service.ts`, `services/__tests__/{horario,enlaces-contacto}.service.spec.ts`, `events/suscripcion.listener.ts`
+- `apps/api/test/catalogo.e2e-spec.ts`
+- `.dependency-cruiser.cjs` (B0103-11)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
