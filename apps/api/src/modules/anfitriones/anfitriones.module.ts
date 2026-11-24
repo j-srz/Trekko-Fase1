@@ -5,6 +5,7 @@ import type { AppConfig } from '../../config/configuration';
 import { AuthModule } from '../auth/auth.module';
 import { CatalogoModule } from '../catalogo/catalogo.module';
 import { AdminNegociosController } from './controllers/admin-negocios.controller';
+import { PagosWebhookController } from './controllers/pagos-webhook.controller';
 import { Negocio } from './entities/negocio.entity';
 import { Suscripcion } from './entities/suscripcion.entity';
 import { PASARELA_PAGO } from './pasarela/pasarela-pago.port';
@@ -25,7 +26,7 @@ import { SuscripcionesService } from './services/suscripciones.service';
     AuthModule,
     CatalogoModule,
   ],
-  controllers: [AdminNegociosController],
+  controllers: [AdminNegociosController, PagosWebhookController],
   providers: [
     NegocioRepository,
     SuscripcionRepository,
