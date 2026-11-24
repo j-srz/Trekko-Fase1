@@ -13,6 +13,7 @@ import { validarAmbiente } from './config/env.schema';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor';
+import { TypeOrmLoggerRedactado } from './common/logging/typeorm-logger';
 import { RolesGuard } from './common/guards/roles.guard';
 import { HealthModule } from './common/health/health.module';
 import { AnfitrionesModule } from './modules/anfitriones/anfitriones.module';
@@ -75,8 +76,8 @@ import { RutasModule } from './modules/rutas/rutas.module';
       ],
     }),
 
-    // TypeORM (tarea 7): sin synchronize, entidades auto-cargadas,
-    // logging solo de errores.
+    // TypeORM (tarea 7): sin synchronize, entidades auto-cargadas, logging
+    // solo de errores y SIN parámetros (evita filtrar hashes bcrypt, B0107-01).
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<AppConfig, true>) => ({
@@ -85,6 +86,7 @@ import { RutasModule } from './modules/rutas/rutas.module';
         synchronize: false,
         autoLoadEntities: true,
         logging: ['error'],
+        logger: new TypeOrmLoggerRedactado(),
       }),
     }),
 

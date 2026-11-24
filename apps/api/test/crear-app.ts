@@ -6,10 +6,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { json, urlencoded, type Request } from 'express';
+import helmet from 'helmet';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AppConfig } from '../src/config/configuration';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+import { AuditoriaInterceptor } from '../src/common/interceptors/auditoria.interceptor';
 import { RequestIdInterceptor } from '../src/common/interceptors/request-id.interceptor';
 /**
  * Crea la aplicación con la MISMA configuración que `src/main.ts`
@@ -36,6 +38,12 @@ export async function crearAppPruebas(
   app.use(urlencoded({ extended: true, limit: '1mb' }));
   const config = app.get(ConfigService<AppConfig, true>);
 
+  // Paridad con src/main.ts (BACK-07): cabeceras y x-powered-by.
+  app.use(
+    helmet({ contentSecurityPolicy: false, strictTransportSecurity: false }),
+  );
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
+
   app.enableCors({
     origin: config.get('corsOrigenes', { infer: true }),
     methods: 'GET,POST,PATCH,DELETE,OPTIONS',
@@ -49,7 +57,10 @@ export async function crearAppPruebas(
     }),
   );
   app.useGlobalFilters(app.get(HttpExceptionFilter));
-  app.useGlobalInterceptors(app.get(RequestIdInterceptor));
+  app.useGlobalInterceptors(
+    app.get(RequestIdInterceptor),
+    new AuditoriaInterceptor(),
+  );
 
   await app.init();
   return app;

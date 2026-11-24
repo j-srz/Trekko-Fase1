@@ -9,6 +9,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { AppConfig } from './config/configuration';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { AuditoriaInterceptor } from './common/interceptors/auditoria.interceptor';
 import { RequestIdInterceptor } from './common/interceptors/request-id.interceptor';
 
 /** Bootstrap de la API (BACK-01 tarea 4). */
@@ -42,8 +43,14 @@ async function arranque(): Promise<void> {
   app.enableShutdownHooks();
 
   // Seguridad HTTP. CSP deshabilitada porque Swagger /docs inyecta scripts
-  // inline; Nginx refuerza cabeceras en el borde (BACK-07, decisión B0101-14).
-  app.use(helmet({ contentSecurityPolicy: false }));
+  // inline; Nginx refuerza cabeceras (CSP y HSTS) en el borde (BACK-07,
+  // decisión B0101-14). HSTS se desactiva aquí para no duplicarlo.
+  app.use(
+    helmet({ contentSecurityPolicy: false, strictTransportSecurity: false }),
+  );
+
+  // Express no anuncia su tecnología (A05 de QA-01).
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
 
   // CORS restringido desde CORS_ORIGINS; el comodín '*' se rechaza en la
   // validación de entorno, no aquí.
@@ -64,9 +71,12 @@ async function arranque(): Promise<void> {
     }),
   );
 
-  // Filtro de errores e interceptor de requestId con DI real.
+  // Filtro de errores, requestId y auditoría de seguridad (BACK-07).
   app.useGlobalFilters(app.get(HttpExceptionFilter));
-  app.useGlobalInterceptors(app.get(RequestIdInterceptor));
+  app.useGlobalInterceptors(
+    app.get(RequestIdInterceptor),
+    new AuditoriaInterceptor(),
+  );
 
   // Swagger en /docs; deshabilitado en production salvo SWAGGER_ENABLED=true.
   if (config.get('swaggerHabilitado', { infer: true })) {
@@ -74,6 +84,9 @@ async function arranque(): Promise<void> {
       .setTitle('Trekko API')
       .setDescription('API REST de Trekko — turismo rural comunitario.')
       .setVersion('0.1.0')
+      // B0102-18: habilita el candado "Authorize" de Swagger para los
+      // controladores con @ApiBearerAuth().
+      .addBearerAuth()
       .build();
     SwaggerModule.setup(
       'docs',
