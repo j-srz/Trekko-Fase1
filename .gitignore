@@ -28,6 +28,12 @@ Thumbs.db
 .expo-shared/
 apps/mobile/android/
 apps/mobile/ios/
+.metro-health-check*
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+*.pem
 
 # Cachés
 .turbo/
