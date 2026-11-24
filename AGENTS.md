@@ -64,7 +64,7 @@ corepack pnpm --filter api db:migrate:test
 ## Trampas conocidas
 
 - **NestJS está fijado en 11.2.11, NO en la 12 vigente**: Nest 12 se publica ESM-puro y **Jest 29 (fijado por la spec) no puede cargarlo**. No subir de major sin resolver primero la pila de pruebas (decisión B0101-01; reevaluar en BACK-07).
-- `apps/api/test/db-base.e2e-spec.ts` afirma que **no hay tablas de negocio**. Al implementar DB-02 fallará: ajustar ese test (o retirar la aserción) en ese paso y registrarlo; no desactivar el resto.
+- `apps/api/test/db-base.e2e-spec.ts` **ya no afirma que no hay tablas de negocio** (ajuste DB-02, decisión DB02-04): su `up → down → up` revierte todas las migraciones aplicadas. Al añadir tablas nuevas no hay que volver a tocarlo.
 - Hay un proyecto anterior en `..\Trekko\trekko-api` con su propio compose que ocupa **5432 y 3000** (`trekko-postgres`, `trekko-api`, `trekko-minio`). Fue detenido, no borrado. No eliminar sus volúmenes ni levantarlo mientras se trabaja aquí.
 - Versiones fijadas a propósito y no obvias: **TypeORM 0.3.31**, **TypeScript 5.9.3**, **Jest 29.7 + ts-jest 29.4**, **NestJS 11.2.11** (ver arriba). No actualizar majors sin validar y registrar la decisión.
 - **depcruiser (`lint:arch`) requiere `tsPreCompilationDeps: true`** (ya configurado): sin él, los imports usados solo como TIPO (p. ej. `constructor(ds: DataSource)`) se eliminan al transpilar y la regla de SQL solo-en-repositories dejaría pasarlos. También rechaza regex "inseguras": mantener los patrones simples.

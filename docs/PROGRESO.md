@@ -7,7 +7,7 @@ Estados: ⬜ pendiente · 🟨 en curso · 🟩 hecho y revisado · 🟥 bloquea
 | DB-01 | 🟩 | step/DB-01 | 9 commits locales | Humano | 2026-11-24 | Aprobado tal cual; typecheck + 7 tests verdes; BD dev/test saludables |
 | BACK-01 | 🟩 | step/BACK-01 | 11 commits locales | Humano | 2026-11-24 | Aprobado tal cual; NestJS 11 (conflicto ESM/Jest, B0101-01); typecheck + lint + lint:arch + 41 tests + build verdes; arranque validado en :3000; fail-fast de config probado; CI sin remote GitHub (primera ejecución pendiente de publicar el repo) |
 | FRONT-01 | 🟩 | step/FRONT-01 | 11 commits locales | Humano | 2026-11-24 | Aprobado tal cual. Expo SDK 58/RN 0.88.1; paleta accesible y tema claro; 8 componentes base; i18n tipado; fronteras con `no-restricted-imports`; 61 pruebas; job de CI móvil. `prebuild` + `expo export` validados; APK pendiente de un entorno Windows con ruta corta sin espacios (F0101-19). Riesgo abierto: WatermelonDB 0.28.0 vs RN 0.88 (F0101-01) |
-| DB-02 | 🟨 | step/DB-02 | | | | |
+| DB-02 | 🟨 | step/DB-02 | 3 commits locales | | 2026-11-24 | Migración `CatalogoUsuariosNegocios` con las 7 tablas de Fase 1 (DDL exacto), checks/índices/triggers verificados por nombre y 14 pruebas de esquema. `up → down → up` limpio en dev y test; el plan geográfico usa `idx_poi_ubicacion_geog` con 1 000 filas. Pendiente de revisión humana |
 | DB-03 | ⬜ | step/DB-03 | | | | Falta CSV de municipios |
 | BACK-02 | ⬜ | step/BACK-02 | | | | |
 | BACK-03 | ⬜ | step/BACK-03 | | | | |

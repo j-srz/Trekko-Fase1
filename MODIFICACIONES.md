@@ -240,6 +240,28 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 4 / DB-02 (Usuarios, catálogo, negocios y POIs).**
+
+## Qué se agregó o cambió
+- **Migración (t1):** `apps/api/src/database/migrations/1795551487108-CatalogoUsuariosNegocios.ts` con las tablas `municipio`, `categoria`, `usuario`, `refresh_token`, `negocio`, `suscripcion` y `poi`, el DDL exacto de la spec (columnas `citext`/`geometry(Point,4326)`/arreglo `rol_usuario[]`, checks, 13 índices, 3 triggers de `set_updated_at()`) y un `down` sin CASCADE en orden inverso de dependencias.
+- **Pruebas (t2):** `apps/api/test/db-esquema-f1.e2e-spec.ts` (14 casos) que verifica tablas/columnas/checks/índices/triggers por nombre en los catálogos de PostgreSQL, unicidad de correo insensible a mayúsculas, `ck_usuario_modo_en_roles`, obligatoriedad de `hash_password` con proveedor local (y su ausencia válida en social), una sola suscripción activa por negocio, rechazo de SRID distinto de 4326, duración positiva, trigger de `updated_at`, uso de `idx_poi_ubicacion_geog` con 1 000 filas y `up → down → up` de DB-02. Las consultas que fallan a propósito usan proveedor social (sin `hash_password`) para que el log de error de TypeORM no muestre valores de esa columna.
+- **Ajuste obligado en DB-01:** se retiró de `db-base.e2e-spec.ts` la aserción "no existen tablas de negocio" y su `up → down → up` ahora revierte todas las migraciones aplicadas (DB02-04).
+- **Validación (t3):** `db:migrate` aplica la migración; `db:revert` la elimina dejando solo `migrations` y `spatial_ref_sys`; `db:migrate` la reaplica. `db:migrate:test`/e2e hacen el ciclo completo sobre `trekko_test` sin errores.
+- **Pruebas y calidad:** `pnpm --filter api typecheck` ✔, `lint` ✔, `lint:arch` ✔ (67 módulos, 100 dependencias), `test` ✔ (**8 suites, 54 pruebas**) y `build` ✔.
+- **Documentación:** `docs/DECISIONES.md` (DB02-01…06), `docs/PROGRESO.md` (DB-02 🟨), `AGENTS.md` (la trampa del test de DB-01 queda actualizada), este registro.
+
+## Motivo
+- Ejecutar únicamente DB-02 con un commit por tarea y dejar evidencia de que el esquema, las restricciones y el índice geográfico cumplen el DDL sin inventar columnas ni tablas de Fase 2.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1795551487108-CatalogoUsuariosNegocios.ts` (nuevo)
+- `apps/api/test/db-esquema-f1.e2e-spec.ts` (nuevo)
+- `apps/api/test/db-base.e2e-spec.ts` (ajuste DB02-04)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
