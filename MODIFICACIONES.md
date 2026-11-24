@@ -405,33 +405,33 @@
 
 
 ## Fecha y Paso/Spec
-**2026-11-24 — Paso 7 / BACK-03 (Catálogo y POIs).**
+**2026-11-24 â€” Paso 7 / BACK-03 (CatÃ¡logo y POIs).**
 
-## Qué se agregó o cambió
-- **Contratos (`packages/contracts/src/tipos/pois.ts`):** `PoiDelta` (E-10 con `activo`/`actualizadoEn`), `PoiCatalogo`, `CategoriaPublica`, `MunicipioPublico`, `TipoGastoCategoria`, `PuntuacionPoiPeticion` y `AlternativasCercanasPeticion`. No se cambió ninguna forma existente de E-08/E-09.
-- **Entidades y repositories (`modules/catalogo`):** `Categoria`, `Municipio` y `Poi` mapeadas al DDL de DB-02 (sin `synchronize`). `PoiRepository`, `CategoriaRepository` y `MunicipioRepository` concentran todo el SQL parametrizado. La cercanía usa `ST_DWithin`/`ST_Distance` sobre `ubicacion::geography` con `ST_MakePoint(lng, lat)`; `orden` se elige con `switch` y literales. E-10 ordena `updated_at ASC, id ASC` cuando hay delta. `PoiDetalle` hace un `LEFT JOIN negocio` solo para `{ id, nombre, verificado }`.
-- **Servicios:** `HorarioService` (zona `America/Mexico_City`, excepciones por fecha local, `[abre,cierra)`, `24:00`, cruce de medianoche y `null` para horario desconocido), `EnlacesContactoService` (`wa.me`/`tel:` solo desde dígitos; `sitioWeb` solo http(s)) y `CatalogoService` con E-08…E-11 más la API pública de BACK-04/BACK-08.
-- **DTO/controladores:** `PoiCercanosQueryDto` y `PoiListadoQueryDto` con validación estricta (lat/lng, radio 100–50000, limit 1–50, ISO 8601, `categoria` con patrón seguro y `orden` en lista blanca); DTO de Swagger para `PoiResumen`, `PoiDelta`, `PoiDetalle`, categorías y municipios. Rutas `GET /pois/cercanos`, `GET /pois`, `GET /pois/:id`, `GET /categorias`, `GET /municipios`.
-- **Evento:** `events/suscripcion.listener.ts` escucha `anfitriones.suscripcion.activada`/`.vencida` con payload `{ negocioId }` y es la única vía que cambia `poi.destacado`. Los nombres de evento se exportan en `catalogo/index.ts` para BACK-05.
-- **Pruebas:** unitarias de `HorarioService` (11 casos) y `EnlacesContactoService` (3); e2e `test/catalogo.e2e-spec.ts` (29 casos) con cercanía/orden/radio/filtros, `abiertoEn` con horario local y excepciones, paginación, inyección (`categoria=x'; DROP TABLE poi;--` ? 400), validaciones, ficha con enlaces/negocio, delta con inactivos, eventos, API pública, Swagger, rendimiento con 5 000 POIs (p95 < 1 s) y `EXPLAIN` con `idx_poi_ubicacion_geog`.
-- **Corrección de tooling (fuera del listado del paso):** `.dependency-cruiser.cjs` usaba `'^apps/api/src/modules/\\$1/'`; dependency-cruiser compilaba `\catalogo` y no reconocía los imports internos de módulos que empiezan por `c`/`n`/`r`/`t`/`u`/`x`/`b`/`f`/`v`. Se cambió a `'^apps/api/src/modules/$1/'` (B0103-11). Sin este arreglo, `lint:arch` no podía pasar con `catalogo`.
-- **Sin dependencias nuevas:** `pnpm-lock.yaml` no cambió.
+## QuÃ© se agregÃ³ o cambiÃ³
+- **Contratos (`packages/contracts/src/tipos/pois.ts`):** `PoiDelta` (E-10 con `activo`/`actualizadoEn`), `PoiCatalogo`, `CategoriaPublica`, `MunicipioPublico`, `TipoGastoCategoria`, `PuntuacionPoiPeticion` y `AlternativasCercanasPeticion`. No se cambiÃ³ ninguna forma existente de E-08/E-09.
+- **Entidades y repositories (`modules/catalogo`):** `Categoria`, `Municipio` y `Poi` mapeadas al DDL de DB-02 (sin `synchronize`). `PoiRepository`, `CategoriaRepository` y `MunicipioRepository` concentran todo el SQL parametrizado. La cercanÃ­a usa `ST_DWithin`/`ST_Distance` sobre `ubicacion::geography` con `ST_MakePoint(lng, lat)`; `orden` se elige con `switch` y literales. E-10 ordena `updated_at ASC, id ASC` cuando hay delta. `PoiDetalle` hace un `LEFT JOIN negocio` solo para `{ id, nombre, verificado }`.
+- **Servicios:** `HorarioService` (zona `America/Mexico_City`, excepciones por fecha local, `[abre,cierra)`, `24:00`, cruce de medianoche y `null` para horario desconocido), `EnlacesContactoService` (`wa.me`/`tel:` solo desde dÃ­gitos; `sitioWeb` solo http(s)) y `CatalogoService` con E-08â€¦E-11 mÃ¡s la API pÃºblica de BACK-04/BACK-08.
+- **DTO/controladores:** `PoiCercanosQueryDto` y `PoiListadoQueryDto` con validaciÃ³n estricta (lat/lng, radio 100â€“50000, limit 1â€“50, ISO 8601, `categoria` con patrÃ³n seguro y `orden` en lista blanca); DTO de Swagger para `PoiResumen`, `PoiDelta`, `PoiDetalle`, categorÃ­as y municipios. Rutas `GET /pois/cercanos`, `GET /pois`, `GET /pois/:id`, `GET /categorias`, `GET /municipios`.
+- **Evento:** `events/suscripcion.listener.ts` escucha `anfitriones.suscripcion.activada`/`.vencida` con payload `{ negocioId }` y es la Ãºnica vÃ­a que cambia `poi.destacado`. Los nombres de evento se exportan en `catalogo/index.ts` para BACK-05.
+- **Pruebas:** unitarias de `HorarioService` (11 casos) y `EnlacesContactoService` (3); e2e `test/catalogo.e2e-spec.ts` (29 casos) con cercanÃ­a/orden/radio/filtros, `abiertoEn` con horario local y excepciones, paginaciÃ³n, inyecciÃ³n (`categoria=x'; DROP TABLE poi;--` ? 400), validaciones, ficha con enlaces/negocio, delta con inactivos, eventos, API pÃºblica, Swagger, rendimiento con 5 000 POIs (p95 < 1 s) y `EXPLAIN` con `idx_poi_ubicacion_geog`.
+- **CorrecciÃ³n de tooling (fuera del listado del paso):** `.dependency-cruiser.cjs` usaba `'^apps/api/src/modules/\\$1/'`; dependency-cruiser compilaba `\catalogo` y no reconocÃ­a los imports internos de mÃ³dulos que empiezan por `c`/`n`/`r`/`t`/`u`/`x`/`b`/`f`/`v`. Se cambiÃ³ a `'^apps/api/src/modules/$1/'` (B0103-11). Sin este arreglo, `lint:arch` no podÃ­a pasar con `catalogo`.
+- **Sin dependencias nuevas:** `pnpm-lock.yaml` no cambiÃ³.
 
 ## Motivo
-- Ejecutar únicamente BACK-03 con las decisiones aprobadas por el humano (preguntas 1–9 y detalles menores). No se implementó ningún endpoint de BACK-05 (`/admin/*`) ni de BACK-04; la API pública queda lista para que esos pasos la consuman.
+- Ejecutar Ãºnicamente BACK-03 con las decisiones aprobadas por el humano (preguntas 1â€“9 y detalles menores). No se implementÃ³ ningÃºn endpoint de BACK-05 (`/admin/*`) ni de BACK-04; la API pÃºblica queda lista para que esos pasos la consuman.
 
-## Validación ejecutada
+## ValidaciÃ³n ejecutada
 - `corepack pnpm --filter api typecheck` ?
 - `corepack pnpm --filter api lint` ?
-- `corepack pnpm --filter api lint:arch` ? (119 módulos, 327 dependencias)
+- `corepack pnpm --filter api lint:arch` ? (119 mÃ³dulos, 327 dependencias)
 - `corepack pnpm --filter api test` ? (**17 suites, 133 pruebas**; incluye DB-01/02/03, BACK-01/02 y BACK-03)
 - `corepack pnpm --filter api build` ?
-- `node dist/main.js` arranca en :3000: `GET /health` 200; flujo registro ? `GET /categorias` (6), `GET /municipios` (5), `GET /pois` (12 demo), `GET /pois/cercanos` (3 a 847 m), `GET /pois/:id` (reseñas 0 y enlaces `wa.me`/`tel:`) y `/docs-json` con `/pois/cercanos` y `PoiDeltaDto`. Usuario y datos manuales eliminados; servidor detenido.
-- Rendimiento local con 5 000 POIs: peticiones de ~75–127 ms (p95 muy por debajo de 1 s); `EXPLAIN` usa `idx_poi_ubicacion_geog`.
+- `node dist/main.js` arranca en :3000: `GET /health` 200; flujo registro ? `GET /categorias` (6), `GET /municipios` (5), `GET /pois` (12 demo), `GET /pois/cercanos` (3 a 847 m), `GET /pois/:id` (reseÃ±as 0 y enlaces `wa.me`/`tel:`) y `/docs-json` con `/pois/cercanos` y `PoiDeltaDto`. Usuario y datos manuales eliminados; servidor detenido.
+- Rendimiento local con 5 000 POIs: peticiones de ~75â€“127 ms (p95 muy por debajo de 1 s); `EXPLAIN` usa `idx_poi_ubicacion_geog`.
 
 ## Observaciones
-- Durante la sesión aparecieron **sin seguimiento** `docs/specs/FRONT/FRONT-10…`, `FRONT-11…` y `docs/specs/QA/`. No se tocaron ni se incluyeron en esta rama; se revisarán al llegar a esos pasos.
-- El aviso de `git` sobre finales de línea (LF ? CRLF) es del entorno Windows y no altera el contenido.
+- Durante la sesiÃ³n aparecieron **sin seguimiento** `docs/specs/FRONT/FRONT-10â€¦`, `FRONT-11â€¦` y `docs/specs/QA/`. No se tocaron ni se incluyeron en esta rama; se revisarÃ¡n al llegar a esos pasos.
+- El aviso de `git` sobre finales de lÃ­nea (LF ? CRLF) es del entorno Windows y no altera el contenido.
 
 ## Archivos afectados
 - `packages/contracts/src/tipos/pois.ts`
@@ -443,15 +443,15 @@
 ---
 
 ## Fecha y Paso/Spec
-**2026-11-24 — Paso 7 / BACK-03 — Aprobación humana.**
+**2026-11-24 â€” Paso 7 / BACK-03 â€” AprobaciÃ³n humana.**
 
-## Qué se agregó o cambió
-- El humano aprobó BACK-03 tal cual, sin ajustes. `docs/PROGRESO.md` pasa a ?? (revisado por Humano) y `main` se lleva a punta de `step/BACK-03` con fast-forward, replicando el cierre de DB-01, BACK-01, FRONT-01, DB-02, DB-03 y BACK-02.
-- `AGENTS.md` refleja BACK-03 como aprobado y deja **BACK-05 (Portal de anfitriones)** como siguiente paso; la rama `step/BACK-05` se crea desde `main` y queda lista, sin iniciar su implementación.
-- No hubo ajustes de código ni de pruebas tras la revisión.
+## QuÃ© se agregÃ³ o cambiÃ³
+- El humano aprobÃ³ BACK-03 tal cual, sin ajustes. `docs/PROGRESO.md` pasa a ?? (revisado por Humano) y `main` se lleva a punta de `step/BACK-03` con fast-forward, replicando el cierre de DB-01, BACK-01, FRONT-01, DB-02, DB-03 y BACK-02.
+- `AGENTS.md` refleja BACK-03 como aprobado y deja **BACK-05 (Portal de anfitriones)** como siguiente paso; la rama `step/BACK-05` se crea desde `main` y queda lista, sin iniciar su implementaciÃ³n.
+- No hubo ajustes de cÃ³digo ni de pruebas tras la revisiÃ³n.
 
 ## Motivo
-- Protocolo 00 §1: revisión humana ? registro ? merge ? recién entonces se lanza el siguiente paso.
+- Protocolo 00 Â§1: revisiÃ³n humana ? registro ? merge ? reciÃ©n entonces se lanza el siguiente paso.
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
@@ -602,5 +602,54 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 â€” Paso 10 / FRONT-02 (Capa de datos: API, sesiÃ³n, WatermelonDB y sync).**
+
+## QuÃ© se agregÃ³ o cambiÃ³
+- **Dependencias (pinned exactas):** `@nozbe/watermelondb@0.28.0`, `expo-secure-store@58.0.3`, `expo-crypto@58.0.8`, `@react-native-community/netinfo@12.0.1`, `zustand@5.1.0` y `@trekko/contracts@workspace:*`. **Sin** AsyncStorage (prohibido para tokens), **sin** axios (se usa `fetch`), **sin** `@nozbe/with-observables` (solo lo necesitarÃ¡ la UI reactiva de FRONT-04+).
+- **Parche nativo de WatermelonDB para RN 0.88 (F0202-01):** `patches/@nozbe__watermelondb@0.28.0.patch` registrado en `pnpm-workspace.yaml` (`patchedDependencies`). Corrige iOS (`JSIInstaller.h/.mm`, `WMDatabaseBridge.m`: `RCTCxxBridge *` â†’ `RCTBridge *` + categorÃ­a `-runtime`) y Android (`native/android/build.gradle`: `buildFeatures { buildConfig true }`). El adaptador usa `jsi: false` (puente async estable; el JSI sÃ­ncrono no estÃ¡ verificado en RN 0.88).
+- **t1 Config:** `core/config/env.ts` â€” URL base desde `EXPO_PUBLIC_API_URL`; HTTPS obligatorio salvo `__DEV__` (fallback `http://localhost:3000` en dev).
+- **t2 SesiÃ³n:** `core/auth/almacen-seguro.ts` (adaptador de SecureStore) + `core/auth/sesion.store.ts` (tokens solo en SecureStore + cachÃ© en memoria; `usuario/roles/modoActivo` en Zustand; `restaurarSesion` sin red, `guardarSesion`, `aplicarTokens`, `cerrarSesion`, `obtenerAccess/RefreshToken`).
+- **t3 Cliente API:** `core/api/cliente.ts` (`ClienteApi` con `Fetcher`/`RespuestaHttp` inyectables, refresh con mutex de un solo `POST /auth/refresh`, reintento una vez solo ante `TOKEN_EXPIRADO`, timeout 15 s vÃ­a `AbortController`, mapeo a `ErrorApi`) y `core/api/error-api.ts` (`ErrorApi` + `esErrorDeRed`; `statusCode 0` = error local transitorio).
+- **t4 WatermelonDB:** `core/db/schema.ts` (9 tablas), `core/db/migraciones.ts` (`schemaMigrations({ migrations: [] })`, versiÃ³n 1), `core/db/database.ts` (`SQLiteAdapter({ jsi: false })`), 9 modelos en `core/db/modelos/` (con `static override table` y `@json` con sanitizador identidad).
+- **t5 Repositorios:** `core/db/repositorios/` con `PoiLocalRepo`, `CatalogoLocalRepo`, `ColaSyncRepo`, `ItinerarioLocalRepo` y `MetaSyncRepo` (extra, F0202-05) â€” Ãºnica puerta de entrada a WatermelonDB.
+- **t6 Conectividad:** `core/conectividad/use-conectividad.ts` (`useConectividad()` + `alRecuperarSenial()`).
+- **t7 Motor sync:** `core/sync/sync.service.ts` (`SyncService` con puertos inyectables: pull de `/municipios` + `/categorias` (reemplazo) y `/pois?actualizadoDesde` (delta paginado, `activo:false` borra, marca mÃ¡xima); push de `cola_sync` (â‰¤ 100) a `POST /sync` con estados por `opId`; candado de una promesa; backoff 2 sâ€¦5 min) y `core/sync/index.ts` (singleton). `features/catalogo/services/catalogo.service.ts` (seam offline-first para FRONT-04).
+- **Pruebas (t8):** 5 suites nuevas â€” `cliente.refresh.test.ts` (refresh concurrente â†’ 1 solo refresh; refresh falla â†’ cierra sesiÃ³n), `sync.pull.test.ts` (upsert/borrado + avance de marca + delta incremental), `sync.push.test.ts` (respuesta mixta ok/duplicada/rechazada), `sync.reintento.test.ts` (reintento de red conserva `opId`), `sync.candado.test.ts` (una promesa compartida + liberaciÃ³n). Fakes en `test/helpers/fakes-sync.ts`.
+- **Toolchain (archivos extra, registrados):** `apps/mobile/tsconfig.json` (`experimentalDecorators: true`), `apps/mobile/package.json` (deps + scripts), `pnpm-workspace.yaml` (`patchedDependencies`), `patches/`, `.github/workflows/ci.yml` (el job `mobile` compila `@trekko/contracts` antes de `typecheck`, F0202-12).
+
+## Motivo
+- Ejecutar Ãºnicamente FRONT-02 con las decisiones aprobadas por el humano (P1-A, P2-A, P3-A, P4). La Ãºnica decisiÃ³n crÃ­tica (WatermelonDB vs RN 0.88) quedÃ³ resuelta con el parche nativo + `jsi: false`.
+- Detalles tÃ©cnicos menores resueltos y registrados: `experimentalDecorators` + `static override table`, columnas de tiempo en epoch ms, PK string para catÃ¡logos, `ErrorApi.statusCode 0`, `fetch` sin axios, UUID v4 con `expo-crypto`, y la compilaciÃ³n previa de contratos para el `typecheck` mÃ³vil.
+
+## ValidaciÃ³n ejecutada
+- `corepack pnpm --filter mobile typecheck` âœ”
+- `corepack pnpm --filter mobile lint` âœ” (0 errores, 0 warnings)
+- `corepack pnpm --filter mobile test` âœ” (**18 suites, 73 pruebas**; 61 de FRONT-01 + 12 nuevas de FRONT-02)
+- `corepack pnpm --filter mobile exec expo export --platform ios --platform android` âœ” (bundle 2.9 MB; Metro resuelve WatermelonDB, contratos, SecureStore, NetInfo, Zustand, expo-crypto y los decoradores legacy)
+- `corepack pnpm --filter mobile exec expo prebuild --platform android --no-install` âœ” (autolinking nativo correcto)
+- El build fÃ­sico (iPhone/dev build) queda **pendiente de entorno** (Mac/EAS): no hay Xcode en Windows y el dev build Android de FRONT-01 ya estaba bloqueado por la ruta con espacios (F0101-19).
+
+## Observaciones
+- El parche de WatermelonDB corrige la compilaciÃ³n pero el **camino JSI sÃ­ncrono sigue sin verificar en RN 0.88** (el reporter del issue #1969 solo confirmÃ³ que compila con `jsi: false`). Por eso se usa el puente async.
+- `docs/specs/QA/`, `FRONT-10` y `FRONT-11` siguen **sin seguimiento de git**; no se tocaron.
+
+## Archivos afectados
+- `apps/mobile/package.json`, `apps/mobile/tsconfig.json`
+- `apps/mobile/src/core/config/env.ts` (nuevo)
+- `apps/mobile/src/core/auth/{almacen-seguro,sesion.store}.ts` (nuevos)
+- `apps/mobile/src/core/api/{cliente,error-api,index}.ts` (nuevos)
+- `apps/mobile/src/core/db/{schema,migraciones,database,index}.ts` (nuevos), `core/db/modelos/*` (9 modelos + `comunes.ts` + `ruta.types.ts`), `core/db/repositorios/*` (5 repos + `index.ts`)
+- `apps/mobile/src/core/conectividad/use-conectividad.ts` (nuevo)
+- `apps/mobile/src/core/sync/{sync.service,index}.ts` (nuevos)
+- `apps/mobile/src/features/catalogo/services/catalogo.service.ts` (nuevo)
+- `apps/mobile/src/core/api/__tests__/cliente.refresh.test.ts`, `apps/mobile/src/core/sync/__tests__/{sync.pull,sync.push,sync.reintento,sync.candado}.test.ts`, `apps/mobile/test/helpers/fakes-sync.ts` (nuevos)
+- `apps/mobile/src/core/{api,auth,config,conectividad,db,sync}/.gitkeep` y `src/features/.gitkeep` (eliminados)
+- `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `patches/@nozbe__watermelondb@0.28.0.patch` (nuevo)
+- `.github/workflows/ci.yml`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
 
 ---
