@@ -16,7 +16,11 @@ module.exports = {
         path: '^apps/api/src/modules/([^/]+)/',
         pathNot: [
           // Mismo módulo ($1 capturado del from.path): siempre permitido.
-          '^apps/api/src/modules/\\$1/',
+          // Sin escape: dependency-cruiser sustituye $1 y compila el regex.
+          // Con `\$1`, los módulos que empiezan por c/n/r/t/u/x/b/f/v se
+          // interpretaban como escapes de control y el permiso no aplicaba
+          // (hallazgo de BACK-03, decisión B0103-11).
+          '^apps/api/src/modules/$1/',
           // API pública de un módulo ajeno.
           '^apps/api/src/modules/[^/]+/index\\.ts$',
         ],
