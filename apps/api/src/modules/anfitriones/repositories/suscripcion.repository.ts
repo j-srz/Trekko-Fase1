@@ -1,9 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  EstadoSuscripcion,
-  PlanSuscripcion,
-  type SuscripcionAdmin,
-} from '@trekko/contracts';
+import { EstadoSuscripcion, PlanSuscripcion } from '@trekko/contracts';
 import { DataSource } from 'typeorm';
 
 /** Fila cruda de `suscripcion` (snake_case). */
@@ -160,19 +156,4 @@ export class SuscripcionRepository {
     );
   }
 
-  /** Mapea la fila cruda a la forma pública del panel interno. */
-  aDto(fila: FilaSuscripcion): SuscripcionAdmin {
-    return {
-      id: fila.id,
-      negocioId: fila.negocio_id,
-      plan: fila.plan,
-      estado: fila.estado,
-      vigenciaInicio: fila.vigencia_inicio,
-      vigenciaFin: fila.vigencia_fin,
-      montoMxn: Number(fila.monto_mxn),
-      enlacePago: fila.enlace_pago,
-      referenciaPasarela: fila.referencia_pasarela,
-      creadaEn: new Date(fila.created_at).toISOString(),
-    };
-  }
 }

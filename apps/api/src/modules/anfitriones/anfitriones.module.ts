@@ -13,6 +13,7 @@ import { NegocioRepository } from './repositories/negocio.repository';
 import { SuscripcionRepository } from './repositories/suscripcion.repository';
 import { AnfitrionesService } from './services/anfitriones.service';
 import { NegociosService } from './services/negocios.service';
+import { SuscripcionesService } from './services/suscripciones.service';
 
 /**
  * Portal de anfitriones (BACK-05): panel interno de negocios, POIs
@@ -30,6 +31,7 @@ import { NegociosService } from './services/negocios.service';
     SuscripcionRepository,
     AnfitrionesService,
     NegociosService,
+    SuscripcionesService,
     {
       provide: PASARELA_PAGO,
       inject: [ConfigService],
