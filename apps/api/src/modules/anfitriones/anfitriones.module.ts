@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import type { AppConfig } from '../../config/configuration';
 import { AuthModule } from '../auth/auth.module';
 import { CatalogoModule } from '../catalogo/catalogo.module';
 import { AdminNegociosController } from './controllers/admin-negocios.controller';
 import { Negocio } from './entities/negocio.entity';
 import { Suscripcion } from './entities/suscripcion.entity';
+import { PASARELA_PAGO } from './pasarela/pasarela-pago.port';
+import { crearPasarela } from './pasarela/pasarela.factory';
 import { NegocioRepository } from './repositories/negocio.repository';
 import { SuscripcionRepository } from './repositories/suscripcion.repository';
 import { AnfitrionesService } from './services/anfitriones.service';
@@ -26,6 +30,12 @@ import { NegociosService } from './services/negocios.service';
     SuscripcionRepository,
     AnfitrionesService,
     NegociosService,
+    {
+      provide: PASARELA_PAGO,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<AppConfig, true>) =>
+        crearPasarela(config),
+    },
   ],
   exports: [AnfitrionesService],
 })
