@@ -582,3 +582,6 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
 
 ---
+### Actualización de la validación (misma fecha)
+- Se añadió una prueba de la redacción de hashes bcrypt en `TypeOrmLoggerRedactado` dentro de `seguridad.e2e-spec.ts`.
+- Recuentos finales: **26 pruebas de seguridad** y **203 pruebas totales** (23 suites). `typecheck`, `lint`, `lint:arch`, `test` y `build` se repitieron en verde tras el cambio.

@@ -18,7 +18,9 @@ export class TypeOrmLoggerRedactado implements LoggerTypeOrm {
   }
 
   logQueryError(error: string | Error, query: string): void {
-    const mensaje = error instanceof Error ? error.message : error;
+    const mensaje = redactarSecretos(
+      error instanceof Error ? error.message : error,
+    );
     this.logger.error(`Error de consulta: ${mensaje} | SQL: ${query}`);
   }
 
@@ -43,4 +45,13 @@ export class TypeOrmLoggerRedactado implements LoggerTypeOrm {
       this.logger.log(texto);
     }
   }
+}
+
+/**
+ * El mensaje del driver puede incluir valores de la fila (p. ej. un hash
+ * bcrypt en un error de constraint inesperado). Se redacta cualquier hash
+ * bcrypt antes de escribirlo en el log.
+ */
+export function redactarSecretos(mensaje: string): string {
+  return mensaje.replace(/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/g, '[HASH_REDACTADO]');
 }

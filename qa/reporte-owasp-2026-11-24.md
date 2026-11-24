@@ -26,7 +26,7 @@
 ```powershell
 corepack pnpm --filter api exec jest --runInBand test/seguridad.e2e-spec.ts
 # Test Suites: 1 passed, 1 total
-# Tests:       25 passed, 25 total
+# Tests:       26 passed, 26 total
 ```
 
 Cubre A01, A02, A03, A04, A05, A07, A08, A09 y A10. A06 se cubre con el gate de CI y A02 con gitleaks/TLS.

@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { AuditoriaInterceptor } from '../src/common/interceptors/auditoria.interceptor';
+import { redactarSecretos } from '../src/common/logging/typeorm-logger';
 import type { AppConfig } from '../src/config/configuration';
 import { MercadoPagoAdapter } from '../src/modules/anfitriones/pasarela/mercadopago.adapter';
 import { crearPasarela } from '../src/modules/anfitriones/pasarela/pasarela.factory';
@@ -653,6 +654,15 @@ describe('BACK-07 — seguridad transversal (OWASP Top 10)', () => {
         statusCode: 201,
       });
       expect(JSON.stringify(evento)).not.toContain('secreto');
+    });
+
+    it('el logger de TypeORM redacta un hash bcrypt en el mensaje', () => {
+      const hash = `$2b$12$${'a'.repeat(53)}`;
+      const mensaje = redactarSecretos(
+        `duplicate key value violates unique constraint "${hash}"`,
+      );
+      expect(mensaje).not.toContain(hash);
+      expect(mensaje).toContain('[HASH_REDACTADO]');
     });
 
     it('una acción /admin/* fallida se registra con su status', async () => {
