@@ -743,6 +743,9 @@ describe('BACK-03 — catálogo y POIs', () => {
       );
       await expect(catalogo.existenPoisActivos([])).resolves.toBe(false);
       await expect(catalogo.existenPoisActivos(['no-es-uuid'])).resolves.toBe(false);
+      await expect(
+        catalogo.existenPoisActivos([poiAlfa, 'no-es-uuid']),
+      ).resolves.toBe(false);
     });
 
     it('alternativasCercanas excluye el origen, respeta categoría y límite', async () => {

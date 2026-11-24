@@ -182,8 +182,8 @@ export class CatalogoService {
    * activos (semántica útil para validar una ruta). Lista vacía → false.
    */
   async existenPoisActivos(ids: string[]): Promise<boolean> {
-    const unicos = [...new Set(ids.filter(esUuid))];
-    if (unicos.length === 0) {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0 || unicos.some((id) => !esUuid(id))) {
       return false;
     }
 
