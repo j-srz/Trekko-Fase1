@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01 y DB-02 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado). El siguiente paso es **DB-03**, bloqueado hasta recibir `apps/api/src/database/seeds/data/municipios.csv`.
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01 y DB-02 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado). **DB-03 está implementado en `step/DB-03` y pendiente de aprobación humana**; el siguiente paso es **BACK-02**, que no debe iniciarse hasta que se apruebe DB-03.
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -20,9 +20,10 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 7 suites: db-base + BACK-01 (requiere db:up)
+corepack pnpm --filter api test          # 9 suites: DB-01/02/03 + BACK-01 (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
+corepack pnpm --filter api seed:dev       # seeds DB-03 en trekko_dev (falla con NODE_ENV=production)
 corepack pnpm --filter api test:db
 corepack pnpm --filter api exec jest --runInBand test/db-base.e2e-spec.ts   # un solo archivo
 corepack pnpm --filter api exec jest --runInBand -t "PostGIS"               # un solo test
@@ -51,7 +52,10 @@ corepack pnpm db:down      # conserva el volumen
 corepack pnpm --filter api db:migrate
 corepack pnpm --filter api db:revert
 corepack pnpm --filter api db:migrate:test
+corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en apps/api/.env
 ```
+
+- `seed:dev` (DB-03) corre con `tsx` sobre `src/database/seeds/index.ts`: municipios desde `data/municipios.csv` (INEGI), 6 categorías, admin + usuario sistema y 12 POIs `[DEMO]`. Es idempotente y se niega a ejecutarse con `NODE_ENV=production`. No usa `dist`, así que el CSV no necesita copiarse en el build.
 
 - Docker Desktop debe estar corriendo. Contenedor `trekko-db-dev` (`postgis/postgis:17-3.7`), volumen `trekko_pgdata_dev`, publicado **solo** en `127.0.0.1:5432`.
 - `initdb/01-extensiones.sql` corre **una sola vez** al crear el volumen: crea `trekko_test` e instala las extensiones. Si hay que recrear: `docker compose … down -v` (borra datos).
@@ -80,3 +84,4 @@ corepack pnpm --filter api db:migrate:test
 - **El development build Android no se pudo generar en esta máquina** (F0101-19): la ruta `Trekko - copia` rompe el `prefab_command.bat` de AGP, las rutas largas de `.pnpm` exceden `CMAKE_OBJECT_PATH_MAX` y ninja entra en bucle (`build.ninja still dirty`). Reintentar en una ruta corta sin espacios (`C:\trekko`) con VC++ Redistributable instalado, o compilar en CI Linux/EAS. No es un defecto del código: `prebuild` y `expo export` sí pasan.
 - El test `apps/mobile/test/lint-fronteras.test.ts` **ejecuta el CLI de ESLint**: es lento (~1 s por caso) y necesita el runtime MSVC anterior. No sustituirlo por una copia de las reglas.
 - `pnpm install` avisa "Ignored build scripts: esbuild, bcrypt…"; es esperado (`tsx` funciona igual y `bcrypt@6` usa prebuilds en runtime, verificado).
+- **DB-03 — no inventar coordenadas ni contraseñas.** `seeds/data/municipios.csv` sale del Catálogo Único de Claves Geoestadísticas de INEGI (`https://gaia.inegi.org.mx/wscatgeo/v2/localidades/{cvegeoMun}`, DB03-01). Los 12 POIs demo usan desplazamientos sintéticos ≤ ±0.01° del centroide oficial y llevan `[DEMO]` (DB03-06). `ADMIN_SEED_*` vive solo en `apps/api/.env`; el seed no sobrescribe la contraseña de un admin existente (DB03-04). No reemplazar el CSV por coordenadas “razonables”.

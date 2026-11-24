@@ -89,6 +89,19 @@
 | DB02-05 | Datos de prueba con sufijo único (`Date.now()`) y limpieza en `afterAll` por ids; el último caso revierte y reaplica DB-02 para probar el `down` | Evita colisiones entre corridas y acumulación de filas en `trekko_test`, que es persistente | Implementado |
 | DB02-06 | Los tests consultan metadatos (`pg_tables`, `pg_constraint`, `pg_indexes`, `pg_trigger`, `information_schema.columns`, `geometry_columns`) para verificar tablas, columnas, checks, índices y triggers **por nombre** | Criterio de aceptación "todo existe con los nombres del DDL" verificable, no solo por comportamiento | Implementado |
 
+## DB-03 — Seeds base de Fase 1 (2026-11-24)
+
+| ID | Decisión | Motivo | Estado |
+|---|---|---|---|
+| DB03-01 | Los **centroides de los 5 municipios** salen del **Catálogo Único de Claves Geoestadísticas de INEGI**: `https://gaia.inegi.org.mx/wscatgeo/v2/localidades/{cvegeoMun}` (guía: `https://www.inegi.org.mx/servicios/catalogounico.html`), consultado el 2026-11-24. Claves: `010010001`, `010030001`, `010020001`, `010080001` y `010070030` | La spec prohíbe inventar coordenadas y exige una fuente provista por el equipo; INEGI es la fuente oficial abierta y publica latitud/longitud WGS84 por localidad | Aprobado por el humano |
+| DB03-02 | Se usa el **punto de la localidad cabecera** (ámbito URBANO) como `centroide`, no el centroide geométrico del polígono municipal | Es el dato puntual oficial que publica INEGI y coincide con las 5 localidades nombradas en DB-03; evita calcular un centroide propio a partir de geometrías | Implementado |
+| DB03-03 | Nombres visibles de los municipios: `Aguascalientes`, `Calvillo`, **`Real de Asientos`**, `San José de Gracia` y `Pabellón de Hidalgo` | La spec fija `clave` y `es_pueblo_magico`, pero no el `nombre`; se usa la denominación oficial de INEGI (municipio `Asientos`, localidad `Pabellón de Hidalgo` en Rincón de Romos) | Implementado |
+| DB03-04 | El **admin** se inserta con `ON CONFLICT (correo) DO NOTHING` y se comprueba su existencia antes de hashear; una re-ejecución **no sobrescribe su contraseña** ni sus roles | Autorizado por el humano; evita que un seed repetido invalide la contraseña que el admin ya cambió | Aprobado por el humano |
+| DB03-05 | Los **POIs demo** son idempotentes por nombre (`WHERE NOT EXISTS (SELECT 1 FROM poi WHERE nombre = $1)`) | `poi` no tiene una clave natural única en el DDL de DB-02 y DB-03 no puede añadir columnas/índices; el nombre `[DEMO] …` es estable y único en el seed | Implementado |
+| DB03-06 | Las coordenadas de los 12 POIs demo son **desplazamientos sintéticos fijos de hasta ±0.01°** desde el centroide oficial de INEGI del municipio, con comentario explícito en `pois-demo.ts` | Autorizado por el humano; permiten probar cercanía/mapas sin presentar direcciones reales como datos verificados. Todos los POIs llevan `[DEMO]` y `verificado_en_campo=false` | Aprobado por el humano |
+| DB03-07 | `@types/bcrypt 6.0.0` como devDependency exacta del api | `bcrypt@6` no trae declaraciones propias y el `typecheck` strict falla con TS7016; no cambia el runtime (B0101-23 sigue válido) | Implementado |
+| DB03-08 | `seed:dev` usa `tsx` sobre `src/` y el CSV se resuelve con `__dirname`; el bloqueo de producción se aplica dentro de `ejecutarSeed()` | Un guard en script de shell no es portable ni cubre invocaciones programáticas; `tsx` ya es el runner de migraciones (DB01-11). `nest build` no copia el CSV a `dist`, pero el comando oficial del paso no usa `dist` | Implementado |
+
 ## Pendientes
 
 - **FRONT-02**: validar `@nozbe/watermelondb 0.28.0` (última estable, abril-2025; declara "RN 0.74+") contra **RN 0.88.1 / SDK 58** en un development build real. Si no compila/corre, la salida es fijar un SDK anterior (57 → RN 0.86.3, 56 → RN 0.85.3) y registrar la decisión **antes** de construir pantallas (riesgo F0101-01).
@@ -100,6 +113,7 @@
 - **BACK-04 / BACK-08**: completar las formas mínimas de `RutaParada` y `ResenaPublica` en `@trekko/contracts` (B0101-13).
 - **BACK-07**: reevaluar la migración a Nest 12 (+Vitest) como decisión registrada; elidida en BACK-01 por el conflicto ESM/Jest (B0101-01). La estrategia de migraciones compiladas para producción sigue pendiente.
 - **CI**: `ci.yml` está listo pero **sin ejecutar**: el repo aún no tiene remoto en GitHub. Correrla al publicar el repo.
-- **DB-03**: el CSV `seeds/data/municipios.csv` no está en el paquete; habrá que solicitarlo antes de sembrar centroides.
-- **DB-03**: los archivos de spec `QA-01`, `FRONT-10` y `FRONT-11` no existen en `docs/specs/`; se preguntará al llegar a esos pasos.
+- **DB-03**: si INEGI publica un nuevo periodo del Marco Geoestadístico, reconsultar el CSV con el mismo endpoint (DB03-01) y revisar las coordenadas; el seed las reaplica con `ON CONFLICT DO UPDATE`.
+- **DB-03**: `nest build` no copia `seeds/data/municipios.csv` a `dist`. No afecta a `seed:dev` (usa `tsx` sobre `src`); si en el futuro se necesita un seed compilado, añadir la copia de assets en `nest-cli.json`.
+- **QA-01 / FRONT-10 / FRONT-11**: los archivos de spec no existen en `docs/specs/`; se preguntará al llegar a esos pasos.
 - El stack anterior (`...\Trekko\trekko-api`) quedó detenido; reiniciarlo con su propio `docker compose up -d` cuando se necesite.

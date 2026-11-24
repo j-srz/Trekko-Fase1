@@ -277,6 +277,44 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-24 — Paso 5 / DB-03 (Seeds base de Fase 1).**
+
+## Qué se agregó o cambió
+- **Desbloqueo del paso — CSV oficial de INEGI:** se generó `apps/api/src/database/seeds/data/municipios.csv` con formato `clave,lat,lng` usando las coordenadas WGS84 publicadas por INEGI. Guía consultada: <https://www.inegi.org.mx/servicios/catalogounico.html> (Servicio Web del Catálogo Único de Claves Geoestadísticas). Endpoint tabular consultado el **2026-11-24**: `https://gaia.inegi.org.mx/wscatgeo/v2/localidades/{cvegeoMunicipio}`:
+
+  | Clave del seed | Clave INEGI (localidad) | Nombre INEGI | lat | lng | URL consultada |
+  |---|---|---|---|---|---|
+  | `aguascalientes` | `010010001` | Aguascalientes (URBANO) | 21.8798228 | -102.2960467 | <https://gaia.inegi.org.mx/wscatgeo/v2/localidades/01001> |
+  | `calvillo` | `010030001` | Calvillo (URBANO) | 21.8469072 | -102.7187506 | <https://gaia.inegi.org.mx/wscatgeo/v2/localidades/01003> |
+  | `real-de-asientos` | `010020001` | Asientos (URBANO) | 22.2383169 | -102.0892750 | <https://gaia.inegi.org.mx/wscatgeo/v2/localidades/01002> |
+  | `san-jose-de-gracia` | `010080001` | San José de Gracia (URBANO) | 22.1502164 | -102.4156336 | <https://gaia.inegi.org.mx/wscatgeo/v2/localidades/01008> |
+  | `pabellon-de-hidalgo` | `010070030` | Pabellón de Hidalgo (URBANO, municipio de Rincón de Romos) | 22.1764161 | -102.3406153 | <https://gaia.inegi.org.mx/wscatgeo/v2/localidades/01007> |
+
+  El servicio reporta como fuente estadística **INEGI, Censo de Población y Vivienda 2020** y periodo del Marco Geoestadístico **2015-06-01**. Se tomó el punto de la localidad (cabecera) y no un centroide de polígono municipal: es el dato puntual oficial que publica INEGI y coincide con las 5 localidades nombradas en la spec. No se inventó ninguna coordenada.
+- **Seeds (t1):** `apps/api/src/database/seeds/{index.ts,municipios.ts,categorias.ts,usuarios.ts,pois-demo.ts}`. `municipios.ts` lee/valida el CSV (encabezado, 5 claves exactas, duplicados, números y caja de Aguascalientes), inserta con `ON CONFLICT (clave) DO UPDATE`; `categorias.ts` usa `ON CONFLICT (slug) DO UPDATE`; `usuarios.ts` crea `admin` y `sistema` con `ON CONFLICT (correo) DO NOTHING` (no reescribe contraseñas); `pois-demo.ts` siembra 12 POIs con prefijo `[DEMO]`, `verificado_en_campo=false`, `WHERE NOT EXISTS` por nombre, contacto `+520000000000`, costos 0–400 y horarios variados (domingo cerrado y 24 h). Todo el seed corre en una transacción.
+- **Comando (t2):** script `"seed:dev": "tsx src/database/seeds/index.ts"` en `apps/api/package.json`. El bloqueo por `NODE_ENV=production` vive en `ejecutarSeed()` (no en el shell), por lo que aplica a CLI y a cualquier invocación programática y devuelve salida no-cero.
+- **Pruebas (t3):** `apps/api/test/seeds-f1.e2e-spec.ts` (7 casos) ejecuta el seed **dos veces** sobre `trekko_test` y verifica 5 municipios (coordenadas del CSV y SRID 4326), 6 categorías, 1 admin (bcrypt costo 12 y contraseña verificada), 1 sistema sin login posible, 12 POIs `[DEMO]` con distribución 2–3 por municipio, idempotencia (sin duplicados, hash del admin intacto) y bloqueo en producción. El test borra solo los usuarios del seed y los POIs `[DEMO]` al iniciar.
+- **Dependencia agregada:** `@types/bcrypt 6.0.0` como devDependency del api (`bcrypt@6` no incluye tipos y el typecheck strict fallaba con TS7016). No hay cambios de runtime.
+- **Entorno local:** se definió `ADMIN_SEED_PASSWORD` con un valor aleatorio solo-dev en `apps/api/.env` (ignorado por git); no se versiona ni se documenta su valor.
+- **Validación:** `seed:dev` en `trekko_dev` dos veces (primera: admin/sistema creados y 12 POIs insertados; segunda: existentes, 0 insertados); consultas directas confirman 5/6/2 usuarios/12 POIs, 0 verificados, 7 POIs cerrados en domingo, 3 abiertos 24 h, costos 0–400 y ambos hashes `$2b$12$`. Con `NODE_ENV=production`, `seed:dev` termina con exit code 1 y no toca la BD. `typecheck` ✔, `lint` ✔, `lint:arch` ✔ (74 módulos, 117 dependencias), `test` ✔ (**9 suites, 61 pruebas**) y `build` ✔.
+- **Documentación:** `docs/DECISIONES.md` (DB03-01…08 + Pendientes), `docs/PROGRESO.md` (DB-03 🟨), `AGENTS.md` (estado, comandos y trampas), este registro.
+
+## Motivo
+- Ejecutar únicamente DB-03 con un commit por tarea, tras recibir autorización humana para obtener los centroides de la fuente oficial de INEGI y crear el test del seed.
+- Las decisiones que la spec no detalla (nombre visible de `real-de-asientos`, idempotencia de `poi` sin clave natural, offsets sintéticos de los POIs demo, dependencia de tipos) quedan registradas en `docs/DECISIONES.md`.
+
+## Archivos afectados
+- `apps/api/src/database/seeds/{index.ts,municipios.ts,categorias.ts,usuarios.ts,pois-demo.ts}` (nuevos)
+- `apps/api/src/database/seeds/data/municipios.csv` (nuevo; fuente INEGI)
+- `apps/api/src/database/seeds/.gitkeep` (eliminado)
+- `apps/api/package.json` (`seed:dev`, `@types/bcrypt`), `pnpm-lock.yaml`
+- `apps/api/test/seeds-f1.e2e-spec.ts` (nuevo)
+- `apps/api/.env` (local, no versionado: `ADMIN_SEED_PASSWORD` solo-dev)
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-24 — Paso 2 / BACK-01 — Aprobación humana.**
 
 ## Qué se agregó o cambió
