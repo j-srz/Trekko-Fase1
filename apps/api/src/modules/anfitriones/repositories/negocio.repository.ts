@@ -99,7 +99,8 @@ export class NegocioRepository {
     }
 
     parametros.push(id);
-    const filas = await this.dataSource.query<FilaNegocio[]>(
+    // TypeORM devuelve `[filas, afectadas]` en UPDATE … RETURNING.
+    const [filas] = await this.dataSource.query<[FilaNegocio[], number]>(
       `
         UPDATE negocio
         SET ${asignaciones.join(', ')}
