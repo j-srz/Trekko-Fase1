@@ -27,6 +27,12 @@ export interface AppConfig {
     velocidadKmh: number;
     factorRuta: number;
   };
+  poiBbox: {
+    minLat: number;
+    minLng: number;
+    maxLat: number;
+    maxLng: number;
+  };
   pasarela?: {
     proveedor: string;
     accessToken?: string;
@@ -70,6 +76,12 @@ export function crearConfiguracion(env?: Ambiente): AppConfig {
       tarifaKm: ambiente.ITINERARIO_TARIFA_KM,
       velocidadKmh: ambiente.ITINERARIO_VELOCIDAD_KMH,
       factorRuta: ambiente.ITINERARIO_FACTOR_RUTA,
+    },
+    poiBbox: {
+      minLat: ambiente.POI_BBOX_MIN_LAT,
+      minLng: ambiente.POI_BBOX_MIN_LNG,
+      maxLat: ambiente.POI_BBOX_MAX_LAT,
+      maxLng: ambiente.POI_BBOX_MAX_LNG,
     },
     pasarela: ambiente.PASARELA
       ? {

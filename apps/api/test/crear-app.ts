@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import { json, urlencoded, type Request } from 'express';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AppConfig } from '../src/config/configuration';
@@ -23,7 +24,16 @@ export async function crearAppPruebas(
     controllers: controladoresExtra,
   }).compile();
 
-  const app = modulo.createNestApplication();
+  const app = modulo.createNestApplication({ bodyParser: false });
+  app.use(
+    json({
+      limit: '1mb',
+      verify: (peticion, _respuesta, cuerpo) => {
+        (peticion as Request & { rawBody?: Buffer }).rawBody = cuerpo;
+      },
+    }),
+  );
+  app.use(urlencoded({ extended: true, limit: '1mb' }));
   const config = app.get(ConfigService<AppConfig, true>);
 
   app.enableCors({

@@ -9,3 +9,4 @@ export * from './tipos/pois';
 export * from './tipos/itinerarios';
 export * from './tipos/rutas';
 export * from './tipos/sync';
+export * from './tipos/anfitriones';

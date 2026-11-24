@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json, urlencoded, type Request } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
@@ -12,7 +13,24 @@ import { RequestIdInterceptor } from './common/interceptors/request-id.intercept
 
 /** Bootstrap de la API (BACK-01 tarea 4). */
 async function arranque(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  // `bodyParser: false` + parser explícito: el webhook de pagos necesita el
+  // cuerpo crudo para verificar la firma HMAC (BACK-05, decisión B0105-05).
+  // El límite de 1 MB permite detectar en el controlador el umbral de 100 KB
+  // del contrato y responder 400 en lugar de 413.
+  const app = await NestFactory.create(AppModule, {
+    bufferLogs: true,
+    bodyParser: false,
+  });
+
+  app.use(
+    json({
+      limit: '1mb',
+      verify: (peticion, _respuesta, cuerpo) => {
+        (peticion as Request & { rawBody?: Buffer }).rawBody = cuerpo;
+      },
+    }),
+  );
+  app.use(urlencoded({ extended: true, limit: '1mb' }));
 
   const config = app.get(ConfigService<AppConfig, true>);
 

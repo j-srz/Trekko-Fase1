@@ -66,6 +66,14 @@ export const esquemaAmbiente = z.object({
   ITINERARIO_VELOCIDAD_KMH: z.coerce.number().positive().default(40),
   ITINERARIO_FACTOR_RUTA: z.coerce.number().positive().default(1.3),
 
+  // Caja geográfica para altas de POIs del panel interno (BACK-05).
+  // Valores por defecto: extensión oficial del estado de Aguascalientes
+  // (INEGI, Marco Geoestadístico; ver docs/DECISIONES.md B0105-01).
+  POI_BBOX_MIN_LAT: z.coerce.number().min(-90).max(90).default(21.622266),
+  POI_BBOX_MIN_LNG: z.coerce.number().min(-180).max(180).default(-102.874177),
+  POI_BBOX_MAX_LAT: z.coerce.number().min(-90).max(90).default(22.45959),
+  POI_BBOX_MAX_LNG: z.coerce.number().min(-180).max(180).default(-101.835289),
+
   // Pasarela de pagos (BACK-05; D-11)
   PASARELA: z.string().min(1).optional(),
   PASARELA_ACCESS_TOKEN: z.string().optional(),
@@ -74,7 +82,16 @@ export const esquemaAmbiente = z.object({
   // Seed de administrador (DB-03; nunca valores reales en el repo)
   ADMIN_SEED_CORREO: z.email().optional(),
   ADMIN_SEED_PASSWORD: z.string().optional(),
-});
+}).refine(
+  (ambiente) =>
+    ambiente.POI_BBOX_MIN_LAT < ambiente.POI_BBOX_MAX_LAT &&
+    ambiente.POI_BBOX_MIN_LNG < ambiente.POI_BBOX_MAX_LNG,
+  {
+    message:
+      'POI_BBOX_MIN_LAT/MIN_LNG deben ser menores que POI_BBOX_MAX_LAT/MAX_LNG',
+    path: ['POI_BBOX_MIN_LAT'],
+  },
+);
 
 export type Ambiente = z.infer<typeof esquemaAmbiente>;
 
