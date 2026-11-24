@@ -51,6 +51,7 @@ import { RutasModule } from './modules/rutas/rutas.module';
           redact: {
             paths: [
               'req.headers.authorization',
+              'req.headers["x-pasarela-firma"]',
               'req.headers.cookie',
               'req.body.password',
               'req.body.refreshToken',
