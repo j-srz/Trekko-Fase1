@@ -1,6 +1,11 @@
 /**
- * API pública del módulo auth.
- * Esqueleto BACK-01: sin exportaciones todavía; la lógica llega en BACK-02.
- * Regla 01 §2.2: otros módulos solo pueden importar desde este archivo.
+ * API pública del módulo auth (01 §2.2 R1): servicios, DTO público y eventos.
+ * Otros módulos (gamificación, anfitriones) usan `otorgarRol`/`retirarRol`
+ * desde aquí; nunca importan repositories, entities ni dto internos.
  */
-export {};
+export { AuthService } from './services/auth.service';
+export { UsuarioPublicoDto } from './dto/usuario-publico.dto';
+export {
+  EVENTO_USUARIO_REGISTRADO,
+  UsuarioRegistradoEvent,
+} from './events/usuario-registrado.event';
