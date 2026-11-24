@@ -326,4 +326,19 @@
 ## Archivos afectados
 - `docs/PROGRESO.md`, `AGENTS.md` (estado del monorepo), `MODIFICACIONES.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 5 / DB-03 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó DB-03 tal cual, sin ajustes: destacó la obtención de coordenadas oficiales desde INEGI y la idempotencia probada de los seeds. `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y `main` se lleva a punta de `step/DB-03` con fast-forward, replicando el cierre de DB-01, BACK-01, FRONT-01 y DB-02.
+- `AGENTS.md` refleja DB-03 como aprobado y deja **BACK-02 (Auth y perfiles)** como siguiente paso, sin iniciarlo.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
 
