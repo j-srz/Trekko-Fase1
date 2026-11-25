@@ -731,4 +731,39 @@
 
 ---
 
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 12 / FRONT-04 (Inicio, directorio y ficha de POI).**
+
+## Qué se agregó o cambió
+- **Core autorizado (F0404-01):** `PoiLocalRepo` gana `observarPoisActivos()` (observable con las columnas que usa la tarjeta, incluido el detalle cacheado) y `guardarDetalle(PoiDetalle)` (actualiza o crea el registro para enlaces profundos). `SyncService` guarda `ultima_sincronizacion` en `meta_sync` al completar pull + push y la exporta desde `core/sync`.
+- **i18n:** grupos `inicio.*` (buscador, filtros, banner offline, vacíos, Originals) y `catalogo.*` (estados, días, horario, costo, reseñas, ficha, contacto y filtros). Cero literales en JSX; los valores técnicos viven en `features/catalogo/types.ts`.
+- **Dominio del catálogo (capa pura):** `types.ts` (`PoiVista`, `FiltrosPoi`, opciones y testIDs), `filtros.ts` (búsqueda sin acentos, categoría multi, costo, municipio, tiempo y orden con destacados primero), `formato.ts` (costo, reseñas, etiqueta accesible, fecha de sync, rangos y duración), `services/horario.ts` (réplica de `HorarioService` con zona `America/Mexico_City`, `24:00`, excepciones y medianoche) y `services/enlaces.ts` (E.164, `wa.me`, `tel:`, Google Maps universal y `abrirEnlace`).
+- **Servicio offline-first:** `CatalogoService` expone observables locales, catálogos, detalle con `GET /pois/:id` + caché, sync y marca del último sync; `PoiVista` desacopla la UI de WatermelonDB. `errores-catalogo.ts` aísla `esErrorDeRed`/`esErrorNoEncontrado` (los hooks no pueden importar `core/api`).
+- **Hooks:** `usePois` (lista local inmediata, filtros, sync solo con red confirmada, pull-to-refresh y fecha del último sync), `usePoi` (local primero + refresco remoto, `sinRed`, `404` sin borrar caché), `useFiltros` y `useInicio` (catálogos con respaldo derivado de los POIs y conectividad).
+- **Componentes:** `PoiTarjeta` (un solo elemento accesible, label completo, destacado y reseñas con transparencia), `EstadoAbierto` (texto + icono), `ChipsCategoria`, `FiltrosPoi`, `BotonesContacto` (ocultos sin dato, aviso si el enlace falla), `Buscador` y `RutasDestacadas` (oculto hasta H3).
+- **Pantallas:** `app/(tabs)/inicio.tsx` sustituye el placeholder por buscador, filtros, banner offline con fecha, lista `FlatList` virtualizada, vacío por filtros y pull-to-refresh. `app/poi/[id].tsx` añade la ficha con fotos, horario por día, excepciones, costo, dirección, duración, punto seguro, negocio, reseñas, WhatsApp/Llamar y "Cómo llegar". El API devuelve `''` cuando falta descripción o dirección, así que la ficha lo trata como ausente y muestra el texto de respaldo.
+- **Pruebas (11 suites nuevas, 56 pruebas):** horario (mismos casos que el backend), enlaces/WhatsApp/teléfono/mapas y error de apertura, filtros combinados + 300 POIs, `usePois` (offline/sync/errores), `usePoi` (caché, refresco, red y 404), `PoiTarjeta` (label + snapshot de accesibilidad), `BotonesContacto`, pantalla Inicio (offline, lista, vacío por filtros) y ficha (detalle, mapas, sin caché, no encontrado, carga). Se añadió `sync.meta.test.ts` para la marca del último sync.
+- **Herramientas de prueba:** `test/helpers/fakes-catalogo.ts`, mock oficial de NetInfo en `test/configurar-pruebas.ts` y actualización de `test/pantallas.test.tsx` (Inicio ya no muestra el mensaje placeholder).
+
+## Motivo
+- Ejecutar únicamente FRONT-04 con las recomendaciones aprobadas (P1 sí; P2–P6 opción A; supuestos 1–10). No se tocó el API, `@trekko/contracts` ni pasos posteriores.
+- Brecha registrada: `duracionVisitaMin` solo existe en `PoiDetalle`, no en E-10; el filtro de tiempo funciona sobre fichas cacheadas y la ampliación de `PoiDelta` queda pendiente de backend (F0404-03).
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✔
+- `corepack pnpm --filter mobile lint` ✔ (0 errores, 0 warnings; se usó el `PATH` con `jbr\bin` por F0101-08)
+- `corepack pnpm --filter mobile test` ✔ (**37 suites, 172 pruebas**, 1 snapshot)
+- `corepack pnpm --filter mobile exec expo export --platform android` ✔ (bundle 3.5 MB; Metro resuelve las rutas nuevas `poi/[id]`)
+- Sin device/development build en esta máquina (F0101-19): la verificación real contra el API queda pendiente de entorno.
+
+## Archivos afectados
+- `apps/mobile/src/core/db/repositorios/poi-local.repo.ts`, `core/sync/{sync.service,index}.ts`
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/catalogo/{types,filtros,formato}.ts`, `services/{catalogo.service,horario,enlaces,errores-catalogo}.ts`, `hooks/{usePois,usePoi,useFiltros}.ts`, `components/{PoiTarjeta,EstadoAbierto,ChipsCategoria,FiltrosPoi,BotonesContacto}.tsx`
+- `apps/mobile/src/features/inicio/components/{Buscador,RutasDestacadas}.tsx`, `hooks/useInicio.ts`
+- `apps/mobile/app/(tabs)/inicio.tsx`, `apps/mobile/app/poi/[id].tsx`, `apps/mobile/app/poi/.gitkeep` (eliminado)
+- `apps/mobile/src/features/catalogo/**/__tests__/*`, `apps/mobile/src/features/inicio/__tests__/inicio.test.tsx`, `apps/mobile/src/core/sync/__tests__/sync.meta.test.ts`, snapshot de `PoiTarjeta`
+- `apps/mobile/test/{configurar-pruebas.ts,pantallas.test.tsx}`, `apps/mobile/test/helpers/fakes-catalogo.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
 ---
