@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { cadenas } from '@/core/i18n/es';
@@ -15,10 +15,18 @@ import { Boton, EstadoVacio, Pantalla, Tarjeta } from '@/shared/ui';
 export default function PantallaPerfil() {
   const { usuario, cerrarSesion } = useSesion();
   const [saliendo, setSaliendo] = useState(false);
+  const enCurso = useRef(false);
 
   const alCerrarSesion = useCallback(() => {
+    if (enCurso.current) {
+      return;
+    }
+    enCurso.current = true;
     setSaliendo(true);
-    void cerrarSesion().finally(() => setSaliendo(false));
+    void cerrarSesion().finally(() => {
+      enCurso.current = false;
+      setSaliendo(false);
+    });
   }, [cerrarSesion]);
 
   return (

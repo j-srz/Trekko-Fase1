@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { ControlesFiltro } from '@/features/mapa/components/ControlesFiltro';
@@ -19,7 +20,7 @@ import { Banner, Boton, Cargando, Pantalla, Tarjeta } from '@/shared/ui';
  */
 export default function PantallaMapa() {
   const router = useRouter();
-  const { estado, posicion, solicitar } = useUbicacion();
+  const { estado, posicion, puedeReintentar, solicitar, abrirAjustes } = useUbicacion();
   const mapa = usePoisCercanos({ ubicacion: posicion });
   const [seleccionadoId, setSeleccionadoId] = useState<string | null>(null);
 
@@ -47,6 +48,7 @@ export default function PantallaMapa() {
   );
 
   const mostrarTarjetaUbicacion = estado !== 'concedido';
+  const denegadaPermanente = estado === 'denegado' && !puedeReintentar;
   const tituloUbicacion =
     estado === 'denegado'
       ? t('mapa.ubicacion.denegadaTitulo')
@@ -55,10 +57,16 @@ export default function PantallaMapa() {
         : t('mapa.ubicacion.titulo');
   const detalleUbicacion =
     estado === 'denegado'
-      ? t('mapa.ubicacion.denegadaDetalle')
+      ? denegadaPermanente
+        ? t('mapa.ubicacion.denegadaPermanenteDetalle')
+        : t('mapa.ubicacion.denegadaDetalle')
       : estado === 'error'
         ? t('mapa.ubicacion.error')
         : t('mapa.ubicacion.detalle');
+
+  useAnuncioAccesible(
+    estado === 'error' || estado === 'denegado' ? tituloUbicacion : null,
+  );
 
   const textoCentro =
     mapa.origen === null
@@ -104,12 +112,20 @@ export default function PantallaMapa() {
             <Text allowFontScaling style={estilos.detalleUbicacion}>
               {detalleUbicacion}
             </Text>
-            <Boton
-              cargando={estado === ESTADO_UBICACION.solicitando}
-              etiqueta={t('mapa.ubicacion.boton')}
-              onPress={usarMiUbicacion}
-              testID={TESTID.ubicacionBoton}
-            />
+            {denegadaPermanente ? (
+              <Boton
+                etiqueta={t('mapa.ubicacion.abrirAjustes')}
+                onPress={() => void abrirAjustes()}
+                testID={TESTID.ubicacionBoton}
+              />
+            ) : (
+              <Boton
+                cargando={estado === ESTADO_UBICACION.solicitando}
+                etiqueta={t('mapa.ubicacion.boton')}
+                onPress={usarMiUbicacion}
+                testID={TESTID.ubicacionBoton}
+              />
+            )}
           </View>
         </Tarjeta>
       ) : null}

@@ -19,6 +19,7 @@ class FakeUbicacion implements ServicioUbicacion {
   permisoActual = jest.fn(async () => this.permiso);
   posicionActual = jest.fn(async () => this.resultado);
   solicitar = jest.fn(async () => this.resultado);
+  abrirAjustes = jest.fn(async () => true);
 }
 
 async function esperarTicks(): Promise<void> {
@@ -90,6 +91,38 @@ describe('useUbicacion (FRONT-05 tarea 3)', () => {
     expect(result.current.estado).toBe('denegado');
     expect(result.current.puedeReintentar).toBe(false);
     expect(result.current.posicion).toBeNull();
+  });
+
+  it('no abre dos veces el diálogo del sistema ante un doble toque', async () => {
+    const servicio = new FakeUbicacion();
+    let resolver!: (valor: ResultadoUbicacion) => void;
+    const pendiente = new Promise<ResultadoUbicacion>((resolverPromesa) => {
+      resolver = resolverPromesa;
+    });
+    servicio.solicitar = jest.fn(() => pendiente);
+
+    const result = await montar(servicio);
+
+    await act(async () => {
+      const primera = result.current.solicitar();
+      const segunda = result.current.solicitar();
+      expect(servicio.solicitar).toHaveBeenCalledTimes(1);
+      resolver(POSICION);
+      await Promise.all([primera, segunda]);
+    });
+
+    expect(result.current.estado).toBe('concedido');
+  });
+
+  it('abre los ajustes del sistema cuando el permiso es permanente-negativo', async () => {
+    const servicio = new FakeUbicacion();
+    const result = await montar(servicio);
+
+    await act(async () => {
+      await result.current.abrirAjustes();
+    });
+
+    expect(servicio.abrirAjustes).toHaveBeenCalledTimes(1);
   });
 
   it('marca error si el GPS falla o se agota el tiempo', async () => {

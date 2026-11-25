@@ -4,7 +4,7 @@
  * Valida en cliente, elige E-12 o el núcleo local y conserva el resultado para
  * pintarlo. La pantalla solo consume este hook.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 
@@ -74,6 +74,8 @@ export function useGenerarItinerario(
   const [generando, setGenerando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoGeneracion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Evita que dos toques rápidos generen dos peticiones y dos resultados.
+  const enCurso = useRef(false);
 
   const cargarCatalogos = useCallback(async () => {
     setCargandoCatalogos(true);
@@ -158,6 +160,10 @@ export function useGenerarItinerario(
 
   const generarCon = useCallback(
     async (overrides: Partial<ValoresFormulario>): Promise<ResultadoGeneracion | null> => {
+      if (enCurso.current) {
+        return null;
+      }
+
       const valoresFinales = { ...valores, ...overrides };
       const erroresLocales = validarFormulario(valoresFinales, hoy);
       setErrores(erroresLocales);
@@ -166,6 +172,7 @@ export function useGenerarItinerario(
       }
 
       setValores(valoresFinales);
+      enCurso.current = true;
       setGenerando(true);
       setError(null);
       try {
@@ -177,6 +184,7 @@ export function useGenerarItinerario(
         setError(mensajeErrorItinerarios(fallo));
         return null;
       } finally {
+        enCurso.current = false;
         setGenerando(false);
       }
     },

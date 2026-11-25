@@ -6,7 +6,7 @@
  * únicamente cuando el usuario pulsa «Usar mi ubicación». No hay seguimiento
  * continuo ni ubicación en segundo plano.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PuntoGeo } from '@trekko/contracts';
 
@@ -28,6 +28,8 @@ export interface EstadoUseUbicacion {
   posicion: PuntoGeo | null;
   puedeReintentar: boolean;
   solicitar: () => Promise<void>;
+  /** Abre los ajustes del sistema si el permiso es permanente-negativo. */
+  abrirAjustes: () => Promise<boolean>;
 }
 
 export interface OpcionesUseUbicacion {
@@ -40,6 +42,8 @@ export function useUbicacion(opciones: OpcionesUseUbicacion = {}): EstadoUseUbic
   const [estado, setEstado] = useState<EstadoUbicacion>('inicial');
   const [posicion, setPosicion] = useState<PuntoGeo | null>(null);
   const [puedeReintentar, setPuedeReintentar] = useState(true);
+  // El diálogo del sistema solo debe abrirse una vez por toque.
+  const enCurso = useRef(false);
 
   useEffect(() => {
     let vigente = true;
@@ -82,6 +86,11 @@ export function useUbicacion(opciones: OpcionesUseUbicacion = {}): EstadoUseUbic
   }, [servicio]);
 
   const solicitar = useCallback(async () => {
+    if (enCurso.current) {
+      return;
+    }
+
+    enCurso.current = true;
     setEstado('solicitando');
 
     let resultado: ResultadoUbicacion;
@@ -89,6 +98,8 @@ export function useUbicacion(opciones: OpcionesUseUbicacion = {}): EstadoUseUbic
       resultado = await servicio.solicitar();
     } catch {
       resultado = { estado: 'error' };
+    } finally {
+      enCurso.current = false;
     }
 
     if (resultado.estado === 'concedido') {
@@ -107,5 +118,9 @@ export function useUbicacion(opciones: OpcionesUseUbicacion = {}): EstadoUseUbic
     setEstado('error');
   }, [servicio]);
 
-  return { estado, posicion, puedeReintentar, solicitar };
+  const abrirAjustes = useCallback((): Promise<boolean> => {
+    return servicio.abrirAjustes();
+  }, [servicio]);
+
+  return { estado, posicion, puedeReintentar, solicitar, abrirAjustes };
 }

@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
@@ -23,7 +22,7 @@ import {
   VARIANTE,
   type ItinerarioVista,
 } from '@/features/itinerarios/types';
-import { Banner, Boton, EstadoVacio, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cargando, EstadoVacio, Icono, Pantalla } from '@/shared/ui';
 
 function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
   if (itinerario.estadoSync === 'ok') {
@@ -38,7 +37,7 @@ function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
 
   return (
     <View style={estilos.estado}>
-      <Ionicons name={icono} size={16} color={color} />
+      <Icono color={color} name={icono} size={16} />
       <Text allowFontScaling style={[estilos.estadoTexto, { color }]} testID={TESTID.sincronizacion}>
         {etiquetaSync(itinerario.estadoSync)}
       </Text>
@@ -77,6 +76,8 @@ export default function PantallaItinerarios() {
         testID={TESTID.crear}
         variante={VARIANTE.primario}
       />
+
+      {cargando ? <Cargando mensaje={t('itinerarios.lista.cargando')} /> : null}
 
       {!cargando && itinerarios.length === 0 ? (
         <EstadoVacio
@@ -117,6 +118,7 @@ export default function PantallaItinerarios() {
 
             <Boton
               cargando={eliminandoId === itinerario.id}
+              deshabilitado={eliminandoId !== null && eliminandoId !== itinerario.id}
               etiqueta={t('itinerarios.lista.eliminar')}
               onPress={() => void eliminar(itinerario.id)}
               testID={testIdEliminar(itinerario.id)}

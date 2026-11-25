@@ -2,7 +2,7 @@
  * Guardado de itinerarios (FRONT-06 tarea 4). El servicio guarda siempre en
  * local y encola el guardado; con red dispara el sync inmediato.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 
@@ -36,12 +36,19 @@ export function useGuardarItinerario(
   const conectado = opciones.conectado !== undefined ? opciones.conectado : red.conectado;
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Dos toques rápidos en «Guardar» no deben crear dos itinerarios distintos.
+  const enCurso = useRef(false);
 
   const guardar = useCallback(
     async (
       propuesta: Parameters<ServicioItinerarios['guardar']>[0],
       titulo?: string,
     ): Promise<ItinerarioVista | null> => {
+      if (enCurso.current) {
+        return null;
+      }
+
+      enCurso.current = true;
       setGuardando(true);
       setError(null);
       try {
@@ -50,6 +57,7 @@ export function useGuardarItinerario(
         setError(mensajeErrorItinerarios(fallo));
         return null;
       } finally {
+        enCurso.current = false;
         setGuardando(false);
       }
     },

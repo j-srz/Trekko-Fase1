@@ -4,7 +4,7 @@
  * La UI lee siempre de la caché local (suscriptor de WatermelonDB) y el estado
  * de sincronización se actualiza cuando `POST /sync` responde.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { t } from '@/core/i18n/es';
 
@@ -40,6 +40,10 @@ export function useItinerarios(
   const [sincronizando, setSincronizando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
+  // El estado deshabilita el botón en el siguiente render; el ref cubre el
+  // intervalo entre dos toques rápidos.
+  const eliminando = useRef(false);
 
   useEffect(() => {
     let activo = true;
@@ -53,6 +57,7 @@ export function useItinerarios(
           }
           setItinerarios(lista);
           setCargando(false);
+          setError(null);
         });
       } catch {
         if (activo) {
@@ -67,9 +72,11 @@ export function useItinerarios(
       clearTimeout(tarea);
       cancelar();
     };
-  }, [servicio]);
+  }, [intento, servicio]);
 
   const recargar = useCallback(async () => {
+    // Re-suscribe por si el error vino de la lectura local (no de la red).
+    setIntento((actual) => actual + 1);
     if (conectado === false) {
       return;
     }
@@ -98,6 +105,11 @@ export function useItinerarios(
 
   const eliminar = useCallback(
     async (id: string): Promise<boolean> => {
+      if (eliminando.current) {
+        return false;
+      }
+
+      eliminando.current = true;
       setEliminandoId(id);
       setError(null);
       try {
@@ -107,6 +119,7 @@ export function useItinerarios(
         setError(mensajeErrorItinerarios(fallo));
         return false;
       } finally {
+        eliminando.current = false;
         setEliminandoId(null);
       }
     },
@@ -134,6 +147,7 @@ export interface EstadoUseItinerarioDetalle {
   error: string | null;
   eliminando: boolean;
   eliminar: () => Promise<boolean>;
+  recargar: () => void;
 }
 
 /** Detalle observable: refleja el cambio a `ok`/`rechazada` tras un sync. */
@@ -147,6 +161,8 @@ export function useItinerarioDetalle(
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const enCurso = useRef(false);
 
   useEffect(() => {
     let activo = true;
@@ -164,6 +180,7 @@ export function useItinerarioDetalle(
           }
           setItinerario(lista.find((item) => item.id === id) ?? null);
           setCargando(false);
+          setError(null);
         });
       } catch {
         if (activo) {
@@ -178,12 +195,19 @@ export function useItinerarioDetalle(
       clearTimeout(tarea);
       cancelar();
     };
-  }, [id, servicio]);
+  }, [id, intento, servicio]);
+
+  const recargar = useCallback(() => {
+    setError(null);
+    setCargando(true);
+    setIntento((actual) => actual + 1);
+  }, []);
 
   const eliminar = useCallback(async (): Promise<boolean> => {
-    if (itinerario === null) {
+    if (itinerario === null || enCurso.current) {
       return false;
     }
+    enCurso.current = true;
     setEliminando(true);
     setError(null);
     try {
@@ -193,9 +217,10 @@ export function useItinerarioDetalle(
       setError(mensajeErrorItinerarios(fallo));
       return false;
     } finally {
+      enCurso.current = false;
       setEliminando(false);
     }
   }, [conectado, itinerario, servicio]);
 
-  return { itinerario, cargando, error, eliminando, eliminar };
+  return { itinerario, cargando, error, eliminando, eliminar, recargar };
 }

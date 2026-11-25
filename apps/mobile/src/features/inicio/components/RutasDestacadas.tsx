@@ -1,19 +1,25 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 
+import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
-import { Boton } from '@/shared/ui';
+import { Banner, Boton, Cargando, Icono } from '@/shared/ui';
 
-import { formatearDuracion, formatearMxn, textoMetaRuta, textoUsos } from '@/features/itinerarios/formato';
+import {
+  formatearDuracion,
+  formatearMxn,
+  textoMetaRuta,
+  textoUsos,
+} from '@/features/itinerarios/formato';
 import { useRutasDestacadas } from '@/features/itinerarios/hooks/useRutas';
 import {
   ICONOS,
   ROLES,
   TESTID,
   testIdRuta,
+  TIPO_BANNER,
   VARIANTE,
 } from '@/features/itinerarios/types';
 
@@ -21,10 +27,16 @@ import {
  * Sección "Trekko Originals" de Inicio (FRONT-06 tarea 6). Las rutas vienen
  * del pull de E-15 a la caché local; los botones llevan a Mis itinerarios y al
  * formulario de generación.
+ *
+ * FRONT-07 separa cargando / vacío / error: antes la sección decía "no hay
+ * rutas" durante la primera lectura de la caché.
  */
 export function RutasDestacadas() {
   const router = useRouter();
-  const { rutas } = useRutasDestacadas();
+  const { conectado } = useConectividad();
+  const { rutas, cargando, error, reintentar } = useRutasDestacadas();
+
+  const sinConexion = conectado === false;
 
   return (
     <View style={estilos.contenedor} testID={TESTID.rutas}>
@@ -35,9 +47,19 @@ export function RutasDestacadas() {
         {t('itinerarios.originalsDetalle')}
       </Text>
 
-      {rutas.length === 0 ? (
+      {error !== null ? (
+        <Banner
+          etiquetaReintentar={t('comun.reintentar')}
+          mensaje={error}
+          onReintentar={reintentar}
+          tipo={TIPO_BANNER.error}
+          titulo={t('comun.error')}
+        />
+      ) : cargando ? (
+        <Cargando mensaje={t('itinerarios.lista.cargando')} />
+      ) : rutas.length === 0 ? (
         <Text allowFontScaling style={estilos.detalle}>
-          {t('itinerarios.sinRutas')}
+          {sinConexion ? t('itinerarios.sinRutas') : t('itinerarios.sinRutasGuardadas')}
         </Text>
       ) : (
         <ScrollView
@@ -60,11 +82,7 @@ export function RutasDestacadas() {
                 testID={testIdRuta(ruta.id)}
               >
                 <View style={estilos.filaTitulo}>
-                  <Ionicons
-                    name={ICONOS.ruta}
-                    size={18}
-                    color={colores.verdeAventuraTexto}
-                  />
+                  <Icono color={colores.verdeAventuraTexto} name={ICONOS.ruta} size={18} />
                   <Text allowFontScaling style={estilos.nombreRuta}>
                     {ruta.titulo}
                   </Text>

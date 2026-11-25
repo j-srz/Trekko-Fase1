@@ -41,6 +41,7 @@ export const cadenas = {
     originalsTitulo: 'Trekko Originals',
     originalsDetalle: 'Rutas curadas por el equipo de Trekko para conocer Aguascalientes.',
     sinRutas: 'Aún no hay rutas guardadas. Conéctate para descargarlas.',
+    sinRutasGuardadas: 'Todavía no hay rutas publicadas disponibles.',
     verRuta: 'Ver ruta',
     volver: 'Volver',
     formulario: {
@@ -126,6 +127,7 @@ export const cadenas = {
       ayuda: 'Se enviará automáticamente cuando recuperes conexión.',
     },
     lista: {
+      cargando: 'Cargando itinerarios…',
       vacioTitulo: 'Todavía no tienes itinerarios',
       vacioDetalle: 'Crea uno con tus intereses, presupuesto y tiempo disponible.',
       creado: 'Creado',
@@ -138,6 +140,7 @@ export const cadenas = {
     },
     detalle: {
       titulo: 'Detalle del itinerario',
+      cargando: 'Cargando itinerario…',
       noEncontrado: 'No encontramos este itinerario',
       noEncontradoDetalle: 'Puede que lo hayas eliminado de este dispositivo.',
       eliminar: 'Eliminar itinerario',
@@ -157,6 +160,7 @@ export const cadenas = {
       offlineAviso:
         'Se guardará en tu dispositivo y se enviará al servidor cuando recuperes conexión. El uso de la ruta se contabilizará entonces.',
       sinParadas: 'Esta ruta no tiene paradas disponibles.',
+      cargando: 'Cargando ruta…',
       noEncontrada: 'No encontramos esta ruta',
       noEncontradaDetalle: 'Vuelve al inicio y elige otra ruta de Trekko Originals.',
       incompleta:
@@ -268,6 +272,9 @@ export const cadenas = {
       denegadaTitulo: 'Ubicación desactivada',
       denegadaDetalle:
         'Puedes seguir explorando el mapa; el centro y los pines se ajustan al municipio.',
+      denegadaPermanenteDetalle:
+        'El permiso está bloqueado en los ajustes del sistema. Ábrelos para activar la ubicación; mientras tanto puedes explorar el mapa por municipio.',
+      abrirAjustes: 'Abrir ajustes',
       error: 'No pudimos obtener tu ubicación. Revisa los permisos o el GPS del dispositivo.',
       centrar: 'Centrar en mi ubicación',
     },

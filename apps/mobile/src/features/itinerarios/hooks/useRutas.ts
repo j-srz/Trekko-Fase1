@@ -2,7 +2,7 @@
  * Rutas de "Trekko Originals" (FRONT-06 tarea 6). La lista y el detalle salen
  * de la caché local; con red se refresca el pull de `GET /rutas`.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { HORA_INICIO_POR_DEFECTO } from '@/core/config/itinerario';
 import { t } from '@/core/i18n/es';
@@ -26,6 +26,8 @@ export interface OpcionesUseRutasDestacadas {
 export interface EstadoUseRutasDestacadas {
   rutas: RutaResumen[];
   cargando: boolean;
+  error: string | null;
+  reintentar: () => void;
 }
 
 export function useRutasDestacadas(
@@ -34,6 +36,8 @@ export function useRutasDestacadas(
   const servicio = opciones.servicio ?? rutasService;
   const [rutas, setRutas] = useState<RutaResumen[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     let activo = true;
@@ -47,10 +51,12 @@ export function useRutasDestacadas(
           }
           setRutas(lista);
           setCargando(false);
+          setError(null);
         });
       } catch {
         if (activo) {
           setCargando(false);
+          setError(t('comun.errorDetalle'));
         }
       }
     }, 0);
@@ -60,9 +66,15 @@ export function useRutasDestacadas(
       clearTimeout(tarea);
       cancelar();
     };
-  }, [servicio]);
+  }, [intento, servicio]);
 
-  return { rutas, cargando };
+  const reintentar = useCallback(() => {
+    setError(null);
+    setCargando(true);
+    setIntento((actual) => actual + 1);
+  }, []);
+
+  return { rutas, cargando, error, reintentar };
 }
 
 export interface OpcionesUseRuta {
@@ -88,6 +100,8 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
   const [usando, setUsando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<ItinerarioVista | null>(null);
+  // Un doble toque en «Usar esta ruta» no debe crear dos itinerarios.
+  const enCurso = useRef(false);
 
   const cargar = useCallback(async (): Promise<void> => {
     try {
@@ -139,6 +153,11 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
 
   const usar = useCallback(
     async (fecha: string): Promise<ItinerarioVista | null> => {
+      if (enCurso.current) {
+        return null;
+      }
+
+      enCurso.current = true;
       setUsando(true);
       setError(null);
       try {
@@ -162,6 +181,7 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
         }
         return null;
       } finally {
+        enCurso.current = false;
         setUsando(false);
       }
     },

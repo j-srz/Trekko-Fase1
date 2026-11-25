@@ -32,7 +32,9 @@ export default function PantallaRuta() {
   const { conectado } = useConectividad();
   const id = Array.isArray(parametros.id) ? parametros.id[0] : parametros.id;
   const rutaId = id ?? '';
-  const { ruta, cargando, usando, error, usar } = useRuta(rutaId, { conectado });
+  const { ruta, cargando, usando, error, usar, recargar } = useRuta(rutaId, {
+    conectado,
+  });
   const [fecha, setFecha] = useState(fechaLocalHoy());
   const [errorFecha, setErrorFecha] = useState<string | undefined>(undefined);
 
@@ -63,14 +65,16 @@ export default function PantallaRuta() {
 
       {error !== null ? (
         <Banner
+          etiquetaReintentar={t('comun.reintentar')}
           mensaje={error}
+          onReintentar={() => void recargar()}
           tipo={TIPO_BANNER.error}
           titulo={t('comun.error')}
         />
       ) : null}
 
       {cargando && ruta === null ? (
-        <Cargando />
+        <Cargando mensaje={t('itinerarios.rutas.cargando')} />
       ) : ruta === null ? (
         <EstadoVacio
           mensaje={t('itinerarios.rutas.noEncontradaDetalle')}

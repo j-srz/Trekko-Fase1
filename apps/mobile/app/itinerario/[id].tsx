@@ -22,7 +22,7 @@ export default function PantallaItinerarioDetalle() {
   const { conectado } = useConectividad();
   const id = Array.isArray(parametros.id) ? parametros.id[0] : parametros.id;
   const itinerarioId = id ?? '';
-  const { itinerario, cargando, error, eliminando, eliminar } =
+  const { itinerario, cargando, error, eliminando, eliminar, recargar } =
     useItinerarioDetalle({ id: itinerarioId, conectado });
 
   const confirmarEliminar = () => {
@@ -60,14 +60,16 @@ export default function PantallaItinerarioDetalle() {
 
       {error !== null ? (
         <Banner
+          etiquetaReintentar={t('comun.reintentar')}
           mensaje={error}
+          onReintentar={recargar}
           tipo={TIPO_BANNER.error}
           titulo={t('comun.error')}
         />
       ) : null}
 
       {cargando && itinerario === null ? (
-        <Cargando />
+        <Cargando mensaje={t('itinerarios.detalle.cargando')} />
       ) : itinerario === null ? (
         <EstadoVacio
           mensaje={t('itinerarios.detalle.noEncontradoDetalle')}

@@ -6,6 +6,7 @@
  * plano ni se registra un `watchPositionAsync`.
  */
 import * as Location from 'expo-location';
+import { Linking } from 'react-native';
 
 export type EstadoPermisoUbicacion = 'concedido' | 'denegado' | 'noDeterminado';
 
@@ -19,6 +20,8 @@ export interface ServicioUbicacion {
   permisoActual(): Promise<EstadoPermisoUbicacion>;
   solicitar(): Promise<ResultadoUbicacion>;
   posicionActual(): Promise<ResultadoUbicacion>;
+  /** Abre los ajustes del sistema cuando el permiso ya no se puede pedir. */
+  abrirAjustes(): Promise<boolean>;
 }
 
 /** Límite para no dejar la UI en «Obteniendo tu ubicación…» para siempre. */
@@ -69,6 +72,19 @@ export class UbicacionService implements ServicioUbicacion {
       return await this.posicionActual();
     } catch {
       return { estado: 'error' };
+    }
+  }
+
+  /**
+   * Abre los ajustes del sistema (FRONT-07). Es la única salida cuando el
+   * permiso quedó denegado de forma permanente (`canAskAgain === false`).
+   */
+  async abrirAjustes(): Promise<boolean> {
+    try {
+      await Linking.openSettings();
+      return true;
+    } catch {
+      return false;
     }
   }
 

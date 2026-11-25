@@ -38,6 +38,19 @@ export default function PantallaNuevoItinerario() {
 
   const error = generar.error ?? guardar.error;
 
+  // Reintenta la acción que falló: catálogos, generación o guardado.
+  const reintentar = () => {
+    if (generar.catalogosVacios) {
+      void generar.recargarCatalogos();
+      return;
+    }
+    if (generar.resultado === null) {
+      void generar.generar();
+      return;
+    }
+    void onGuardar();
+  };
+
   return (
     <Pantalla conScroll titulo={t('itinerarios.nuevo')}>
       <Boton
@@ -48,15 +61,9 @@ export default function PantallaNuevoItinerario() {
 
       {error !== null ? (
         <Banner
-          etiquetaReintentar={
-            generar.catalogosVacios ? t('comun.reintentar') : undefined
-          }
+          etiquetaReintentar={t('comun.reintentar')}
           mensaje={error}
-          onReintentar={
-            generar.catalogosVacios
-              ? () => void generar.recargarCatalogos()
-              : undefined
-          }
+          onReintentar={reintentar}
           tipo={TIPO_BANNER.error}
           titulo={t('comun.error')}
         />
