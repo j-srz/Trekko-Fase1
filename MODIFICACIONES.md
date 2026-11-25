@@ -672,3 +672,45 @@
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 11 / FRONT-03 (Pantallas de autenticación).**
+
+## Qué se agregó o cambió
+- **i18n (`core/i18n/es.ts`, extra autorizado):** grupos `auth.{comun,login,registro,aviso,errores}`, textos de `perfil.cerrarSesion*` y `VERSION_AVISO_PRIVACIDAD`. Cero literales en JSX; el aviso de privacidad queda como borrador editable por legal (ubicación solo durante el uso y anonimización a terceros).
+- **`Campo` (extra autorizado):** props opcionales `tipoTeclado`, `autoCompletar`, `tipoContenido` y `accion` (botón "mostrar contraseña" con área táctil y `accessibilityState.selected`). El contenedor pasa a ser la caja con borde para alojar la acción; las 3 pruebas de FRONT-01 siguen intactas.
+- **Repositorios locales (extra autorizado):** `ItinerarioLocalRepo.eliminarTodos()` (itinerarios + paradas) y `ColaSyncRepo.limpiar()`. Son la única puerta de entrada a WatermelonDB para el logout.
+- **Feature `auth`:**
+  - `types.ts`: rutas, teclados, autocompletado, roles de accesibilidad, testIDs y tipos de formulario.
+  - `validacion.ts`: correo, nombre 2–80, contraseña ≥ 8 caracteres y ≤ 72 bytes (contador UTF-8 propio), aviso obligatorio y `hayErrores`.
+  - `services/auth.service.ts`: único archivo que llama E-01/E-02/E-04; guarda sesión con el store de FRONT-02; logout best-effort + purga local.
+  - `services/errores-auth.ts`: mapeo 400/401/403/409/429/red a mensajes de UI.
+  - `hooks/useLogin.ts`, `hooks/useRegistro.ts`: validación previa, `enviando`, guardia contra doble toque (ref) y reintento.
+  - `hooks/useSesion.ts`: `useSesion()` (estado + logout) y `useArranqueSesion()` (restauración, guardia y sync F0202-10).
+  - `components/CasillaAviso.tsx`, `FormularioLogin.tsx`, `FormularioRegistro.tsx` (checkbox local con rol `checkbox`, errores con `accessibilityLiveRegion`).
+- **Pantallas:** `app/(auth)/login.tsx`, `registro.tsx`, `aviso-privacidad.tsx`; `app/_layout.tsx` con hidratación (`Cargando`) y guardia; `app/(tabs)/perfil.tsx` con cierre de sesión.
+- **Pruebas (8 suites nuevas / 43 pruebas):** validaciones (incl. 72 bytes multibyte), servicio (registro/login/logout best-effort y purga), mapeo de errores, `useLogin` (401 genérico, red reintentable, doble toque), guardia/sync/restauración, formularios (teclado, mostrar contraseña, aviso obligatorio + live region) y logout en Perfil.
+- **Herramientas de prueba (extras registrados):** `test/configurar-pruebas.ts` sustituye la instancia de `database` porque Jest no tiene el puente nativo de WatermelonDB; `eslint.config.mjs` desactiva `import/first` y `no-restricted-imports` únicamente en archivos de prueba (las fábricas de `jest.mock` lo necesitan y las pruebas construyen `ErrorApi` real). Ambos quedan registrados en F0303-12.
+
+## Motivo
+- Ejecutar únicamente FRONT-03 con las recomendaciones aprobadas (puntos 1–9, Google omitido por B0102-01). Sin cambios en el API ni en contratos.
+- Decisiones que la spec no definía: sesión automática tras registro, mensaje de cuenta suspendida, alcance del borrado local, guardia imperativa, cableado de sync y manejo de `400` por campo (F0303-01…12).
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✔
+- `corepack pnpm --filter mobile lint` ✔ (0 errores, 0 warnings)
+- `corepack pnpm --filter mobile test` ✔ (**26 suites, 116 pruebas**; 73 previas + 43 de FRONT-03)
+- `corepack pnpm exec expo export --platform android` ✔ (bundle 3.4 MB; Metro resuelve las rutas de `(auth)`)
+- Flujo real contra el API en device: **pendiente de entorno** (F0101-19: no hay dev build en esta máquina). El servicio y la guardia se validan con dobles y los tipos contra `RespuestaAuth`.
+
+## Archivos afectados
+- `apps/mobile/src/core/i18n/es.ts`, `apps/mobile/src/core/db/repositorios/{itinerario-local,cola-sync}.repo.ts`, `apps/mobile/src/shared/ui/campo.tsx` (extras autorizados)
+- `apps/mobile/src/features/auth/{types.ts,validacion.ts}`, `services/{auth.service.ts,errores-auth.ts}`, `hooks/{useLogin.ts,useRegistro.ts,useSesion.ts}`, `components/{CasillaAviso.tsx,FormularioLogin.tsx,FormularioRegistro.tsx}`
+- `apps/mobile/src/features/auth/**/__tests__/*` (8 suites)
+- `apps/mobile/app/(auth)/{login.tsx,registro.tsx,aviso-privacidad.tsx}`, `apps/mobile/app/_layout.tsx`, `apps/mobile/app/(tabs)/perfil.tsx`
+- `apps/mobile/test/configurar-pruebas.ts`, `apps/mobile/eslint.config.mjs`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+---
