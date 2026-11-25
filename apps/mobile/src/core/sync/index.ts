@@ -22,5 +22,5 @@ export const syncService = new SyncService({
 });
 
 export { SyncService } from './sync.service';
-export { CLAVE_META_POIS } from './sync.service';
+export { CLAVE_META_POIS, CLAVE_META_ULTIMO_SYNC } from './sync.service';
 export type { DependenciasSync } from './sync.service';

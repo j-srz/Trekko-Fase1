@@ -25,6 +25,13 @@ import type { OperacionPendiente } from '@/core/db/repositorios/cola-sync.repo';
 
 export const CLAVE_META_POIS = 'pois_actualizado_desde';
 
+/**
+ * Marca del último sync correcto (FRONT-04). El banner de Inicio la muestra
+ * como "datos actualizados al …"; no sustituye a `pois_actualizado_desde`,
+ * que es la marca del delta del servidor.
+ */
+export const CLAVE_META_ULTIMO_SYNC = 'ultima_sincronizacion';
+
 const LIMITE_PULL = 50;
 const LIMITE_PUSH = 100;
 const RETARDO_INICIAL_MS = 2000;
@@ -99,6 +106,7 @@ export class SyncService {
       try {
         await this.pullCatalogo();
         await this.pushCola();
+        await this.deps.metaRepo.guardar(CLAVE_META_ULTIMO_SYNC, new Date().toISOString());
         return;
       } catch (error) {
         if (!esErrorDeRed(error)) {
