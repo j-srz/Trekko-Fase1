@@ -938,3 +938,43 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 15 / BACK-04 (Rutas e itinerarios: generador y `packages/itinerario-core`).**
+
+## Qué se agregó o cambió
+- **Núcleo puro `packages/itinerario-core`:** paquete workspace `@trekko/itinerario-core` compilado a `dist` (mismo patrón que `@trekko/contracts`), con `distancia.ts` (haversine y `RADIO_TIERRA_M = 6_371_008.8`), `horario.ts` (día de la semana, excepciones, visitas completas y días compatibles), `puntuacion.ts` (0.4/0.4/0.2 con `mediaGlobalC`), `config.ts` (5/40/1.3, C=4.0) y `generar-itinerario.ts` (selección → score → vecino más cercano → cálculo → presupuesto → duración/2 días → hospedaje). Sin I/O ni imports de Node/Nest/React/Expo.
+- **Pruebas del núcleo:** 3 suites/17 pruebas en `__tests__/`; caso Tabla 27 exacto ($650, 330 min, desglose 50/250/150/0/200), sustitución/eliminación por presupuesto, recorte y división en dos días, hospedaje de una noche, cierre dominical, sin candidatos, determinismo y 100 candidatos < 100 ms.
+- **Contratos (`packages/contracts`):** `PoiCatalogo` gana `categoriaId`, `tipoGasto` y `puntuacionVisible`; `RutaParada` se enriquece con `nombre`, `categoriaSlug` y `costoPromedio`; `ItinerarioGuardado.origenRutaId`; nuevo `CopiarRutaPeticion`.
+- **Catálogo:** `PoiRepository.buscarCandidatosItinerario` + `CatalogoService.obtenerCandidatosItinerario` (solo activos del municipio, filtro opcional por slugs) y proyecciones ampliadas en `buscarPorIds`. Sin cambios de comportamiento en E-08…E-11.
+- **Módulo `rutas` completo:** entidades `Ruta`, `RutaPoi`, `Itinerario`, `ItinerarioParada`; `RutaRepository` e `ItinerarioRepository` (todo el SQL); `CalculoRutaService` (PostGIS + `ITINERARIO_*`), `RutaValidadorService` (≥2 paradas, POIs activos, horarios con día común, ≤80 km, campos), `ItinerarioGenerator`, `ItinerariosService`, `RutasService`, `ItinerarioSyncHandler` (exportado sin registrar para BACK-06), eventos `rutas.ruta.publicada`/`.usada`, DTOs y controladores E-12…E-19 documentados en Swagger.
+- **E-12…E-19:** generación sin persistir; guardado E-13 idempotente por `(usuario_id, opId)` con validación de estructura/POIs/totales; E-14 solo dueño y baja idempotente; E-15 solo publicadas (o propias); E-16 rol `creador` con `tipo` original para admin; E-17 solo borrador; E-18 en transacción y evento tras commit; E-19 con body `{opId, fecha, horaInicio?, titulo?}`, itinerario persistido, `usos` y evento solo una vez por `(usuario, ruta)`.
+- **E-13 y E-19 sobre DB-04:** `itinerario.parametros` guarda la `ItinerarioPropuesta` completa para round-trip exacto; `ItinerarioGuardado.origenRutaId` marca las copias; no se añadieron migraciones ni columnas.
+- **Configuración y seed (4a):** el seed `rutas-originals.ts` ya no tiene constantes 5/40/1.0; recibe `crearConfiguracion().itinerario` (5/40/1.3). Las rutas ya sembradas en `trekko_dev` conservan sus valores por la idempotencia del seed.
+- **Wiring:** `apps/api/package.json` añade `@trekko/itinerario-core` y encadena su compilación en typecheck/test/build/start:dev; `lint` ejecuta también el ESLint del paquete; `lint:arch` incluye `packages/itinerario-core/src` con la regla `itinerario-core-puro`.
+- **Pruebas e2e:** `apps/api/test/rutas.e2e-spec.ts` (23 casos) cubre generación feliz, filtros, sin candidatos, presupuesto, dos días, hospedaje, validaciones, 500 POIs < 3 s, guardado idempotente/acceso ajeno/borrado, ciclo de rutas, `RUTA_INVALIDA`, eventos, E-19/usos, paridad PostGIS < 1 % y Swagger.
+- **Documentación:** `docs/DECISIONES.md` (BACK04-01…21), `docs/PROGRESO.md` (BACK-04 🟨), `AGENTS.md` (estado, comandos y trampas), este registro.
+
+## Motivo
+- Ejecutar únicamente BACK-04 con las respuestas del humano a los 6 puntos bloqueantes y los puntos menores 7–13. No se implementó `/sync` (BACK-06), gamificación ni nada de Fase 2; el handler de sync queda listo y sin registrar.
+
+## Validación ejecutada
+- `corepack pnpm --filter @trekko/itinerario-core typecheck|lint|build|test` ✔ (3 suites / 17 pruebas).
+- `corepack pnpm --filter api typecheck` ✔
+- `corepack pnpm --filter api lint` ✔ (api + núcleo)
+- `corepack pnpm --filter api lint:arch` ✔ (203 módulos, 693 dependencias)
+- `corepack pnpm --filter api test` ✔ (**25 suites / 234 pruebas** del API + **3 suites / 17 pruebas** del núcleo; exit 0)
+- `corepack pnpm --filter api build` ✔
+- E-12 con 500 POIs en **188 ms** (meta ≤ 3 s); núcleo con 100 candidatos < 100 ms; paridad haversine/PostGIS < 1 %.
+
+## Archivos afectados
+- `packages/itinerario-core/**` (nuevo paquete completo) y `pnpm-lock.yaml`
+- `packages/contracts/src/tipos/{pois,rutas,itinerarios}.ts`
+- `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts}`
+- `apps/api/src/modules/rutas/**` (entidades, repositories, services, DTOs, controllers, events, sync, module, index)
+- `apps/api/src/database/seeds/rutas-originals.ts`
+- `apps/api/package.json`, `.dependency-cruiser.cjs`
+- `apps/api/test/rutas.e2e-spec.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
