@@ -16,6 +16,7 @@ import { RequestIdInterceptor } from './common/interceptors/request-id.intercept
 import { TypeOrmLoggerRedactado } from './common/logging/typeorm-logger';
 import { RolesGuard } from './common/guards/roles.guard';
 import { HealthModule } from './common/health/health.module';
+import { SyncModule } from './common/sync';
 import { AnfitrionesModule } from './modules/anfitriones/anfitriones.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogoModule } from './modules/catalogo/catalogo.module';
@@ -96,6 +97,7 @@ import { RutasModule } from './modules/rutas/rutas.module';
 
     // Capa común y módulos de Fase 1 (esqueletos hasta BACK-02…05).
     HealthModule,
+    SyncModule,
     AuthModule,
     CatalogoModule,
     RutasModule,
