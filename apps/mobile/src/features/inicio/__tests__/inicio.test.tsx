@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { cadenas } from '@/core/i18n/es';
 
 import { crearPoiVista } from '../../../../test/helpers/fakes-catalogo';
-import { FILTROS_INICIALES, TESTID } from '../../catalogo/types';
+import { FILTROS_INICIALES, RENDIMIENTO_LISTA, TESTID } from '../../catalogo/types';
 
 const mockPush = jest.fn();
 
@@ -76,6 +76,25 @@ describe('pantalla Inicio (FRONT-04)', () => {
     await fireEvent.press(screen.getByTestId(TESTID.tarjeta));
 
     expect(mockPush).toHaveBeenCalledWith('/poi/fonda');
+  });
+
+  it('renderiza 300 POIs con la configuración de lotes de la lista', async () => {
+    const muchos = Array.from({ length: 300 }, (_, indice) =>
+      crearPoiVista({
+        id: `poi-${indice}`,
+        nombre: `Lugar ${indice}`,
+        categoria: { id: 1, slug: 'comida', nombre: 'Comida' },
+      }),
+    );
+    mockEstado = estadoBase({ pois: muchos, todos: muchos });
+    await render(<PantallaInicio />);
+
+    const lista = screen.getByTestId(TESTID.inicioFlatList);
+    expect(lista.props.initialNumToRender).toBe(RENDIMIENTO_LISTA.iniciales);
+    expect(lista.props.maxToRenderPerBatch).toBe(RENDIMIENTO_LISTA.lote);
+    expect(lista.props.windowSize).toBe(RENDIMIENTO_LISTA.ventana);
+    expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeLessThanOrEqual(300);
   });
 
   it('distingue el vacío por filtros y ofrece limpiarlos', async () => {

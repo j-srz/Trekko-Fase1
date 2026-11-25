@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 
@@ -9,6 +9,8 @@ import { FiltrosPoi } from '@/features/catalogo/components/FiltrosPoi';
 import { PoiTarjeta } from '@/features/catalogo/components/PoiTarjeta';
 import { formatearFechaSincronizacion } from '@/features/catalogo/formato';
 import {
+  PLATAFORMA_ANDROID,
+  RENDIMIENTO_LISTA,
   TECLADO_LISTA,
   TIPO_BANNER,
   TESTID,
@@ -101,8 +103,14 @@ export default function PantallaInicio() {
         <FlatList
           contentContainerStyle={estilos.listaContenido}
           data={pois}
+          initialNumToRender={RENDIMIENTO_LISTA.iniciales}
           keyboardShouldPersistTaps={TECLADO_LISTA.persistente}
           keyExtractor={(poi) => poi.id}
+          maxToRenderPerBatch={RENDIMIENTO_LISTA.lote}
+          removeClippedSubviews={Platform.OS === PLATAFORMA_ANDROID}
+          testID={TESTID.inicioFlatList}
+          updateCellsBatchingPeriod={RENDIMIENTO_LISTA.actualizacionMs}
+          windowSize={RENDIMIENTO_LISTA.ventana}
           ListEmptyComponent={
             <View style={estilos.vacio}>
               <EstadoVacio

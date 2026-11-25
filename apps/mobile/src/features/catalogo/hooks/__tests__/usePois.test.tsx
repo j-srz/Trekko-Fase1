@@ -68,6 +68,26 @@ describe('usePois (FRONT-04 tarea 1)', () => {
     expect(result.current.todos).toHaveLength(2);
   });
 
+  it('cancela la suscripción local al desmontar (sin fugas)', async () => {
+    const servicio = new FakeServicioCatalogo([CAFE]);
+    const cancelar = jest.fn();
+    const original = servicio.observarPois.bind(servicio);
+    servicio.observarPois = (oyente) => {
+      const cancelarOriginal = original(oyente);
+      return () => {
+        cancelarOriginal();
+        cancelar();
+      };
+    };
+
+    const { unmount } = await renderHook(() =>
+      usePois(FILTROS_INICIALES, { servicio, conectado: false }),
+    );
+    await esperarTicks();
+    await unmount();
+    expect(cancelar).toHaveBeenCalledTimes(1);
+  });
+
   it('no muestra error si el sync falla por falta de red', async () => {
     const servicio = new FakeServicioCatalogo([CAFE]);
     servicio.errorSincronizar = new ErrorApi(0, 'ERROR_DE_RED', 'Sin red.', null);

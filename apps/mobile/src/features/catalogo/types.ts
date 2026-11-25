@@ -100,6 +100,21 @@ export const REDIMENSION = {
   cover: 'cover',
 } as const;
 
+/**
+ * Rendimiento de la lista del directorio (FRONT-07, tarea 3). La lista puede
+ * superar 300 POIs en un municipio; se renderiza por lotes y se reciclan las
+ * celdas fuera de la ventana.
+ */
+export const RENDIMIENTO_LISTA = {
+  iniciales: 12,
+  lote: 12,
+  ventana: 7,
+  actualizacionMs: 50,
+} as const;
+
+/** Plataforma con recorte de celdas fuera de pantalla (FRONT-07). */
+export const PLATAFORMA_ANDROID = 'android';
+
 export const ICONOS = {
   abierto: 'time-outline',
   cerrado: 'close-circle-outline',
@@ -116,6 +131,7 @@ export const ICONOS = {
 /** Identificadores estables para las pruebas de pantalla. */
 export const TESTID = {
   inicioLista: 'inicio-lista',
+  inicioFlatList: 'inicio-flat-list',
   inicioBuscador: 'inicio-buscador',
   inicioLimpiarBusqueda: 'inicio-limpiar-busqueda',
   inicioBannerOffline: 'inicio-banner-offline',
