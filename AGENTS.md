@@ -1,6 +1,6 @@
 # AGENTS.md — Trekko
 
-Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03, BACK-02, BACK-03, BACK-05, BACK-07, FRONT-02, FRONT-03, FRONT-04 y FRONT-05 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados, auth/perfiles reales, catálogo/POIs E-08…E-11, portal de anfitriones A-01…A-04, E-21/E-22, despliegue/seguridad, capa de datos offline-first, pantallas de autenticación con guardia de sesión, purga local y cableado de sync, Inicio/directorio/ficha POI con filtros y contacto directo, y Mapa con clustering, ubicación en primer plano, filtros y hoja de POI). `main` está a punta de `step/FRONT-05`. La siguiente rama es **`step/DB-04`**, creada desde `main` y lista, sin iniciar. El siguiente paso es **DB-04** (rutas, itinerarios guardados, sync y seed de Trekko Originals).
+Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a la vez y cada paso requiere aprobación humana antes del siguiente. Estado actual: **DB-01, BACK-01, FRONT-01, DB-02, DB-03, BACK-02, BACK-03, BACK-05, BACK-07, FRONT-02, FRONT-03, FRONT-04, FRONT-05 y DB-04 aprobados** (API NestJS 11 en `apps/api`, app Expo SDK 58 en `apps/mobile`, esquema F1 migrado, seeds base cargados, auth/perfiles reales, catálogo/POIs E-08…E-11, portal de anfitriones A-01…A-04, E-21/E-22, despliegue/seguridad, capa de datos offline-first, pantallas de autenticación con guardia de sesión, purga local y cableado de sync, Inicio/directorio/ficha POI con filtros y contacto directo, Mapa con clustering, ubicación en primer plano, filtros y hoja de POI, y rutas/itinerarios con `sync_operacion` y seed de Trekko Originals). `main` está a punta de `step/DB-04`. La siguiente rama es **`step/BACK-04`**, creada desde `main` y lista, sin iniciar. El siguiente paso es **BACK-04** (módulo de rutas e itinerarios sobre las tablas de DB-04).
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -20,7 +20,7 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 23 suites / 203 pruebas: DB-01/02/03 + BACK-01/02/03/05/07 (requiere db:up)
+corepack pnpm --filter api test          # 24 suites / 211 pruebas: DB-01/02/03/04 + BACK-01/02/03/05/07 (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03 en trekko_dev (falla con NODE_ENV=production)
@@ -34,7 +34,7 @@ Comandos del móvil (`apps/mobile`, Expo SDK 58):
 ```powershell
 corepack pnpm --filter mobile lint          # ESLint 9 (flat config + fronteras)
 corepack pnpm --filter mobile typecheck     # tsc --noEmit
-corepack pnpm --filter mobile test          # Jest 30 + RNTL (226 pruebas; 46 suites)
+corepack pnpm --filter mobile test          # Jest 30 + RNTL (229 pruebas; 46 suites)
 corepack pnpm --filter mobile start         # Metro / dev client
 corepack pnpm --filter mobile exec expo prebuild --platform android --no-install
 corepack pnpm --filter mobile exec expo run:android   # build local en el AVD
@@ -123,3 +123,7 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - **Respaldos (B0107-11):** `backup.sh` cifra con AES-256-CBC/PBKDF2 y retención 7 días; `restore-test.sh` restaura en una BD temporal y compara conteos. En Windows/Git Bash la ruta de la frase de paso se convierte con `cygpath`; no cambiar a `-pass file:/tmp/...` directo.
 - **Tests de seguridad (B0107-15):** `apps/api/test/seguridad.e2e-spec.ts` cubre OWASP A01–A10. El reporte de aceptación está en `qa/reporte-owasp-2026-11-24.md`; no confundir con `docs/specs/QA/` (sin seguimiento de git y no tocado).
 - **Docker disponible en esta máquina** (Desktop 29.9.1 / Compose v5.6.0). `docker compose -f infra/docker/docker-compose.prod.yml up -d --build` valida con TLS autofirmado (`DOMAIN=localhost`) tras `infra/scripts/generar-certificado-staging.sh`; limpiar con `down -v` al terminar.
+- **DB-04 — orden diferible:** `uq_ruta_poi_orden` es `DEFERRABLE INITIALLY DEFERRED`. Para reordenar dos paradas hay que hacerlo **dentro de una transacción** y seleccionando por `poi_id` (un `UPDATE … WHERE orden = 2` afecta a las dos filas y deja el estado inválido). Fuera de una transacción, el primer `UPDATE` choca con `23505`.
+- **DB-04 — seed Originals:** `TARIFA_KM_MXN = 5`, `VELOCIDAD_KMH = 40` y `FACTOR_RUTA = 1` viven como constantes en `seeds/rutas-originals.ts` porque `ITINERARIO_*` (D-05) todavía no existe; **BACK-04 debe moverlas a `ConfigService`** y el seed deberá leerlas de ahí. El seed es idempotente por `(autor_id = sistema, titulo)` y falla con mensaje explícito si falta el usuario `sistema` o algún POI `[DEMO]`.
+- **DB-04 — limpieza en pruebas:** `ruta_poi.poi_id` es `ON DELETE RESTRICT` y `ruta.autor_id` no tiene cascada. Cualquier e2e que borre POIs o usuarios debe borrar antes `ruta`/`ruta_poi` (ver `seeds-f1.e2e-spec.ts`, DB04-05). `db-esquema-f1.e2e-spec.ts` revierte en bucle las migraciones posteriores a DB-02 antes de su `down` (DB04-06); no volver a un único `undoLastMigration()`.
+- **DB-04 — límites:** `ruta` no admite columnas de grupo/viaje (§7 de la spec) y `sync_operacion.estado` es `text` con `CHECK ('ok','rechazada')`, **no** un enum. `/sync` (BACK-06) usa `op_id` como clave de idempotencia global: `sync_operacion` y `itinerario.op_id` ya están preparados.
