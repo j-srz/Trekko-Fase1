@@ -767,3 +767,21 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
 
 ---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 12 / FRONT-04 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-04 tal cual, destacando Inicio, los filtros offline, la ficha de POI, el cálculo de horarios y las 172 pruebas en verde.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y `AGENTS.md` refleja FRONT-04 aprobado, el recuento 37 suites / 172 pruebas y las trampas del paso.
+- `main` se lleva a punta de `step/FRONT-04` con fast-forward.
+- Se crea `step/FRONT-05` desde `main` y queda lista, sin iniciar su implementación.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
