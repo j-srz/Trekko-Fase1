@@ -953,7 +953,7 @@
 - **E-12…E-19:** generación sin persistir; guardado E-13 idempotente por `(usuario_id, opId)` con validación de estructura/POIs/totales; E-14 solo dueño y baja idempotente; E-15 solo publicadas (o propias); E-16 rol `creador` con `tipo` original para admin; E-17 solo borrador; E-18 en transacción y evento tras commit; E-19 con body `{opId, fecha, horaInicio?, titulo?}`, itinerario persistido, `usos` y evento solo una vez por `(usuario, ruta)`.
 - **E-13 y E-19 sobre DB-04:** `itinerario.parametros` guarda la `ItinerarioPropuesta` completa para round-trip exacto; `ItinerarioGuardado.origenRutaId` marca las copias; no se añadieron migraciones ni columnas.
 - **Configuración y seed (4a):** el seed `rutas-originals.ts` ya no tiene constantes 5/40/1.0; recibe `crearConfiguracion().itinerario` (5/40/1.3). Las rutas ya sembradas en `trekko_dev` conservan sus valores por la idempotencia del seed.
-- **Wiring:** `apps/api/package.json` añade `@trekko/itinerario-core` y encadena su compilación en typecheck/test/build/start:dev; `lint` ejecuta también el ESLint del paquete; `lint:arch` incluye `packages/itinerario-core/src` con la regla `itinerario-core-puro`.
+- **Wiring:** `apps/api/package.json` añade `@trekko/itinerario-core` y encadena su compilación en typecheck/test/build/start:dev; `lint` ejecuta también el ESLint del paquete; `lint:arch` incluye `packages/itinerario-core/src` con la regla `itinerario-core-puro`. La imagen Docker copia el paquete y `patches/` (BACK04-22).
 - **Pruebas e2e:** `apps/api/test/rutas.e2e-spec.ts` (23 casos) cubre generación feliz, filtros, sin candidatos, presupuesto, dos días, hospedaje, validaciones, 500 POIs < 3 s, guardado idempotente/acceso ajeno/borrado, ciclo de rutas, `RUTA_INVALIDA`, eventos, E-19/usos, paridad PostGIS < 1 % y Swagger.
 - **Documentación:** `docs/DECISIONES.md` (BACK04-01…21), `docs/PROGRESO.md` (BACK-04 🟨), `AGENTS.md` (estado, comandos y trampas), este registro.
 
@@ -967,7 +967,8 @@
 - `corepack pnpm --filter api lint:arch` ✔ (203 módulos, 694 dependencias)
 - `corepack pnpm --filter api test` ✔ (**25 suites / 234 pruebas** del API + **3 suites / 17 pruebas** del núcleo; exit 0)
 - `corepack pnpm --filter api build` ✔
-- E-12 con 500 POIs en **188 ms** (meta ≤ 3 s); núcleo con 100 candidatos < 100 ms; paridad haversine/PostGIS < 1 %.
+- **E-12 con 500 POIs en 188 ms** (meta ≤ 3 s); núcleo con 100 candidatos < 100 ms; paridad haversine/PostGIS < 1 %.
+- **Docker:** `docker build -f apps/api/Dockerfile -t trekko-api:back04 .` ✔ y `require('@trekko/itinerario-core')` dentro de la imagen runtime devuelve los símbolos del núcleo. Se corrigió de paso el `COPY patches patches` que faltaba desde FRONT-02 (BACK04-22).
 
 ## Archivos afectados
 - `packages/itinerario-core/**` (nuevo paquete completo) y `pnpm-lock.yaml`
@@ -975,6 +976,6 @@
 - `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts}`
 - `apps/api/src/modules/rutas/**` (entidades, repositories, services, DTOs, controllers, events, sync, module, index)
 - `apps/api/src/database/seeds/rutas-originals.ts`
-- `apps/api/package.json`, `.dependency-cruiser.cjs`
+- `apps/api/package.json`, `apps/api/Dockerfile`, `.dependency-cruiser.cjs`
 - `apps/api/test/rutas.e2e-spec.ts`
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`

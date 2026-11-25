@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
 # Imagen multi-etapa del api de Trekko (BACK-07 tarea 1).
-# - build: instala el workspace, compila @trekko/contracts y el api.
+# - build: instala el workspace, compila @trekko/contracts, @trekko/itinerario-core y el api.
 # - prod-deps: instala SOLO dependencias de producción del api.
 # - runtime: imagen final no-root, sin código fuente, sin devDependencies y
 #   sin .env (los secretos llegan por variables de entorno del servidor).
@@ -27,14 +27,18 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/itinerario-core/package.json packages/itinerario-core/package.json
+# pnpm aplica el parche de WatermelonDB del workspace aunque el filtro sea api.
+COPY patches patches
 
-# Solo el api y sus dependencias de workspace (contracts).
+# Solo el api y sus dependencias de workspace (contracts + itinerario-core).
 RUN pnpm install --frozen-lockfile --filter api...
 
 COPY packages/contracts packages/contracts
+COPY packages/itinerario-core packages/itinerario-core
 COPY apps/api apps/api
 
-# El script `build` del api compila primero @trekko/contracts.
+# El script `build` del api compila primero contracts y el núcleo puro.
 RUN pnpm --filter api build
 
 # ---------------------------------------------------------------------------
@@ -50,6 +54,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/itinerario-core/package.json packages/itinerario-core/package.json
+COPY patches patches
 
 ENV CI=true
 RUN pnpm install --frozen-lockfile --prod --filter api...
@@ -70,15 +76,18 @@ RUN apt-get update \
 WORKDIR /app
 
 # Árbol de dependencias de producción (se conservan los enlaces relativos de
-# pnpm entre apps/api, packages/contracts y el virtual store).
+# pnpm entre apps/api, packages/contracts, packages/itinerario-core y el
+# virtual store).
 COPY --from=prod-deps --chown=node:node /repo/node_modules /app/node_modules
 COPY --from=prod-deps --chown=node:node /repo/apps/api/node_modules /app/apps/api/node_modules
 COPY --from=prod-deps --chown=node:node /repo/apps/api/package.json /app/apps/api/package.json
 COPY --from=prod-deps --chown=node:node /repo/packages/contracts/package.json /app/packages/contracts/package.json
+COPY --from=prod-deps --chown=node:node /repo/packages/itinerario-core/package.json /app/packages/itinerario-core/package.json
 
 # Artefactos compilados (sin src, sin test, sin tsconfig ni .env).
 COPY --from=build --chown=node:node /repo/apps/api/dist /app/apps/api/dist
 COPY --from=build --chown=node:node /repo/packages/contracts/dist /app/packages/contracts/dist
+COPY --from=build --chown=node:node /repo/packages/itinerario-core/dist /app/packages/itinerario-core/dist
 
 COPY --chown=node:node infra/docker/entrypoint.api.sh /app/entrypoint.sh
 RUN chmod 0555 /app/entrypoint.sh \
