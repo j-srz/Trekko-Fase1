@@ -45,6 +45,16 @@ module.exports = {
       // resolver ('../../apps/api/src/…').
       to: { path: 'apps/api/src' },
     },
+    {
+      name: 'itinerario-core-puro',
+      comment:
+        '01 §2.2 R6: packages/itinerario-core no importa Node, Nest, React ni Expo',
+      severity: 'error',
+      from: { path: '^packages/itinerario-core/src/' },
+      to: {
+        path: '^(node:)?(fs|path|os|crypto|http|https|net|tls|stream|util|url|zlib|child_process|worker_threads|cluster|dgram|dns|events|readline|repl|tty|v8|vm)$|node_modules[\\\\/](@nestjs|react|react-native|expo|typeorm|pg)',
+      },
+    },
   ],
   options: {
     // No seguimos dentro de node_modules: solo importa el grafo propio.

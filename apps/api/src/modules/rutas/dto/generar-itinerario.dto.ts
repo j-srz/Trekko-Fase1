@@ -1,0 +1,61 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+
+const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const PATRON_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** POST /itinerarios/generar (E-12), CONTRATO_API_REST §4.3. */
+export class GenerarItinerarioDto {
+  @ApiProperty({ example: 1 })
+  @IsInt()
+  @Min(1)
+  municipioId!: number;
+
+  @ApiProperty({ example: '2026-11-28', description: 'YYYY-MM-DD, no anterior a hoy.' })
+  @IsString()
+  @Matches(PATRON_FECHA)
+  fecha!: string;
+
+  @ApiProperty({ example: 6, minimum: 1, maximum: 14 })
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  duracionHoras!: number;
+
+  @ApiProperty({ example: 1500, minimum: 0.01 })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  presupuestoMxn!: number;
+
+  @ApiProperty({ type: [String], example: ['restaurante', 'artesania'] })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  intereses!: string[];
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  incluirHospedaje?: boolean;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  permitirDividirDias?: boolean;
+
+  @ApiPropertyOptional({ example: '09:00' })
+  @IsOptional()
+  @Matches(PATRON_HORA)
+  horaInicio?: string;
+}
