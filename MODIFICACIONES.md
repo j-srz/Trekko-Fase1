@@ -1,4 +1,4 @@
-# MODIFICACIONES — Bitácora de cambios y decisiones del agente
+﻿# MODIFICACIONES — Bitácora de cambios y decisiones del agente
 
 > Regla: toda decisión, archivo o ajuste **no definido explícitamente** en `docs/specs/` se registra aquí antes o durante su implementación.
 > Este archivo es acumulativo: no se borran entradas anteriores.
@@ -1052,3 +1052,42 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 17 / FRONT-06 (Itinerarios con presupuesto y modo offline).**
+
+## Qué se agregó o cambió
+- **Migración WatermelonDB v1→v2 (F0606-01):** `itinerarios` gana `op_id`, `servidor_id`, `estado_sync` y `motivo_rechazo`; `ruta_paradas` gana `nombre`, `categoria_slug` y `costo_promedio`. El `id` local de un itinerario es el `opId` de `cola_sync`, de modo que el estado de sync y el borrado se correlacionan sin ambigüedad. `ItinerarioLocalRepo` amplía su API (`crear`, `observarTodos`, `aplicarResultadoSync`, `eliminar`); todas las escrituras siguen dentro de `database.write(...)` (F0202-13).
+- **Sync de itinerarios y rutas (F0606-02/04):** `SyncService` captura `resultado.itinerarioId` de `/sync` y actualiza el itinerario local (`ok`/`rechazada` + motivo) sin bloquear el push si falla la escritura local. Pull paginado de `GET /rutas` (`limit=50`, tope 10 páginas) a la nueva `RutaLocalRepo` (reemplazo completo de `rutas` y `ruta_paradas`).
+- **Dependencia de runtime (F0606-03):** `apps/mobile` consume `@trekko/itinerario-core` (`workspace:*`) compilado. Los scripts `typecheck`, `test` y `start` del móvil compilan contratos + núcleo antes de usarlos (con `corepack pnpm --filter … build`); el job `mobile` de CI hace lo mismo.
+- **Generación online/local (F0606-06/13):** `itinerarios.service.ts` usa E-12 con red y cae al núcleo local (`generarLocal`) si NetInfo indica sin conexión o si el POST falla por red. Los candidatos cruzan POI + categoría y se excluyen los que no tienen horario, duración o tipo de gasto; si no queda ninguno, el núcleo devuelve `SIN_CANDIDATOS` con aviso.
+- **Guardado y borrado (F0606-05):** guardar siempre en local primero y encolar `itinerario.guardar` con `opId` único (UUID v4); con red se dispara sync inmediato. El estado "Pendiente de sincronizar" se guarda en `estado_sync` y pasa a `ok` con el `servidorId`. Eliminar un itinerario sincronizado encola `itinerario.eliminar`; uno no sincronizado cancela su `guardar` pendiente.
+- **UI:** `app/itinerario/{index,nuevo,[id]}.tsx` (Mis itinerarios, formulario/resultado, detalle offline) y `app/ruta/[id].tsx` (ruta, paradas, fecha y "Usar esta ruta"). `RutasDestacadas` en Inicio muestra Trekko Originals, "Mis itinerarios" y "Crear itinerario". Componentes `FormularioItinerario`, `ResultadoItinerario`, `ParadaItem`, `DesgloseCosto`, `AlertasItinerario`; hooks `useGenerarItinerario`, `useGuardarItinerario`, `useItinerarios`, `useRutas`.
+- **Sugerencias A1/A2 (F0606-08):** A2 regenera con `permitirDividirDias: true`; A1 ("Ver alternativa") abre la ficha del `poiId` sugerido, porque el contrato no define un parámetro de exclusión.
+- **"Usar esta ruta" offline (F0606-07):** se conserva el orden publicado y se calculan costos/tiempos con los helpers puros del núcleo (haversine, horas, tarifa/velocidad/factor); se encola `itinerario.guardar`. Limitación documentada: sin red no se incrementa `usos` ni se guarda `origenRutaId` en el servidor.
+- **Paridad (F0606-12):** fixture compartido `packages/itinerario-core/__fixtures__/itinerario-servidor.json` con prefs, config, candidatos y respuesta registrada; prueba de paridad móvil y caso Tabla 27 ($650 / 330 min con factor 1, como BACK04).
+- **Haversine (F0505-01 cerrada):** se eliminó la copia de `features/mapa/services/cercania.service.ts`; el mapa y sus pruebas importan `haversineMetros`/`RADIO_TIERRA_M` de `@trekko/itinerario-core`.
+- **i18n y configuración:** cadenas nuevas en `core/i18n/es.ts` (sin literales en JSX) y `core/config/itinerario.ts` reexporta `CONFIG_ITINERARIO_POR_DEFECTO` (sin duplicar valores).
+
+## Motivo
+- Ejecutar únicamente FRONT-06 con las decisiones aprobadas por el humano (`1A, 2A, 3A, 4A, 5A, 6A, 7 sí, 8 sí` y los puntos menores 9–13). No se inició FRONT-07 ni se tocó `apps/api`.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✔
+- `corepack pnpm --filter mobile lint` ✔ (con `C:\Program Files\Android\Android Studio\jbr\bin` en `PATH`, F0101-08)
+- `corepack pnpm --filter mobile test` ✔ (**54 suites / 271 pruebas**)
+- `corepack pnpm --filter mobile exec expo export --platform android` ✔ (bundle Android generado; `dist/` eliminado después)
+
+## Archivos afectados
+- `apps/mobile/app/itinerario/{index,nuevo,[id]}.tsx`, `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/features/itinerarios/**` (componentes, hooks, servicios, tipos, formato, validación, pruebas)
+- `apps/mobile/src/features/inicio/components/RutasDestacadas.tsx`
+- `apps/mobile/src/core/db/{schema,migraciones}.ts`, `modelos/{itinerario,ruta-parada}.ts`, `repositorios/{itinerario-local,cola-sync,ruta-local,index}.ts`
+- `apps/mobile/src/core/sync/{sync.service,index}.ts`, `apps/mobile/src/core/config/itinerario.ts`, `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/mapa/services/{cercania.service.ts,__tests__/cercania.test.ts}`
+- `apps/mobile/package.json`, `pnpm-lock.yaml`, `.github/workflows/ci.yml`
+- `packages/itinerario-core/__fixtures__/itinerario-servidor.json`
+- `apps/mobile/test/helpers/fakes-sync.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
