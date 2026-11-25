@@ -1208,3 +1208,21 @@
 ## Archivos afectados
 - `MODIFICACIONES.md` (esta entrada)
 - Entorno (no versionado): `C:\trekko-run` (install + `dist` de contratos/núcleo), procesos de Metro/API, datos de `trekko_dev` (usuario de prueba)
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Rediseño visual (rama `feat/ui-redesign`) — Etapa 1: análisis de Stitch y creación de `docs/DESIGN.md`.**
+
+## Qué se agregó o cambió
+- **Rama aislada `feat/ui-redesign` creada desde `main`** (commit 4c0dfe6, punta de FRONT-07/QA-01); las ramas `step/*` no se tocan. Antes de empezar se comprometió aparte el registro previo sin confirmar de la verificación en emulador (commit 982eb1e, solo bitácora).
+- **`docs/DESIGN.md` (nuevo)**: referencia permanente del sistema de diseño con la dirección visual ("exploración con profundidad"), traducción de color Stitch→Trekko, tokens aditivos, escala tipográfica, sombras, radios, anatomía de tarjetas/botones/chips/badges/placeholder/barra flotante/timeline, reglas de adaptación por pantalla (Login/Registro, Inicio, Ficha de POI, Mapa, Trekko Originals, Itinerarios, Perfil), descartes explícitos e invariantes de accesibilidad/pruebas.
+- **Análisis de `docs/specs/FRONT/stitch_mobile_app_visual_redesign/`** (5 mockups: inicio, detalle de ruta, detalle de hospedaje, crear itinerario, detalle de destino), sobre sus `code.html` (CSS completo). **Los `screen.png` no se pudieron inspeccionar: el modelo de esta sesión no recibe imágenes** (limitación ya documentada en la bitácora del 2026-11-25).
+- **Decisiones registradas en `docs/DECISIONES.md` (UI01-01…UI01-11)**, destacando: navy de Stitch descartado (ancla `azulProfundo #0A3641`); token aditivo `colores.fondo #FAF8F5` sin tocar `blancoHueso #F8F9FA` (contrato FRONT-01); tokens `verdeSuave`/`superficieSuave` con AA calculado; sombras teñidas de azul en 2 niveles; rol tipográfico `etiqueta`; ficción de Stitch descartada (eventos, reservas, notificaciones, formulario ficticio); degradados aplazados (sin `expo-linear-gradient`); barra flotante con Perfil desacoplado manteniendo `PESTANAS`; placeholder elegante obligatorio para fotos ausentes.
+- **Sin cambios de código ni de pantallas en esta etapa.** La Etapa 2 (aplicación por bloques: `core/theme`+`shared/ui` → barra de pestañas y Auth → Inicio y Ficha → Mapa e Itinerarios) queda pendiente de aprobación del humano.
+
+## Motivo
+- Instrucción explícita del humano: rediseño visual en dos etapas, con `docs/DESIGN.md` como referencia permanente, rama aislada desde `main`, identidad de marca intacta, `testID`s/accesibilidad sin cambios y las 298 pruebas en verde.
+
+## Archivos afectados
+- `docs/DESIGN.md` (nuevo), `docs/DECISIONES.md` (sección UI01-01…11), `MODIFICACIONES.md` (esta entrada)
