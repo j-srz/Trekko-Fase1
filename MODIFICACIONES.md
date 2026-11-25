@@ -785,3 +785,39 @@
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 13 / FRONT-05 — Mapa.**
+
+## Qué se agregó o cambió
+- **Dependencias** (versionadas por Expo SDK 58): `react-native-maps@1.29.11` y `expo-location@~58.0.22` en `apps/mobile/package.json` y `pnpm-lock.yaml`. `expo install` no pudo invocar `pnpm` en este entorno (spawn ENOENT), así que se instalaron con `corepack pnpm --filter mobile add` usando las versiones exactas del `bundledNativeModules.json` del SDK.
+- **`apps/mobile/app.config.ts`**: plugin condicional `react-native-maps` con `androidGoogleMapsApiKey`/`iosGoogleMapsApiKey` leídos de `process.env.GOOGLE_MAPS_API_KEY` (nunca versionada) y `extra.googleMapsHabilitado` para que iOS use Apple Maps cuando el build no trae clave. No se añadió el plugin de `expo-location` ni permisos de segundo plano: se conservan `NSLocationWhenInUseUsageDescription` y `ACCESS_COARSE/FINE_LOCATION` de FRONT-01.
+- **Pantalla Mapa** (`app/(tabs)/mapa.tsx`): mapa con proveedor Google (Apple Maps en iOS sin clave), región inicial en el municipio activo, banner offline «Mapa limitado sin conexión», tarjeta explicativa del permiso (solo se pide al pulsar), controles de filtros, pines desde caché local, refresco E-08 y hoja inferior con WhatsApp/Llamar/Ver ficha.
+- **`features/mapa/types.ts`**: `PoiMapa`, `FiltrosMapa`, radios 1/5/10/25 km (5 km por defecto), presentación por categoría (icono + forma + etiqueta), `TESTID`, constantes técnicas sin literales en JSX.
+- **Servicios**:
+  - `services/cercania.service.ts`: haversine con `RADIO_TIERRA_M = 6_371_008.8` (idéntico a `apps/api/src/common/utils/geo.ts`), filtrado local por radio/categoría/municipio/«Abierto ahora», consulta E-08 paginada (50 × 10) y `guardarResumen` por cada resultado.
+  - `services/agrupacion.service.ts`: clustering propio por rejilla geográfica (`CELDAS_POR_EJE = 8`), puro y testeable.
+  - `services/ubicacion.service.ts`: única puerta a `expo-location`; solo `requestForegroundPermissionsAsync` + `getCurrentPositionAsync` puntual (sin `watchPositionAsync` ni permisos background), con límite de 15 s.
+- **Hooks**: `useUbicacion` (consulta permiso al montar; diálogo solo con acción del usuario) y `usePoisCercanos` (pinta local primero, refresca E-08 con red, municipio activo más cercano o Aguascalientes, selector de municipio, filtros y distancia solo desde la ubicación real).
+- **Componentes**: `MapaPois` (MapView + clustering + cámara), `PinCategoria` (icono, forma y etiqueta; «Destacado» con texto), `ControlesFiltro` (categorías, «Abierto ahora», radio, municipio) y `HojaPoi` (modal inferior accesible).
+- **Archivo extra autorizado (P1)**: `core/db/repositorios/poi-local.repo.ts` gana `guardarResumen(resumen: PoiResumen)`, que actualiza/crea el resumen de E-08 sin tocar `actualizado_en` (la marca del delta E-10).
+- **i18n**: nuevas cadenas de `mapa` (permiso, filtros, categorías cortas, banner, hoja, distancia y errores). No hay textos literales en JSX.
+- **Pruebas**: 9 suites nuevas / 54 pruebas de FRONT-05 (haversine y paridad, paginación, clustering, formato, permiso concedido/denegado/error, caché offline, filtros, municipio, E-08, pines accesibles, toque en pin, hoja, pantalla). Se actualizaron `test/configurar-pruebas.ts` (mocks de `react-native-maps` y `expo-location`) y `test/pantallas.test.tsx` (Mapa deja de ser placeholder).
+- **Verificación**: `typecheck`, `lint`, `test` (46 suites / 226 pruebas) y `expo export --platform android` verdes.
+
+## Motivo
+- Implementar FRONT-05 respetando la capa offline-first de FRONT-02…FRONT-04 y el sistema de diseño de FRONT-01.
+- La spec exige «haversine de `packages/itinerario-core`», pero ese paquete pertenece a BACK-04 (aún no implementado); se replica la fórmula del API y se deja anotado moverla.
+- El clustering no tenía librería aprobada y `react-native-map-clustering` no está verificado con RN 0.88; se implementó un algoritmo puro propio.
+- El contrato E-08 no devuelve `activo`/`actualizadoEn`; reutilizar `upsertDelta` habría falseado la marca de sincronización, de ahí `guardarResumen`.
+- No existía un «municipio activo» global: se resolvió con el centroide más cercano (o Aguascalientes) y un selector en los controles.
+
+## Archivos afectados
+- `apps/mobile/package.json`, `pnpm-lock.yaml`
+- `apps/mobile/app.config.ts`, `apps/mobile/app/(tabs)/mapa.tsx`
+- `apps/mobile/src/core/db/repositorios/poi-local.repo.ts`, `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/mapa/**` (types, formato, services, hooks, components y `__tests__`)
+- `apps/mobile/test/configurar-pruebas.ts`, `apps/mobile/test/pantallas.test.tsx`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
