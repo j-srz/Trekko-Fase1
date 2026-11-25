@@ -1182,3 +1182,29 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Verificación manual de Fase 1 en el emulador `Medium_Phone_API_37.0` (sin paso de implementación).**
+
+## Qué se agregó o cambió
+- **Sin cambios de código ni de specs.** Se puso a punto el worktree `C:\trekko-run` (rama `main` en `4c0dfe6`, FRONT-07 mergeado) para probar la app completa.
+- Worktree: `corepack pnpm install --frozen-lockfile` (el lockfile era posterior al último install del worktree), compilación de `@trekko/contracts` y `@trekko/itinerario-core` (`dist` no existía en este worktree) y `apps/mobile/.env` con `EXPO_PUBLIC_API_URL=http://10.0.2.2:3000`.
+- Base de datos: `trekko_dev` con 3 migraciones (DB-01/02/04), 12 POIs `[DEMO]`, 5 municipios, 6 categorías y las 2 rutas de **Trekko Originals** (`Centro de Aguascalientes` 813.33 MXN/199 min y `Sabores de Calvillo` 393.73 MXN/214 min); `db:migrate` sin pendientes y `seed:dev` idempotente (0 insertados).
+- Se reinició **Metro** (`expo start` desde el worktree) porque el proceso anterior era previo a FRONT-06 y no tenía en caché `@trekko/itinerario-core`; el bundle Android (1 883 módulos) y el esquema local **v2** de WatermelonDB se generaron sin errores.
+- **No hizo falta recompilar el APK**: las dependencias nativas no cambiaron después del build de FRONT-05/hotfix (FRONT-06/07 solo añaden JS y el paquete puro `@trekko/itinerario-core`); se recargó el bundle desde Metro. APK `com.trekko.app` 0.1.0 ya instalado en `emulator-5554`.
+- Verificación en device con `uiautomator`: login real con usuario de prueba → Inicio con 12 POIs y 2 rutas Originals; ficha de POI con descripción/horario; detalle de ruta con paradas y botón «Usar esta ruta»; pestaña Mapa con el aviso esperado por falta de clave; Perfil con cierre de sesión; generación de itinerario **online** ($150/45 min) y **sin conexión** (datos `svc data disable`, «Calculado sin conexión», 4 lugares guardados / 8 omitidos).
+- Usuario de prueba creado para esta sesión: `demo.fase1@trekko.test` / `TrekkoDemo2026` (rol `explorador`). Se creó por API (`POST /auth/register`), no por seed.
+- `git status` del worktree limpio al terminar: `expo start` regenera `apps/mobile/expo-env.d.ts` y crea `apps/mobile/.gitignore`; ambos se revirtieron/eliminaron para no ensuciar el worktree.
+
+## Motivo
+- Dejar evidencia reproducible de que la app de Fase 1 arranca y opera en el emulador sin cambios de código, y documentar las dos limitaciones que el humano debe conocer al probar.
+
+## Observaciones (no son bugs nuevos)
+- **Mapa sin teselas:** no hay `GOOGLE_MAPS_API_KEY` en `apps/mobile/.env`; desde F0505-12 la pestaña muestra «El mapa no está disponible en este build» en lugar de tumbar la app. Para ver el mapa hay que definir la clave y regenerar el bundle/APK.
+- **Itinerarios offline:** la generación local solo usa POIs con **detalle** cacheado (`GET /pois/:id`, abrir la ficha). Con solo el resumen E-08, el resultado sale vacío con «N lugares omitidos por falta de datos» (comportamiento documentado en F0404-03/FRONT-06). Para probar offline hay que abrir antes 3–4 fichas.
+
+## Archivos afectados
+- `MODIFICACIONES.md` (esta entrada)
+- Entorno (no versionado): `C:\trekko-run` (install + `dist` de contratos/núcleo), procesos de Metro/API, datos de `trekko_dev` (usuario de prueba)
