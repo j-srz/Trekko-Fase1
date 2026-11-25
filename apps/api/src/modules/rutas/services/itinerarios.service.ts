@@ -13,6 +13,7 @@ import type {
   RespuestaPaginada,
 } from '@trekko/contracts';
 import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
+import { esFechaCalendario } from '../../../common/utils/fechas';
 import { CatalogoService } from '../../catalogo';
 import type { CopiarRutaDto } from '../dto/copiar-ruta.dto';
 import type { GenerarItinerarioDto } from '../dto/generar-itinerario.dto';
@@ -177,6 +178,9 @@ export class ItinerariosService {
     ruta: FilaRuta,
     dto: CopiarRutaDto,
   ): Promise<ResultadoGuardado> {
+    if (!esFechaCalendario(dto.fecha)) {
+      throw datosInvalidos('fecha', 'Debe ser una fecha YYYY-MM-DD válida.');
+    }
     const existente = await this.itinerarios.buscarPorOp(usuarioId, dto.opId);
     if (existente) {
       return { itinerario: aGuardado(existente), creado: false };
@@ -227,6 +231,12 @@ export class ItinerariosService {
   private async validarPropuesta(
     propuesta: ItinerarioPropuesta,
   ): Promise<void> {
+    if (!esFechaCalendario(propuesta.parametros.fecha)) {
+      throw datosInvalidos(
+        'parametros.fecha',
+        'Debe ser una fecha YYYY-MM-DD válida.',
+      );
+    }
     const paradas = propuesta.dias.flatMap((dia) => dia.paradas);
     const ids = [...new Set(paradas.map((parada) => parada.poiId))];
     const pois = await this.catalogo.obtenerPoisPorIds(ids);
