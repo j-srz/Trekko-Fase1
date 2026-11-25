@@ -52,10 +52,16 @@ export default [
   },
   {
     // Las pruebas necesitan `require()` (fábricas de jest.mock) y APIs de Node.
+    // `jest.mock` se declara antes de los imports para que las fábricas puedan
+    // referenciar dobles con prefijo `mock` (FRONT-03); Babel las iza igual.
     files: ['test/**/*.{ts,tsx}', 'src/**/__tests__/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       'import/no-unresolved': 'off',
+      'import/first': 'off',
+      // Las pruebas de FRONT-03 construyen `ErrorApi` para verificar el mapeo
+      // de errores del servicio; el límite de fronteras sigue activo en el código.
+      'no-restricted-imports': 'off',
     },
   },
 ];
