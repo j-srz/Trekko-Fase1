@@ -13,6 +13,7 @@ import type {
   RespuestaPaginada,
 } from '@trekko/contracts';
 import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
+import type { GestorTransaccional } from '../../../common/sync/sync-handler.interface';
 import { esFechaCalendario } from '../../../common/utils/fechas';
 import { CatalogoService } from '../../catalogo';
 import type { CopiarRutaDto } from '../dto/copiar-ruta.dto';
@@ -78,12 +79,22 @@ export class ItinerariosService {
     return this.generador.generar(dto);
   }
 
-  /** E-13: idempotente por `(usuario_id, opId)`. */
+  /**
+   * E-13: idempotente por `(usuario_id, opId)`.
+   *
+   * `manager` lo aporta `POST /sync` para que el alta participe en la
+   * transacción de la operación (BACK-06); el REST no lo pasa.
+   */
   async guardar(
     usuarioId: string,
     dto: GuardarItinerarioDto,
+    manager?: GestorTransaccional,
   ): Promise<ResultadoGuardado> {
-    const existente = await this.itinerarios.buscarPorOp(usuarioId, dto.opId);
+    const existente = await this.itinerarios.buscarPorOp(
+      usuarioId,
+      dto.opId,
+      manager,
+    );
     if (existente) {
       return { itinerario: aGuardado(existente), creado: false };
     }
@@ -92,28 +103,32 @@ export class ItinerariosService {
 
     const parametros = dto.propuesta.parametros;
     try {
-      const fila = await this.itinerarios.insertar({
-        usuarioId,
-        titulo: dto.titulo ?? null,
-        municipioId: parametros.municipioId,
-        fechaViaje: parametros.fecha,
-        presupuestoMxn: parametros.presupuestoMxn,
-        duracionSolicitadaMin: Math.round(parametros.duracionHoras * 60),
-        intereses: parametros.intereses,
-        propuesta: dto.propuesta,
-        costoTotal: dto.propuesta.costoTotalMxn,
-        duracionTotalMin: dto.propuesta.duracionTotalMin,
-        desglose: dto.propuesta.desglose,
-        advertencias: dto.propuesta.advertencias,
-        origenRutaId: null,
-        opId: dto.opId,
-      });
+      const fila = await this.itinerarios.insertar(
+        {
+          usuarioId,
+          titulo: dto.titulo ?? null,
+          municipioId: parametros.municipioId,
+          fechaViaje: parametros.fecha,
+          presupuestoMxn: parametros.presupuestoMxn,
+          duracionSolicitadaMin: Math.round(parametros.duracionHoras * 60),
+          intereses: parametros.intereses,
+          propuesta: dto.propuesta,
+          costoTotal: dto.propuesta.costoTotalMxn,
+          duracionTotalMin: dto.propuesta.duracionTotalMin,
+          desglose: dto.propuesta.desglose,
+          advertencias: dto.propuesta.advertencias,
+          origenRutaId: null,
+          opId: dto.opId,
+        },
+        manager,
+      );
       return { itinerario: aGuardado(fila), creado: true };
     } catch (error: unknown) {
       if (esViolacionUnica(error)) {
         const repetido = await this.itinerarios.buscarPorOp(
           usuarioId,
           dto.opId,
+          manager,
         );
         if (repetido) {
           return { itinerario: aGuardado(repetido), creado: false };
@@ -150,16 +165,24 @@ export class ItinerariosService {
   }
 
   /** E-14: baja lógica idempotente. */
-  async eliminar(usuarioId: string, id: string): Promise<void> {
+  async eliminar(
+    usuarioId: string,
+    id: string,
+    manager?: GestorTransaccional,
+  ): Promise<void> {
     if (!esUuid(id)) {
       throw noEncontrado();
     }
-    const borrado = await this.itinerarios.eliminarLogico(id, usuarioId);
+    const borrado = await this.itinerarios.eliminarLogico(
+      id,
+      usuarioId,
+      manager,
+    );
     if (borrado) {
       return;
     }
     // Ya estaba borrado → idempotente; ajeno o inexistente → 404.
-    if (!(await this.itinerarios.existePropio(id, usuarioId))) {
+    if (!(await this.itinerarios.existePropio(id, usuarioId, manager))) {
       throw noEncontrado();
     }
   }

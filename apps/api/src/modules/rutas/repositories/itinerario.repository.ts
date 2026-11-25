@@ -5,6 +5,7 @@ import type {
   DesgloseCostos,
   ItinerarioPropuesta,
 } from '@trekko/contracts';
+import type { GestorTransaccional } from '../../../common/sync/sync-handler.interface';
 
 export interface FilaItinerario {
   id: string;
@@ -52,9 +53,17 @@ const COLUMNAS = `
 export class ItinerarioRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  /** Alta idempotente a nivel de servicio por `(usuario_id, op_id)`. */
-  async insertar(datos: DatosNuevoItinerario): Promise<FilaItinerario> {
-    const itinerarioId = await this.dataSource.transaction(async (manager) => {
+  /**
+   * Alta idempotente a nivel de servicio por `(usuario_id, op_id)`.
+   *
+   * `manager` permite que la inserción participe en la transacción que abre
+   * `SyncService` por operación (BACK-06); sin él, abre la suya como antes.
+   */
+  async insertar(
+    datos: DatosNuevoItinerario,
+    managerExterno?: GestorTransaccional,
+  ): Promise<FilaItinerario> {
+    const ejecutarInsercion = async (manager: GestorTransaccional) => {
       const creados = await manager.query<Array<{ id: string }>>(
         `
           INSERT INTO itinerario (
@@ -122,9 +131,19 @@ export class ItinerarioRepository {
       }
 
       return id;
-    });
+    };
 
-    const fila = await this.buscarPorId(itinerarioId, datos.usuarioId);
+    const itinerarioId = managerExterno
+      ? await ejecutarInsercion(managerExterno)
+      : await this.dataSource.transaction((manager) =>
+          ejecutarInsercion(manager),
+        );
+
+    const fila = await this.buscarPorId(
+      itinerarioId,
+      datos.usuarioId,
+      managerExterno,
+    );
     if (!fila) {
       throw new Error('El itinerario recién guardado no se pudo releer.');
     }
@@ -135,8 +154,10 @@ export class ItinerarioRepository {
   async buscarPorId(
     id: string,
     usuarioId: string,
+    manager?: GestorTransaccional,
   ): Promise<FilaItinerario | null> {
-    const filas = await this.dataSource.query<FilaItinerario[]>(
+    const filas = await this.consultar<FilaItinerario[]>(
+      manager,
       `
         SELECT ${COLUMNAS}
         FROM itinerario i
@@ -153,8 +174,10 @@ export class ItinerarioRepository {
   async buscarPorOp(
     usuarioId: string,
     opId: string,
+    manager?: GestorTransaccional,
   ): Promise<FilaItinerario | null> {
-    const filas = await this.dataSource.query<FilaItinerario[]>(
+    const filas = await this.consultar<FilaItinerario[]>(
+      manager,
       `
         SELECT ${COLUMNAS}
         FROM itinerario i
@@ -196,8 +219,13 @@ export class ItinerarioRepository {
   }
 
   /** Baja lógica idempotente; devuelve `false` si ya estaba borrado. */
-  async eliminarLogico(id: string, usuarioId: string): Promise<boolean> {
-    const [filas] = await this.dataSource.query<[Array<{ id: string }>, number]>(
+  async eliminarLogico(
+    id: string,
+    usuarioId: string,
+    manager?: GestorTransaccional,
+  ): Promise<boolean> {
+    const [filas] = await this.consultar<[Array<{ id: string }>, number]>(
+      manager,
       `
         UPDATE itinerario
         SET deleted_at = COALESCE(deleted_at, now())
@@ -212,8 +240,13 @@ export class ItinerarioRepository {
   }
 
   /** Distingue "ajeno/inexistente" (404) de "ya borrado" (204 idempotente). */
-  async existePropio(id: string, usuarioId: string): Promise<boolean> {
-    const filas = await this.dataSource.query<Array<{ existe: boolean }>>(
+  async existePropio(
+    id: string,
+    usuarioId: string,
+    manager?: GestorTransaccional,
+  ): Promise<boolean> {
+    const filas = await this.consultar<Array<{ existe: boolean }>>(
+      manager,
       `
         SELECT EXISTS(
           SELECT 1 FROM itinerario
@@ -240,5 +273,19 @@ export class ItinerarioRepository {
       [usuarioId, rutaId],
     );
     return filas[0]?.existe ?? false;
+  }
+
+  /**
+   * Ejecuta el SQL en el gestor recibido (transacción de `POST /sync`) o en
+   * el `DataSource` normal (E-13/E-14 por REST).
+   */
+  private consultar<T>(
+    manager: GestorTransaccional | undefined,
+    sql: string,
+    parametros: unknown[],
+  ): Promise<T> {
+    return manager
+      ? manager.query<T>(sql, parametros)
+      : this.dataSource.query<T>(sql, parametros);
   }
 }
