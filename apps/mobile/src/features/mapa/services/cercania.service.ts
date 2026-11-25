@@ -1,16 +1,15 @@
 /**
- * Cercanía del mapa (FRONT-05 tarea 4).
+ * Cercanía del mapa (FRONT-05 tarea 4; F0505-01 cerrada en FRONT-06).
  *
- * La distancia local usa haversine con las MISMAS constantes que
- * `apps/api/src/common/utils/geo.ts` (misma fórmula que el servidor). Cuando
- * BACK-04 cree `packages/itinerario-core`, esta función debe moverse allí para
- * que API y móvil compartan una sola implementación (decisión F0505-01).
+ * La distancia local usa `haversineMetros` de `@trekko/itinerario-core`: la
+ * MISMA implementación que el API, sin copias móviles.
  */
 import type {
   PoiResumen,
   PuntoGeo,
   RespuestaPaginada,
 } from '@trekko/contracts';
+import { haversineMetros } from '@trekko/itinerario-core';
 
 import { clienteApi } from '@/core/api';
 import { PoiLocalRepo } from '@/core/db/repositorios';
@@ -18,24 +17,6 @@ import { estaAbierto } from '@/features/catalogo/services/horario';
 import type { PoiVista } from '@/features/catalogo/types';
 
 import type { FiltrosMapa, OrigenMapa, PoiMapa } from '../types';
-
-/** Radio medio terrestre en metros (IUGG), idéntico al del API. */
-export const RADIO_TIERRA_M = 6_371_008.8;
-const A_RADIANES = Math.PI / 180;
-
-/** Distancia haversine en metros entre dos puntos. */
-export function haversineMetros(desde: PuntoGeo, hasta: PuntoGeo): number {
-  const dLat = (hasta.lat - desde.lat) * A_RADIANES;
-  const dLng = (hasta.lng - desde.lng) * A_RADIANES;
-  const lat1 = desde.lat * A_RADIANES;
-  const lat2 = hasta.lat * A_RADIANES;
-
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-
-  return 2 * RADIO_TIERRA_M * Math.asin(Math.min(1, Math.sqrt(a)));
-}
 
 /** Municipio cuyo centroide está más cerca de `punto`. */
 export function municipioMasCercano<T extends { centroide: PuntoGeo }>(

@@ -1,15 +1,14 @@
 import type { PoiResumen, RespuestaPaginada } from '@trekko/contracts';
+import { haversineMetros, RADIO_TIERRA_M } from '@trekko/itinerario-core';
 
 import { crearPoiVista } from '../../../../../test/helpers/fakes-catalogo';
 import {
   CercaniaService,
   construirRuta,
   filtrarPoisMapa,
-  haversineMetros,
   LIMITE_PAGINA,
   MAX_PAGINAS,
   municipioMasCercano,
-  RADIO_TIERRA_M,
   type PuertoCliente,
 } from '../cercania.service';
 import { FILTROS_MAPA_INICIALES, type OrigenMapa } from '../../types';

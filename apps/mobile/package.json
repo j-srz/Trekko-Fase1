@@ -5,19 +5,21 @@
   "description": "App móvil de Trekko (Expo SDK 58 + expo-router) — bootstrap, estructura y tema (FRONT-01)",
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
+    "preparar-paquetes": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build",
+    "start": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build && expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand"
+    "typecheck": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build && tsc --noEmit",
+    "test": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build && jest --runInBand"
   },
   "dependencies": {
     "@expo/vector-icons": "15.0.2",
     "@nozbe/watermelondb": "0.28.0",
     "@react-native-community/netinfo": "12.0.1",
     "@trekko/contracts": "workspace:*",
+    "@trekko/itinerario-core": "workspace:*",
     "expo": "58.0.26",
     "expo-constants": "58.0.16",
     "expo-crypto": "58.0.8",

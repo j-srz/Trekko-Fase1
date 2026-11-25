@@ -127,10 +127,13 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
-      # FRONT-02: el móvil importa tipos de @trekko/contracts (compilado a
-      # `dist`, gitignored); el `typecheck` los necesita (decisión F0202-12).
-      - name: Compilar contratos (@trekko/contracts)
-        run: pnpm --filter @trekko/contracts build
+      # FRONT-02/FRONT-06: el móvil importa tipos de @trekko/contracts y el
+      # generador de @trekko/itinerario-core (ambos compilados a `dist`,
+      # gitignored). Metro/Jest/tsc los consumen en runtime (F0202-12, F0606-03).
+      - name: Compilar paquetes compartidos
+        run: |
+          pnpm --filter @trekko/contracts build
+          pnpm --filter @trekko/itinerario-core build
 
       - name: Lint (incluye fronteras de módulos)
         run: pnpm --filter mobile lint

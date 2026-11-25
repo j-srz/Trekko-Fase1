@@ -25,8 +25,12 @@ export class ColaSyncRepo {
   }
 
   /** Encola una operación y devuelve su `opId` (UUID v4). */
-  async encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
-    const opId = Crypto.randomUUID();
+  async encolar(
+    tipo: string,
+    datos: Record<string, unknown>,
+    opIdExistente?: string,
+  ): Promise<string> {
+    const opId = opIdExistente ?? Crypto.randomUUID();
     const ahora = Date.now();
     await database.write(async () => {
       await this.coleccion.create((op) => {
@@ -40,6 +44,20 @@ export class ColaSyncRepo {
       });
     });
     return opId;
+  }
+
+  /**
+   * Cancela una operación aún pendiente (FRONT-06). Se usa al eliminar un
+   * itinerario que todavía no llegó al servidor: sin esto, el `guardar`
+   * pendiente lo crearía después del borrado local.
+   */
+  async cancelar(opId: string): Promise<void> {
+    const op = await this.coleccion.find(opId).catch(() => null);
+    if (op && op.estado === 'pendiente') {
+      await database.write(async () => {
+        await op.destroyPermanently();
+      });
+    }
   }
 
   /** Operaciones pendientes, en orden de creación, hasta `limite`. */

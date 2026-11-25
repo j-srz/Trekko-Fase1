@@ -20,7 +20,7 @@ export const NOMBRES_TABLAS = {
   metaSync: 'meta_sync',
 } as const;
 
-export const VERSION_ESQUEMA = 1;
+export const VERSION_ESQUEMA = 2;
 
 export const esquema = appSchema({
   version: VERSION_ESQUEMA,
@@ -93,6 +93,11 @@ export const esquema = appSchema({
         { name: 'poi_id', type: 'string' },
         { name: 'orden', type: 'number' },
         { name: 'duracion_visita_min', type: 'number' },
+        // FRONT-06: copia de la parada de E-15 para que el detalle de la ruta
+        // funcione sin conexión aunque el POI no esté en la caché.
+        { name: 'nombre', type: 'string', isOptional: true },
+        { name: 'categoria_slug', type: 'string', isOptional: true },
+        { name: 'costo_promedio', type: 'number', isOptional: true },
       ],
     }),
     tableSchema({
@@ -101,6 +106,12 @@ export const esquema = appSchema({
         { name: 'titulo', type: 'string', isOptional: true },
         { name: 'propuesta_json', type: 'string' },
         { name: 'creado_en', type: 'number' },
+        // FRONT-06 (decisión F0606-01): idempotencia del guardado offline y
+        // mapeo con el id del servidor para poder eliminar tras sincronizar.
+        { name: 'op_id', type: 'string', isOptional: true },
+        { name: 'servidor_id', type: 'string', isOptional: true },
+        { name: 'estado_sync', type: 'string', isOptional: true },
+        { name: 'motivo_rechazo', type: 'string', isOptional: true },
       ],
     }),
     tableSchema({

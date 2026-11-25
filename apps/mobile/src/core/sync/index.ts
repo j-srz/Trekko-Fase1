@@ -7,8 +7,10 @@ import { clienteApi } from '@/core/api';
 import {
   CatalogoLocalRepo,
   ColaSyncRepo,
+  ItinerarioLocalRepo,
   MetaSyncRepo,
   PoiLocalRepo,
+  RutaLocalRepo,
 } from '@/core/db/repositorios';
 
 import { SyncService } from './sync.service';
@@ -19,6 +21,8 @@ export const syncService = new SyncService({
   catalogoRepo: new CatalogoLocalRepo(),
   colaSyncRepo: new ColaSyncRepo(),
   metaRepo: new MetaSyncRepo(),
+  rutaRepo: new RutaLocalRepo(),
+  itinerarioRepo: new ItinerarioLocalRepo(),
 });
 
 export { SyncService } from './sync.service';

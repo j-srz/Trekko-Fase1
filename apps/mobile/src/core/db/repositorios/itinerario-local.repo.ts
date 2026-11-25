@@ -1,33 +1,65 @@
+import { Q } from '@nozbe/watermelondb';
+
+import type { ItinerarioPropuesta } from '@trekko/contracts';
+
 import { database } from '../database';
 import { Itinerario, ItinerarioParada } from '../modelos';
 import { NOMBRES_TABLAS } from '../schema';
 
-import type { ItinerarioPropuesta } from '@trekko/contracts';
+/** Estado de sincronización de un itinerario local (FRONT-06). */
+export type EstadoSyncItinerario = 'pendiente' | 'ok' | 'rechazada';
 
-/** Datos de un itinerario guardado localmente. */
+/** Datos completos de un itinerario guardado localmente. */
 export interface ItinerarioLocal {
   id: string;
+  opId: string | null;
+  servidorId: string | null;
   titulo: string | null;
   propuesta: ItinerarioPropuesta;
   creadoEn: number;
+  estadoSync: EstadoSyncItinerario;
+  motivoRechazo: string | null;
 }
 
+/** Datos necesarios para crear (o actualizar) un itinerario local. */
+export type NuevoItinerarioLocal = ItinerarioLocal;
+
+/** Columnas que afectan a la lista y al detalle de "Mis itinerarios". */
+const COLUMNAS_ITINERARIO = [
+  'titulo',
+  'propuesta_json',
+  'creado_en',
+  'op_id',
+  'servidor_id',
+  'estado_sync',
+  'motivo_rechazo',
+];
+
 /**
- * Acceso local a itinerarios (FRONT-02 tarea 5). La UI de itinerarios llega
- * en FRONT-06; aquí queda la puerta de entrada y el CRUD básico offline.
+ * Acceso local a itinerarios (FRONT-02 tarea 5, ampliado en FRONT-06).
+ *
+ * Toda escritura ocurre dentro de `database.write(...)` (F0202-13). El `id`
+ * local es el `opId` de la operación de guardado, de modo que el estado de
+ * sincronización se pueda correlacionar sin ambigüedad.
  */
 export class ItinerarioLocalRepo {
   private get coleccion() {
     return database.get<Itinerario>(NOMBRES_TABLAS.itinerarios);
   }
 
-  async guardar(itinerario: ItinerarioLocal): Promise<void> {
+  /** Crea o actualiza un itinerario local (idempotente por `id`). */
+  async crear(itinerario: NuevoItinerarioLocal): Promise<void> {
+    const existente = await this.coleccion.find(itinerario.id).catch(() => null);
     await database.write(async () => {
+      if (existente) {
+        await existente.update((m) => {
+          this.aplicar(m, itinerario);
+        });
+        return;
+      }
       await this.coleccion.create((m) => {
         m._raw.id = itinerario.id;
-        m.titulo = itinerario.titulo;
-        m.propuestaJson = itinerario.propuesta;
-        m.creadoEn = itinerario.creadoEn;
+        this.aplicar(m, itinerario);
       });
     });
   }
@@ -46,7 +78,42 @@ export class ItinerarioLocalRepo {
   }
 
   async obtenerTodos(): Promise<Itinerario[]> {
-    return this.coleccion.query().fetch();
+    return this.coleccion.query(Q.sortBy('creado_en', Q.desc)).fetch();
+  }
+
+  /**
+   * Suscripción observable de la lista local. Emite de inmediato y cuando
+   * cambia el estado de sync o la propuesta.
+   */
+  observarTodos(oyente: (itinerarios: Itinerario[]) => void): () => void {
+    return this.coleccion
+      .query(Q.sortBy('creado_en', Q.desc))
+      .experimentalSubscribeWithColumns(COLUMNAS_ITINERARIO, oyente);
+  }
+
+  /**
+   * Aplica el resultado de `POST /sync` a un itinerario local. Las operaciones
+   * que no son de itinerarios no tienen fila y se ignoran.
+   */
+  async aplicarResultadoSync(
+    opId: string,
+    estado: 'ok' | 'rechazada',
+    servidorId?: string,
+    motivo?: string,
+  ): Promise<void> {
+    const itinerario = await this.buscarPorOp(opId);
+    if (!itinerario) {
+      return;
+    }
+    await database.write(async () => {
+      await itinerario.update((m) => {
+        m.estadoSync = estado;
+        m.motivoRechazo = estado === 'rechazada' ? motivo ?? null : null;
+        if (servidorId !== undefined) {
+          m.servidorId = servidorId;
+        }
+      });
+    });
   }
 
   /**
@@ -70,5 +137,27 @@ export class ItinerarioLocalRepo {
         ...itinerarios.map((itinerario) => itinerario.prepareDestroyPermanently()),
       );
     });
+  }
+
+  private async buscarPorOp(opId: string): Promise<Itinerario | null> {
+    const porOp = await this.coleccion
+      .query(Q.where('op_id', opId))
+      .fetch()
+      .catch(() => []);
+    if (porOp.length > 0) {
+      return porOp[0] ?? null;
+    }
+    // Respaldo: el id local es el opId desde FRONT-06.
+    return this.coleccion.find(opId).catch(() => null);
+  }
+
+  private aplicar(m: Itinerario, itinerario: NuevoItinerarioLocal): void {
+    m.titulo = itinerario.titulo;
+    m.propuestaJson = itinerario.propuesta;
+    m.creadoEn = itinerario.creadoEn;
+    m.opId = itinerario.opId;
+    m.servidorId = itinerario.servidorId;
+    m.estadoSync = itinerario.estadoSync;
+    m.motivoRechazo = itinerario.motivoRechazo;
   }
 }

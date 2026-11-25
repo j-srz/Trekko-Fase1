@@ -18,6 +18,7 @@ import type {
   RespuestaPaginada,
   RespuestaSync,
   ResultadoSync,
+  Ruta,
 } from '@trekko/contracts';
 
 import { esErrorDeRed } from '@/core/api/error-api';
@@ -34,6 +35,8 @@ export const CLAVE_META_ULTIMO_SYNC = 'ultima_sincronizacion';
 
 const LIMITE_PULL = 50;
 const LIMITE_PUSH = 100;
+const LIMITE_RUTAS = 50;
+const MAX_PAGINAS_RUTAS = 10;
 const RETARDO_INICIAL_MS = 2000;
 const RETARDO_MAXIMO_MS = 300_000; // 5 min
 
@@ -51,6 +54,24 @@ export interface PuertoPoiRepo {
 export interface PuertoCatalogoRepo {
   reemplazarMunicipios(municipios: MunicipioPublico[]): Promise<void>;
   reemplazarCategorias(categorias: CategoriaPublica[]): Promise<void>;
+}
+
+/** Caché de rutas publicadas (FRONT-06). */
+export interface PuertoRutaRepo {
+  reemplazarRutas(rutas: Ruta[]): Promise<void>;
+}
+
+/**
+ * Actualización del estado de sync de itinerarios locales (FRONT-06). El repo
+ * ignora los `opId` que no corresponden a un itinerario.
+ */
+export interface PuertoItinerarioSync {
+  aplicarResultadoSync(
+    opId: string,
+    estado: 'ok' | 'rechazada',
+    servidorId?: string,
+    motivo?: string,
+  ): Promise<void>;
 }
 
 export interface PuertoColaSyncRepo {
@@ -73,6 +94,10 @@ export interface DependenciasSync {
   catalogoRepo: PuertoCatalogoRepo;
   colaSyncRepo: PuertoColaSyncRepo;
   metaRepo: PuertoMetaRepo;
+  /** Caché de rutas (FRONT-06). Opcional para no romper pruebas antiguas. */
+  rutaRepo?: PuertoRutaRepo;
+  /** Estado de sync de itinerarios (FRONT-06). */
+  itinerarioRepo?: PuertoItinerarioSync;
   /** Solo para pruebas: sustituye el retardo del backoff. */
   retrasar?: (ms: number) => Promise<void>;
 }
@@ -131,6 +156,7 @@ export class SyncService {
     await this.pullMunicipios();
     await this.pullCategorias();
     await this.pullPois();
+    await this.pullRutas();
   }
 
   private async pullMunicipios(): Promise<void> {
@@ -185,6 +211,31 @@ export class SyncService {
     return `/pois?${partes.join('&')}`;
   }
 
+  /**
+   * Pull de rutas publicadas (E-15). Se reemplaza la caché completa; el tope de
+   * 10 páginas evita un bucle si el API crece fuera de lo previsto.
+   */
+  private async pullRutas(): Promise<void> {
+    if (!this.deps.rutaRepo) {
+      return;
+    }
+
+    const rutas: Ruta[] = [];
+    for (let pagina = 1; pagina <= MAX_PAGINAS_RUTAS; pagina += 1) {
+      const respuesta = await this.deps.clienteApi.get<RespuestaPaginada<Ruta>>(
+        `/rutas?page=${pagina}&limit=${LIMITE_RUTAS}`,
+      );
+      rutas.push(...respuesta.data);
+
+      const { page, limit, total } = respuesta.meta;
+      if (respuesta.data.length === 0 || page * limit >= total) {
+        break;
+      }
+    }
+
+    await this.deps.rutaRepo.reemplazarRutas(rutas);
+  }
+
   private async pushCola(): Promise<void> {
     const pendientes = await this.deps.colaSyncRepo.obtenerPendientes(LIMITE_PUSH);
     if (pendientes.length === 0) {
@@ -216,12 +267,58 @@ export class SyncService {
     for (const resultado of resultados) {
       if (resultado.estado === 'ok' || resultado.estado === 'duplicada') {
         ok.push(resultado.opId);
+        const servidorId =
+          typeof resultado.resultado?.itinerarioId === 'string'
+            ? resultado.resultado.itinerarioId
+            : undefined;
+        await this.aplicarEstadoItinerario(
+          resultado.opId,
+          'ok',
+          servidorId,
+        );
       } else {
-        await this.deps.colaSyncRepo.marcarRechazada(resultado.opId, resultado.motivo ?? 'RECHAZADA');
+        const motivo = resultado.motivo ?? 'RECHAZADA';
+        await this.deps.colaSyncRepo.marcarRechazada(resultado.opId, motivo);
+        await this.aplicarEstadoItinerario(
+          resultado.opId,
+          'rechazada',
+          undefined,
+          motivo,
+        );
       }
     }
     if (ok.length > 0) {
       await this.deps.colaSyncRepo.marcarOk(ok);
+    }
+  }
+
+  /**
+   * Actualiza el itinerario local sin bloquear el push: un fallo de escritura
+   * local no debe reenviar una operación que el servidor ya aceptó.
+   */
+  private async aplicarEstadoItinerario(
+    opId: string,
+    estado: 'ok' | 'rechazada',
+    servidorId?: string,
+    motivo?: string,
+  ): Promise<void> {
+    try {
+      if (motivo === undefined) {
+        await this.deps.itinerarioRepo?.aplicarResultadoSync(
+          opId,
+          estado,
+          servidorId,
+        );
+      } else {
+        await this.deps.itinerarioRepo?.aplicarResultadoSync(
+          opId,
+          estado,
+          servidorId,
+          motivo,
+        );
+      }
+    } catch {
+      // La cola ya quedó en su estado final; se corregirá en el próximo sync.
     }
   }
 }
