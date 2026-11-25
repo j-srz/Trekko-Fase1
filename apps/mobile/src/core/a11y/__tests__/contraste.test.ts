@@ -45,6 +45,14 @@ describe('contraste', () => {
     ['verdeAventuraTexto sobre errorFondo (reintentar)', colores.verdeAventuraTexto, colores.errorFondo],
     ['verdeAventuraTexto sobre avisoFondo (reintentar)', colores.verdeAventuraTexto, colores.avisoFondo],
     ['terracotaTexto sobre avisoFondo (destacado)', colores.terracotaTexto, colores.avisoFondo],
+    ['textoPrimario sobre fondo (lienzo cálido, DESIGN §2.3)', colores.textoPrimario, colores.fondo],
+    ['textoSecundario sobre fondo', colores.textoSecundario, colores.fondo],
+    ['verdeAventuraTexto sobre fondo (precios y enlaces)', colores.verdeAventuraTexto, colores.fondo],
+    ['terracotaTexto sobre fondo', colores.terracotaTexto, colores.fondo],
+    ['verdeAventuraTexto sobre verdeSuave (insignias suaves)', colores.verdeAventuraTexto, colores.verdeSuave],
+    ['textoPrimario sobre verdeSuave (SinFoto y EstadoVacio)', colores.textoPrimario, colores.verdeSuave],
+    ['textoPrimario sobre superficieSuave (campos de formulario)', colores.textoPrimario, colores.superficieSuave],
+    ['textoSecundario sobre superficieSuave (marcadores)', colores.textoSecundario, colores.superficieSuave],
   ])('cumple AA: %s', (_descripcion, texto, fondo) => {
     expect(cumpleAA(texto, fondo)).toBe(true);
   });

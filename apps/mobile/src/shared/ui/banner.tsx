@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 
 import { Boton } from './boton';
 import { Icono } from './icono';
@@ -87,7 +87,10 @@ const estilos = StyleSheet.create({
   banner: {
     gap: espacio.sm,
     padding: espacio.md,
-    borderRadius: radio.boton,
+    borderRadius: radio.tarjeta,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    ...elevacion.tarjeta,
   },
   mensaje: {
     gap: espacio.xs,

@@ -44,8 +44,16 @@ exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de l
         "borderColor": "#D5DBDE",
         "borderRadius": 16,
         "borderWidth": 1,
+        "elevation": 2,
         "gap": 8,
         "padding": 16,
+        "shadowColor": "#0A3641",
+        "shadowOffset": {
+          "height": 4,
+          "width": 0,
+        },
+        "shadowOpacity": 0.08,
+        "shadowRadius": 9,
       }
     }
   >

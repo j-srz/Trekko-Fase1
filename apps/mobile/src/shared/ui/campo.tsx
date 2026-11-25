@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,6 +11,8 @@ import {
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { cadenas } from '@/core/i18n/es';
 import { colores, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
+
+import { Icono } from './icono';
 
 /** Acción opcional al final del campo (p. ej. "Mostrar contraseña"). */
 export type AccionCampo = {
@@ -29,6 +32,11 @@ type Props = {
   /** El error se comunica con texto, nunca solo con color. */
   error?: string;
   seguro?: boolean;
+  /**
+   * Icono decorativo al inicio del campo (p. ej. lupa del buscador, DESIGN.md
+   * §6.6); se oculta al lector de pantalla.
+   */
+  icono?: ComponentProps<typeof Icono>['name'];
   /** Teclado específico del campo (`email-address`, …). */
   tipoTeclado?: TextInputProps['keyboardType'];
   /** Autocompletado del sistema (`email`, `new-password`, …). */
@@ -48,6 +56,7 @@ export function Campo({
   ayuda,
   error,
   seguro = false,
+  icono,
   tipoTeclado,
   autoCompletar,
   tipoContenido,
@@ -64,6 +73,9 @@ export function Campo({
         {etiqueta}
       </Text>
       <View style={[estilos.cajaCampo, error !== undefined ? estilos.campoConError : null]}>
+        {icono !== undefined ? (
+          <Icono color={colores.textoSecundario} name={icono} size={18} />
+        ) : null}
         <TextInput
           accessibilityLabel={etiqueta}
           accessibilityHint={pista}
@@ -120,14 +132,17 @@ const estilos = StyleSheet.create({
     fontWeight: '600',
     color: colores.textoPrimario,
   },
+  /**
+   * Caja de fondo suave sin borde (patrón `bg-slate-50` de Stitch, calentado,
+   * DESIGN.md §6.6); el error SÍ se marca con borde y texto.
+   */
   cajaCampo: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: espacio.xs,
     minHeight: tactil.minimo,
     borderRadius: radio.boton,
-    borderWidth: 1.5,
-    borderColor: colores.borde,
-    backgroundColor: colores.superficie,
+    backgroundColor: colores.superficieSuave,
     paddingHorizontal: espacio.sm,
   },
   campo: {
@@ -139,6 +154,7 @@ const estilos = StyleSheet.create({
     ...tipografia.cuerpo,
   },
   campoConError: {
+    borderWidth: 1.5,
     borderColor: colores.errorTexto,
   },
   accion: {

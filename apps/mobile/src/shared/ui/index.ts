@@ -6,4 +6,5 @@ export { Chip } from './chip';
 export { EstadoVacio } from './estado-vacio';
 export { Icono } from './icono';
 export { Pantalla } from './pantalla';
+export { SinFoto } from './sin-foto';
 export { Tarjeta } from './tarjeta';

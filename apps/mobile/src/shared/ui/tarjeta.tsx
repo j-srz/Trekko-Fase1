@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colores, espacio, radio } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio } from '@/core/theme/tokens';
 
 type Props = PropsWithChildren<{
   /** Si se indica, toda la tarjeta se anuncia como un solo elemento. */
@@ -31,5 +31,8 @@ const estilos = StyleSheet.create({
     borderColor: colores.borde,
     padding: espacio.md,
     gap: espacio.sm,
+    // Rediseño §6.1: la tarjeta flota sobre el lienzo cálido con sombra
+    // suave teñida de azul (el hairline se conserva para gamas bajas).
+    ...elevacion.tarjeta,
   },
 });

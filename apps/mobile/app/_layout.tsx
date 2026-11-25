@@ -28,7 +28,7 @@ function Contenido() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: colores.blancoHueso },
+        contentStyle: { backgroundColor: colores.fondo },
       }}
     />
   );
@@ -48,6 +48,6 @@ const estilos = StyleSheet.create({
   carga: {
     flex: 1,
     justifyContent: 'center',
-    backgroundColor: colores.blancoHueso,
+    backgroundColor: colores.fondo,
   },
 });
