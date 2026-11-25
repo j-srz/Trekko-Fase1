@@ -99,6 +99,57 @@ export const cadenas = {
   },
   mapa: {
     mensaje: 'Explora el mapa y descubre qué hay a tu alrededor.',
+    cargando: 'Cargando lugares…',
+    sinLugares:
+      'No hay lugares en este radio. Prueba con otro municipio, otra categoría o amplía el radio.',
+    bannerOfflineTitulo: 'Mapa limitado sin conexión',
+    bannerOfflineMensaje:
+      'El mapa base puede no cargar. Los pines guardados y sus fichas siguen disponibles.',
+    errorTitulo: 'No pudimos actualizar el mapa',
+    errorMensaje:
+      'Revisa tu conexión e inténtalo de nuevo. Los pines guardados siguen visibles.',
+    centradoEn: 'Centrado en',
+    miUbicacion: 'tu ubicación',
+    distanciaA: 'A',
+    metros: 'm',
+    kilometros: 'km',
+    km: 'km',
+    unLugar: '1 lugar en esta zona',
+    lugares: 'lugares en esta zona',
+    grupoAccesible: 'Acerca el mapa para ver los lugares de esta zona',
+    ubicacion: {
+      titulo: 'Usa tu ubicación',
+      detalle:
+        'Solo la usamos mientras usas la app, para centrar el mapa y calcular distancias. Puedes explorar sin activarla.',
+      boton: 'Usar mi ubicación',
+      solicitando: 'Obteniendo tu ubicación…',
+      denegadaTitulo: 'Ubicación desactivada',
+      denegadaDetalle:
+        'Puedes seguir explorando el mapa; el centro y los pines se ajustan al municipio.',
+      error: 'No pudimos obtener tu ubicación. Revisa los permisos o el GPS del dispositivo.',
+      centrar: 'Centrar en mi ubicación',
+    },
+    filtros: {
+      categorias: 'Categorías',
+      abiertoAhora: 'Abierto ahora',
+      radio: 'Radio',
+      municipio: 'Municipio',
+      miUbicacion: 'Mi ubicación',
+      limpiar: 'Limpiar filtros',
+    },
+    categorias: {
+      restaurante: 'Comida',
+      hospedaje: 'Hospedaje',
+      artesania: 'Artesanía',
+      atractivo: 'Cultura',
+      aventura: 'Aventura',
+      guia: 'Guías',
+      otras: 'Otros',
+    },
+    hoja: {
+      cerrar: 'Cerrar',
+      verFicha: 'Ver ficha',
+    },
   },
   perfil: {
     mensaje: 'Gestiona tu cuenta, tus rutas guardadas y tus logros.',
