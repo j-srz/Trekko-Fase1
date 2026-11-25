@@ -979,3 +979,21 @@
 - `apps/api/package.json`, `apps/api/Dockerfile`, `.dependency-cruiser.cjs`
 - `apps/api/test/rutas.e2e-spec.ts`
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 15 / BACK-04 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-04 tal cual, destacando el núcleo puro `packages/itinerario-core`, los endpoints E-12…E-19, el fix del Dockerfile y las **251 pruebas totales** en verde (234 del API + 17 del núcleo).
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) con el resumen del paso; `docs/DECISIONES.md` ratifica las decisiones BACK04-01…22 y `AGENTS.md` refleja BACK-04 aprobado, `main` a punta de `step/BACK-04` y `step/BACK-06` creada desde `main`.
+- `main` se lleva a punta de `step/BACK-04` con fast-forward.
+- Se crea `step/BACK-06` desde `main` y queda lista, sin iniciar su implementación. BACK-06 deberá registrar `ItinerarioSyncHandler` con `@SyncHandler` y pasar el `opId` de la operación.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`

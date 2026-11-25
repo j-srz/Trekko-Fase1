@@ -295,6 +295,8 @@
 | BACK04-21 | **No se modifica `apps/mobile`**: la copia móvil de haversine se retira en FRONT-06 | F0505-01 pedía moverla “cuando exista el paquete”; BACK-04 lo crea, pero tocar el móvil queda fuera de sus archivos permitidos y FRONT-06 lo consume | Aprobado por el humano (punto 7) |
 | BACK04-22 | **Dockerfile del api copia `packages/itinerario-core`** (manifiesto, `dist` y enlace de producción) **y `patches/`** en las etapas de instalación | La nueva dependencia workspace rompía la imagen: el `node_modules` apunta a `/app/packages/itinerario-core`. Al validar se descubrió que `patches/` tampoco se copiaba desde FRONT-02 (pnpm lo exige aunque el filtro sea api), un fallo preexistente de la imagen que se corrige aquí | Decisión técnica; imagen construida y `require('@trekko/itinerario-core')` verificado dentro del contenedor |
 
+**Aprobación final:** BACK-04 fue aprobado por el humano el 2026-11-25 tal cual; las decisiones marcadas «Decisión técnica» quedan ratificadas y `main` se actualizó por fast-forward a punta de `step/BACK-04`.
+
 ## Pendientes
 
 - **FRONT-05 / BACK-04**: **hecho el núcleo**. `packages/itinerario-core` ya exporta `haversineMetros`/`haversineKm` y `RADIO_TIERRA_M`; el API consume esa fórmula. La copia móvil de `features/mapa/services/cercania.service.ts` se retira en FRONT-06 (F0505-01, BACK04-21); hasta entonces siguen existiendo dos copias intencionales.
