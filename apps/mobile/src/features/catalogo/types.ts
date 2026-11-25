@@ -1,0 +1,150 @@
+/**
+ * Tipos y constantes de UI del catálogo (FRONT-04).
+ *
+ * `PoiVista` es el modelo que consumen hooks y componentes: desacopla la UI del
+ * modelo de WatermelonDB y de la respuesta del API. Las constantes existen para
+ * no escribir cadenas literales en JSX (`react/jsx-no-literals`, F0101-11).
+ */
+import type { ContactoPoi, EnlacesPoi, Horario, NegocioRef } from '@trekko/contracts';
+
+import { cadenas } from '@/core/i18n/es';
+import type { TipoBanner, VarianteBoton } from '@/shared/ui';
+
+/** POI tal como lo pinta la app (resumen + detalle cacheado opcional). */
+export interface PoiVista {
+  id: string;
+  nombre: string;
+  categoria: { id: number; slug: string; nombre: string };
+  municipioId: number;
+  ubicacion: { lat: number; lng: number };
+  costoPromedio: number;
+  destacado: boolean;
+  puntuacionVisible: number | null;
+  numResenas: number;
+  enlaces: EnlacesPoi;
+  descripcion: string | null;
+  direccion: string | null;
+  horario: Horario | null;
+  contacto: ContactoPoi | null;
+  fotos: string[];
+  duracionVisitaMin: number | null;
+  puntoSeguro: boolean | null;
+  negocio: NegocioRef | null;
+}
+
+/** Filtros de Inicio; todos operan sobre la caché local. */
+export interface FiltrosPoi {
+  q: string;
+  categorias: string[];
+  costoMax: number | null;
+  municipioId: number | null;
+  tiempoMaxMin: number | null;
+}
+
+export const FILTROS_INICIALES: FiltrosPoi = {
+  q: '',
+  categorias: [],
+  costoMax: null,
+  municipioId: null,
+  tiempoMaxMin: null,
+};
+
+export interface OpcionTiempo {
+  minutos: number | null;
+  etiqueta: string;
+}
+
+/** Duraciones ofrecidas por el filtro de tiempo disponible. */
+export const OPCIONES_TIEMPO: readonly OpcionTiempo[] = [
+  { minutos: null, etiqueta: cadenas.catalogo.filtros.sinLimite },
+  { minutos: 30, etiqueta: `30 ${cadenas.catalogo.minutos}` },
+  { minutos: 60, etiqueta: `60 ${cadenas.catalogo.minutos}` },
+  { minutos: 120, etiqueta: `120 ${cadenas.catalogo.minutos}` },
+  { minutos: 180, etiqueta: `180 ${cadenas.catalogo.minutos}` },
+];
+
+/** Roles de accesibilidad (evita literales en JSX). */
+export const ROLES = {
+  boton: 'button',
+  encabezado: 'header',
+  imagen: 'image',
+  resumen: 'summary',
+} as const;
+
+export const REGION_VIVA = {
+  educada: 'polite',
+  asertiva: 'assertive',
+} as const;
+
+export const TECLADO = {
+  numero: 'number-pad',
+} as const;
+
+/** `keyboardShouldPersistTaps` con nombre técnico (sin literales en JSX). */
+export const TECLADO_LISTA = {
+  persistente: 'handled',
+} as const;
+
+export const VARIANTE = {
+  primario: 'primario',
+  secundario: 'secundario',
+  texto: 'texto',
+} as const satisfies Record<string, VarianteBoton>;
+
+export const TIPO_BANNER = {
+  error: 'error',
+  aviso: 'aviso',
+} as const satisfies Record<string, TipoBanner>;
+
+export const REDIMENSION = {
+  cover: 'cover',
+} as const;
+
+export const ICONOS = {
+  abierto: 'time-outline',
+  cerrado: 'close-circle-outline',
+  desconocido: 'help-circle-outline',
+  destacado: 'star',
+  estrella: 'star-outline',
+  comoLlegar: 'navigate-outline',
+  whatsapp: 'logo-whatsapp',
+  llamar: 'call-outline',
+  verificado: 'shield-checkmark-outline',
+  puntoSeguro: 'shield-outline',
+} as const;
+
+/** Identificadores estables para las pruebas de pantalla. */
+export const TESTID = {
+  inicioLista: 'inicio-lista',
+  inicioBuscador: 'inicio-buscador',
+  inicioLimpiarBusqueda: 'inicio-limpiar-busqueda',
+  inicioBannerOffline: 'inicio-banner-offline',
+  inicioVacio: 'inicio-vacio',
+  inicioLimpiarFiltros: 'inicio-limpiar-filtros',
+  tarjeta: 'poi-tarjeta',
+  filtrosBoton: 'poi-filtros-boton',
+  filtrosPanel: 'poi-filtros-panel',
+  filtroCosto: 'poi-filtro-costo',
+  filtroTodosMunicipios: 'poi-filtro-municipio-todos',
+  botonWhatsapp: 'poi-contacto-whatsapp',
+  botonLlamar: 'poi-contacto-llamar',
+  contactoError: 'poi-contacto-error',
+  ficha: 'poi-ficha',
+  fichaVolver: 'poi-ficha-volver',
+  fichaComoLlegar: 'poi-ficha-como-llegar',
+  fichaErrorEnlace: 'poi-ficha-error-enlace',
+  fichaCargando: 'poi-ficha-cargando',
+  fichaVacia: 'poi-ficha-vacia',
+} as const;
+
+export function testIdCategoria(slug: string): string {
+  return `poi-filtro-categoria-${slug}`;
+}
+
+export function testIdMunicipio(id: number): string {
+  return `poi-filtro-municipio-${id}`;
+}
+
+export function testIdTiempo(minutos: number | null): string {
+  return `poi-filtro-tiempo-${minutos === null ? 'todos' : minutos}`;
+}
