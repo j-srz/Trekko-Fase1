@@ -964,7 +964,7 @@
 - `corepack pnpm --filter @trekko/itinerario-core typecheck|lint|build|test` ✔ (3 suites / 17 pruebas).
 - `corepack pnpm --filter api typecheck` ✔
 - `corepack pnpm --filter api lint` ✔ (api + núcleo)
-- `corepack pnpm --filter api lint:arch` ✔ (203 módulos, 693 dependencias)
+- `corepack pnpm --filter api lint:arch` ✔ (203 módulos, 694 dependencias)
 - `corepack pnpm --filter api test` ✔ (**25 suites / 234 pruebas** del API + **3 suites / 17 pruebas** del núcleo; exit 0)
 - `corepack pnpm --filter api build` ✔
 - E-12 con 500 POIs en **188 ms** (meta ≤ 3 s); núcleo con 100 candidatos < 100 ms; paridad haversine/PostGIS < 1 %.

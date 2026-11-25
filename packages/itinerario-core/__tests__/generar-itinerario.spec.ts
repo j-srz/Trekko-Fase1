@@ -349,8 +349,10 @@ describe('itinerario-core — generador', () => {
         puntuacionVisible: 3 + (indice % 20) / 10,
       }),
     );
+    // Duración amplia: mide selección, score y ordenamiento de los 100 POIs,
+    // no los recortes iterativos de presupuesto/duración (cubiertos aparte).
     const entrada = {
-      prefs: prefs({ duracionMin: 600, presupuestoMxn: 5000 }),
+      prefs: prefs({ duracionMin: 10_000, presupuestoMxn: 100_000 }),
       candidatos,
       config: CONFIG,
     };

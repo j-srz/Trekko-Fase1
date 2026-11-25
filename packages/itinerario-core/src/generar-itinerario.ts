@@ -775,5 +775,3 @@ export function generarItinerario(
     sugerencias,
   };
 }
-
-export { calcularTotales as calcularTotalesParaPruebas };
