@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { Boton, Campo, Chip } from '@/shared/ui';
@@ -43,6 +44,12 @@ export function FormularioItinerario({
   onAlternarInteres,
   onGenerar,
 }: Props) {
+  useAnuncioAccesible(
+    catalogosVacios
+      ? t('itinerarios.validacion.catalogoVacio')
+      : errores.municipioId ?? null,
+  );
+
   return (
     <View style={estilos.contenedor} testID={TESTID.formulario}>
       <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
