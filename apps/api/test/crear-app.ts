@@ -2,6 +2,7 @@ import {
   INestApplication,
   Type,
   ValidationPipe,
+  type Provider,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -20,10 +21,12 @@ import { RequestIdInterceptor } from '../src/common/interceptors/request-id.inte
  */
 export async function crearAppPruebas(
   controladoresExtra: Type<unknown>[] = [],
+  proveedoresExtra: Provider[] = [],
 ): Promise<INestApplication> {
   const modulo = await Test.createTestingModule({
     imports: [AppModule],
     controllers: controladoresExtra,
+    providers: proveedoresExtra,
   }).compile();
 
   const app = modulo.createNestApplication({ bodyParser: false });
