@@ -1,0 +1,179 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de la tarjeta 1`] = `
+<View
+  accessibilityHint="Ver la ficha del lugar"
+  accessibilityLabel="Fonda La Esquina, Restaurante, Abierto ahora, 120 pesos"
+  accessibilityRole="button"
+  accessibilityState={
+    {
+      "busy": undefined,
+      "checked": undefined,
+      "disabled": undefined,
+      "expanded": undefined,
+      "selected": undefined,
+    }
+  }
+  accessibilityValue={
+    {
+      "max": undefined,
+      "min": undefined,
+      "now": undefined,
+      "text": undefined,
+    }
+  }
+  accessible={true}
+  collapsable={false}
+  focusable={true}
+  onBlur={[Function]}
+  onClick={[Function]}
+  onFocus={[Function]}
+  onResponderGrant={[Function]}
+  onResponderMove={[Function]}
+  onResponderRelease={[Function]}
+  onResponderTerminate={[Function]}
+  onResponderTerminationRequest={[Function]}
+  onStartShouldSetResponder={[Function]}
+  testID="poi-tarjeta"
+>
+  <View
+    accessible={false}
+    style={
+      {
+        "backgroundColor": "#FFFFFF",
+        "borderColor": "#D5DBDE",
+        "borderRadius": 16,
+        "borderWidth": 1,
+        "gap": 8,
+        "padding": 16,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "flex-start",
+          "flexDirection": "row",
+          "gap": 8,
+        }
+      }
+    >
+      <Text
+        allowFontScaling={true}
+        style={
+          {
+            "color": "#0A3641",
+            "flexShrink": 1,
+            "fontSize": 18,
+            "fontWeight": "600",
+            "lineHeight": 26,
+          }
+        }
+      >
+        Fonda La Esquina
+      </Text>
+    </View>
+    <Text
+      allowFontScaling={true}
+      style={
+        {
+          "color": "#4A5A5F",
+          "fontSize": 14,
+          "fontWeight": "400",
+          "lineHeight": 20,
+        }
+      }
+    >
+      Restaurante
+    </Text>
+    <View
+      accessibilityLabel="Abierto ahora"
+      accessible={false}
+      style={
+        {
+          "alignItems": "center",
+          "flexDirection": "row",
+          "gap": 4,
+        }
+      }
+    >
+      <Text
+        allowFontScaling={false}
+        selectable={false}
+        style={
+          [
+            {
+              "color": "#00754A",
+              "fontSize": 16,
+            },
+            undefined,
+            {
+              "fontFamily": "ionicons",
+              "fontStyle": "normal",
+              "fontWeight": "normal",
+            },
+            {},
+          ]
+        }
+      >
+        
+      </Text>
+      <Text
+        allowFontScaling={true}
+        style={
+          [
+            {
+              "flexShrink": 1,
+              "fontSize": 14,
+              "fontWeight": "600",
+              "lineHeight": 20,
+            },
+            {
+              "color": "#00754A",
+            },
+          ]
+        }
+      >
+        Abierto ahora
+      </Text>
+    </View>
+    <View
+      style={
+        {
+          "flexDirection": "row",
+          "flexWrap": "wrap",
+          "gap": 8,
+          "justifyContent": "space-between",
+        }
+      }
+    >
+      <Text
+        allowFontScaling={true}
+        style={
+          {
+            "color": "#0A3641",
+            "fontSize": 14,
+            "fontWeight": "400",
+            "lineHeight": 20,
+          }
+        }
+      >
+        120 pesos
+      </Text>
+      <Text
+        allowFontScaling={true}
+        style={
+          {
+            "color": "#0A3641",
+            "fontSize": 14,
+            "fontWeight": "400",
+            "lineHeight": 20,
+          }
+        }
+      >
+        Sin reseñas aún
+      </Text>
+    </View>
+  </View>
+</View>
+`;
