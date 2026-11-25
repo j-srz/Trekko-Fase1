@@ -29,7 +29,7 @@ jest.mock('@/core/db/database', () => ({
       throw new Error('La base local no está disponible en las pruebas: usa un doble.');
     }),
     batch: jest.fn(),
-    write: jest.fn(),
+    write: jest.fn(async (escritura: () => Promise<void>) => escritura()),
   },
 }));
 

@@ -38,21 +38,25 @@ export class PoiLocalRepo {
   /** Crea o actualiza un POI a partir de un delta (E-10). */
   async upsertDelta(delta: PoiDelta): Promise<void> {
     const existente = await this.coleccion.find(delta.id).catch(() => null);
-    if (existente) {
-      await existente.update((p) => this.aplicarDelta(p, delta));
-    } else {
-      await this.coleccion.create((p) => {
-        p._raw.id = delta.id;
-        this.aplicarDelta(p, delta);
-      });
-    }
+    await database.write(async () => {
+      if (existente) {
+        await existente.update((p) => this.aplicarDelta(p, delta));
+      } else {
+        await this.coleccion.create((p) => {
+          p._raw.id = delta.id;
+          this.aplicarDelta(p, delta);
+        });
+      }
+    });
   }
 
   /** Borra permanentemente un POI de la caché (usado con `activo: false`). */
   async eliminar(id: string): Promise<void> {
     const existente = await this.coleccion.find(id).catch(() => null);
     if (existente) {
-      await existente.destroyPermanently();
+      await database.write(async () => {
+        await existente.destroyPermanently();
+      });
     }
   }
 
@@ -82,16 +86,18 @@ export class PoiLocalRepo {
    */
   async guardarDetalle(detalle: PoiDetalle): Promise<void> {
     const existente = await this.coleccion.find(detalle.id).catch(() => null);
-    if (existente) {
-      await existente.update((p) => this.aplicarDetalle(p, detalle));
-      return;
-    }
+    await database.write(async () => {
+      if (existente) {
+        await existente.update((p) => this.aplicarDetalle(p, detalle));
+        return;
+      }
 
-    await this.coleccion.create((p) => {
-      p._raw.id = detalle.id;
-      p.activo = true;
-      p.actualizadoEn = Date.now();
-      this.aplicarDetalle(p, detalle);
+      await this.coleccion.create((p) => {
+        p._raw.id = detalle.id;
+        p.activo = true;
+        p.actualizadoEn = Date.now();
+        this.aplicarDetalle(p, detalle);
+      });
     });
   }
 
@@ -103,19 +109,21 @@ export class PoiLocalRepo {
    */
   async guardarResumen(resumen: PoiResumen): Promise<void> {
     const existente = await this.coleccion.find(resumen.id).catch(() => null);
-    if (existente) {
-      await existente.update((p) => {
+    await database.write(async () => {
+      if (existente) {
+        await existente.update((p) => {
+          p.activo = true;
+          this.aplicarResumen(p, resumen);
+        });
+        return;
+      }
+
+      await this.coleccion.create((p) => {
+        p._raw.id = resumen.id;
         p.activo = true;
+        p.actualizadoEn = Date.now();
         this.aplicarResumen(p, resumen);
       });
-      return;
-    }
-
-    await this.coleccion.create((p) => {
-      p._raw.id = resumen.id;
-      p.activo = true;
-      p.actualizadoEn = Date.now();
-      this.aplicarResumen(p, resumen);
     });
   }
 

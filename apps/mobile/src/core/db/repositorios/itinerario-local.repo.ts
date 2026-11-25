@@ -22,18 +22,22 @@ export class ItinerarioLocalRepo {
   }
 
   async guardar(itinerario: ItinerarioLocal): Promise<void> {
-    await this.coleccion.create((m) => {
-      m._raw.id = itinerario.id;
-      m.titulo = itinerario.titulo;
-      m.propuestaJson = itinerario.propuesta;
-      m.creadoEn = itinerario.creadoEn;
+    await database.write(async () => {
+      await this.coleccion.create((m) => {
+        m._raw.id = itinerario.id;
+        m.titulo = itinerario.titulo;
+        m.propuestaJson = itinerario.propuesta;
+        m.creadoEn = itinerario.creadoEn;
+      });
     });
   }
 
   async eliminar(id: string): Promise<void> {
     const existente = await this.coleccion.find(id).catch(() => null);
     if (existente) {
-      await existente.destroyPermanently();
+      await database.write(async () => {
+        await existente.destroyPermanently();
+      });
     }
   }
 
@@ -60,9 +64,11 @@ export class ItinerarioLocalRepo {
       return;
     }
 
-    await database.batch(
-      ...paradas.map((parada) => parada.prepareDestroyPermanently()),
-      ...itinerarios.map((itinerario) => itinerario.prepareDestroyPermanently()),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...paradas.map((parada) => parada.prepareDestroyPermanently()),
+        ...itinerarios.map((itinerario) => itinerario.prepareDestroyPermanently()),
+      );
+    });
   }
 }

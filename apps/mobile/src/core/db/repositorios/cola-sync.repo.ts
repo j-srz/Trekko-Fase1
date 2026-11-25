@@ -28,14 +28,16 @@ export class ColaSyncRepo {
   async encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
     const opId = Crypto.randomUUID();
     const ahora = Date.now();
-    await this.coleccion.create((op) => {
-      op._raw.id = opId;
-      op.tipo = tipo;
-      op.datosJson = datos;
-      op.ocurridoEn = ahora;
-      op.estado = 'pendiente';
-      op.intentos = 0;
-      op.creadoEn = ahora;
+    await database.write(async () => {
+      await this.coleccion.create((op) => {
+        op._raw.id = opId;
+        op.tipo = tipo;
+        op.datosJson = datos;
+        op.ocurridoEn = ahora;
+        op.estado = 'pendiente';
+        op.intentos = 0;
+        op.creadoEn = ahora;
+      });
     });
     return opId;
   }
@@ -56,33 +58,39 @@ export class ColaSyncRepo {
 
   async marcarEnviando(opIds: string[]): Promise<void> {
     const ops = await this.coleccion.query(Q.where('id', Q.oneOf(opIds))).fetch();
-    await database.batch(
-      ...ops.map((op) =>
-        op.prepareUpdate((o) => {
-          o.estado = 'enviando';
-        }),
-      ),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...ops.map((op) =>
+          op.prepareUpdate((o) => {
+            o.estado = 'enviando';
+          }),
+        ),
+      );
+    });
   }
 
   async marcarOk(opIds: string[]): Promise<void> {
     const ops = await this.coleccion.query(Q.where('id', Q.oneOf(opIds))).fetch();
-    await database.batch(
-      ...ops.map((op) =>
-        op.prepareUpdate((o) => {
-          o.estado = 'ok';
-          o.ultimoError = null;
-        }),
-      ),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...ops.map((op) =>
+          op.prepareUpdate((o) => {
+            o.estado = 'ok';
+            o.ultimoError = null;
+          }),
+        ),
+      );
+    });
   }
 
   async marcarRechazada(opId: string, motivo: string): Promise<void> {
     const op = await this.coleccion.find(opId).catch(() => null);
     if (op) {
-      await op.update((o) => {
-        o.estado = 'rechazada';
-        o.ultimoError = motivo;
+      await database.write(async () => {
+        await op.update((o) => {
+          o.estado = 'rechazada';
+          o.ultimoError = motivo;
+        });
       });
     }
   }
@@ -90,15 +98,17 @@ export class ColaSyncRepo {
   /** Tras un fallo de red: vuelve a `pendiente` (conserva `opId`) y suma intento. */
   async marcarErrorReintentar(opIds: string[], error: string): Promise<void> {
     const ops = await this.coleccion.query(Q.where('id', Q.oneOf(opIds))).fetch();
-    await database.batch(
-      ...ops.map((op) =>
-        op.prepareUpdate((o) => {
-          o.estado = 'pendiente';
-          o.intentos += 1;
-          o.ultimoError = error;
-        }),
-      ),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...ops.map((op) =>
+          op.prepareUpdate((o) => {
+            o.estado = 'pendiente';
+            o.intentos += 1;
+            o.ultimoError = error;
+          }),
+        ),
+      );
+    });
   }
 
   /**
@@ -111,6 +121,8 @@ export class ColaSyncRepo {
     if (ops.length === 0) {
       return;
     }
-    await database.batch(...ops.map((op) => op.prepareDestroyPermanently()));
+    await database.write(async () => {
+      await database.batch(...ops.map((op) => op.prepareDestroyPermanently()));
+    });
   }
 }

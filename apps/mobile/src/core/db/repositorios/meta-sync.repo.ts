@@ -19,15 +19,17 @@ export class MetaSyncRepo {
 
   async guardar(clave: string, valor: string): Promise<void> {
     const existente = await this.coleccion.find(clave).catch(() => null);
-    if (existente) {
-      await existente.update((m) => {
-        m.valor = valor;
-      });
-    } else {
-      await this.coleccion.create((m) => {
-        m._raw.id = clave;
-        m.valor = valor;
-      });
-    }
+    await database.write(async () => {
+      if (existente) {
+        await existente.update((m) => {
+          m.valor = valor;
+        });
+      } else {
+        await this.coleccion.create((m) => {
+          m._raw.id = clave;
+          m.valor = valor;
+        });
+      }
+    });
   }
 }

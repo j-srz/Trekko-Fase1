@@ -19,35 +19,39 @@ export class CatalogoLocalRepo {
 
   async reemplazarCategorias(categorias: CategoriaPublica[]): Promise<void> {
     const existentes = await this.coleccionCategorias.query().fetch();
-    await database.batch(
-      ...existentes.map((c) => c.prepareDestroyPermanently()),
-      ...categorias.map((c) =>
-        this.coleccionCategorias.prepareCreate((m) => {
-          m._raw.id = String(c.id);
-          m.slug = c.slug;
-          m.nombre = c.nombre;
-          m.tipoGasto = c.tipoGasto;
-          m.icono = c.icono;
-        }),
-      ),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...existentes.map((c) => c.prepareDestroyPermanently()),
+        ...categorias.map((c) =>
+          this.coleccionCategorias.prepareCreate((m) => {
+            m._raw.id = String(c.id);
+            m.slug = c.slug;
+            m.nombre = c.nombre;
+            m.tipoGasto = c.tipoGasto;
+            m.icono = c.icono;
+          }),
+        ),
+      );
+    });
   }
 
   async reemplazarMunicipios(municipios: MunicipioPublico[]): Promise<void> {
     const existentes = await this.coleccionMunicipios.query().fetch();
-    await database.batch(
-      ...existentes.map((m) => m.prepareDestroyPermanently()),
-      ...municipios.map((m) =>
-        this.coleccionMunicipios.prepareCreate((reg) => {
-          reg._raw.id = String(m.id);
-          reg.clave = m.clave;
-          reg.nombre = m.nombre;
-          reg.esPuebloMagico = m.esPuebloMagico;
-          reg.centroideLat = m.centroide.lat;
-          reg.centroideLng = m.centroide.lng;
-        }),
-      ),
-    );
+    await database.write(async () => {
+      await database.batch(
+        ...existentes.map((m) => m.prepareDestroyPermanently()),
+        ...municipios.map((m) =>
+          this.coleccionMunicipios.prepareCreate((reg) => {
+            reg._raw.id = String(m.id);
+            reg.clave = m.clave;
+            reg.nombre = m.nombre;
+            reg.esPuebloMagico = m.esPuebloMagico;
+            reg.centroideLat = m.centroide.lat;
+            reg.centroideLng = m.centroide.lng;
+          }),
+        ),
+      );
+    });
   }
 
   async obtenerCategorias(): Promise<CategoriaPublica[]> {
