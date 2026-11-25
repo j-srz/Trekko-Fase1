@@ -71,6 +71,9 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
   const fotos = poi.fotos.filter((foto) => /^https?:\/\//.test(foto));
   const excepciones = excepcionesDe(horario);
   const etiquetaFoto = `${t('catalogo.fotoDe')} ${poi.nombre}`;
+  // El API devuelve `''` cuando el dato no existe; se trata como ausente.
+  const descripcion = poi.descripcion?.trim() ?? '';
+  const direccion = poi.direccion?.trim() ?? '';
 
   const abrirMapa = async () => {
     const abierto = await abrirEnlace(enlaceMapa(poi.ubicacion));
@@ -122,7 +125,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
 
       <Seccion titulo={t('catalogo.descripcion')}>
         <Text allowFontScaling style={estilos.parrafo}>
-          {poi.descripcion ?? t('catalogo.sinDescripcion')}
+          {descripcion.length > 0 ? descripcion : t('catalogo.sinDescripcion')}
         </Text>
       </Seccion>
 
@@ -171,7 +174,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
 
       <Seccion titulo={t('catalogo.direccion')}>
         <Text allowFontScaling style={estilos.parrafo}>
-          {poi.direccion ?? t('catalogo.sinDireccion')}
+          {direccion.length > 0 ? direccion : t('catalogo.sinDireccion')}
         </Text>
       </Seccion>
 

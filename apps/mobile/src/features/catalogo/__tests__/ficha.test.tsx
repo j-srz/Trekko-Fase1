@@ -103,13 +103,21 @@ describe('ficha de POI (FRONT-04 tarea 4)', () => {
   it('sin detalle cacheado muestra estados explícitos y el aviso offline', async () => {
     mockEstadoPoi = {
       ...mockEstadoPoi,
-      poi: crearPoiVista({ nombre: 'Kiosco', descripcion: null, horario: null, fotos: [] }),
+      // El API devuelve `''` cuando el dato no existe.
+      poi: crearPoiVista({
+        nombre: 'Kiosco',
+        descripcion: '',
+        direccion: '',
+        horario: null,
+        fotos: [],
+      }),
       sinRed: true,
     };
     await render(<PantallaPoi />);
 
     expect(screen.getByText(cadenas.comun.sinConexion)).toBeOnTheScreen();
     expect(screen.getByText(cadenas.catalogo.sinDescripcion)).toBeOnTheScreen();
+    expect(screen.getByText(cadenas.catalogo.sinDireccion)).toBeOnTheScreen();
     // Aparece en el estado de la cabecera y en la sección de horario.
     expect(screen.getAllByText(cadenas.catalogo.horarioNoDisponible).length).toBeGreaterThan(0);
   });
