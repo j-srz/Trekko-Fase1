@@ -1,0 +1,425 @@
+{
+  "prefs": {
+    "municipioId": 1,
+    "fecha": "2026-11-29",
+    "duracionMin": 330,
+    "presupuestoMxn": 1000,
+    "intereses": [],
+    "horaInicio": "09:00",
+    "incluirHospedaje": false,
+    "permitirDividirDias": false
+  },
+  "config": {
+    "tarifaKm": 5,
+    "velocidadKmh": 40,
+    "factorRuta": 1.3,
+    "pesos": {
+      "interes": 0.4,
+      "calificacion": 0.4,
+      "costo": 0.2
+    },
+    "mediaGlobalC": 4
+  },
+  "candidatos": [
+    {
+      "nombre": "Plaza",
+      "categoriaSlug": "atractivo",
+      "tipoGasto": "acceso",
+      "lat": 21.88,
+      "lng": -102.3,
+      "costo": 0,
+      "duracionVisitaMin": 60,
+      "horario": {
+        "lun": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mar": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "jue": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "vie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "sab": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "dom": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ]
+      },
+      "puntuacionVisible": 5,
+      "id": "a-plaza"
+    },
+    {
+      "nombre": "Mirador",
+      "categoriaSlug": "atractivo",
+      "tipoGasto": "acceso",
+      "lat": 21.999909,
+      "lng": -102.3,
+      "costo": 50,
+      "duracionVisitaMin": 90,
+      "horario": {
+        "lun": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mar": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "jue": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "vie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "sab": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "dom": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ]
+      },
+      "puntuacionVisible": 4.5,
+      "id": "b-mirador"
+    },
+    {
+      "nombre": "Comida",
+      "categoriaSlug": "restaurante",
+      "tipoGasto": "comida",
+      "lat": 22.119818,
+      "lng": -102.3,
+      "costo": 250,
+      "duracionVisitaMin": 75,
+      "horario": {
+        "lun": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mar": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "jue": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "vie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "sab": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "dom": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ]
+      },
+      "puntuacionVisible": 4.8,
+      "id": "c-comida"
+    },
+    {
+      "nombre": "Artesanías",
+      "categoriaSlug": "artesania",
+      "tipoGasto": "compra",
+      "lat": 22.239727,
+      "lng": -102.3,
+      "costo": 150,
+      "duracionVisitaMin": 45,
+      "horario": {
+        "lun": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mar": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "mie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "jue": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "vie": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "sab": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ],
+        "dom": [
+          [
+            "00:00",
+            "24:00"
+          ]
+        ]
+      },
+      "puntuacionVisible": 4,
+      "id": "d-artesanias"
+    },
+    {
+      "nombre": "Cerrado domingo A",
+      "categoriaSlug": "atractivo",
+      "tipoGasto": "actividad",
+      "lat": 21.8801,
+      "lng": -102.3001,
+      "costo": 1,
+      "duracionVisitaMin": 60,
+      "horario": {
+        "lun": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "mar": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "mie": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "jue": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "vie": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "sab": [
+          [
+            "09:00",
+            "14:00"
+          ]
+        ],
+        "dom": []
+      },
+      "puntuacionVisible": 5,
+      "id": "e-cerrado"
+    },
+    {
+      "nombre": "Cerrado domingo B",
+      "categoriaSlug": "restaurante",
+      "tipoGasto": "comida",
+      "lat": 21.8802,
+      "lng": -102.3002,
+      "costo": 1,
+      "duracionVisitaMin": 60,
+      "horario": {
+        "lun": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "mar": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "mie": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "jue": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "vie": [
+          [
+            "09:00",
+            "18:00"
+          ]
+        ],
+        "sab": [
+          [
+            "09:00",
+            "14:00"
+          ]
+        ],
+        "dom": []
+      },
+      "puntuacionVisible": 5,
+      "id": "f-cerrado"
+    }
+  ],
+  "respuesta": {
+    "parametros": {
+      "municipioId": 1,
+      "fecha": "2026-11-29",
+      "duracionHoras": 5.5,
+      "presupuestoMxn": 1000,
+      "intereses": [],
+      "incluirHospedaje": false,
+      "permitirDividirDias": false,
+      "horaInicio": "09:00"
+    },
+    "dias": [
+      {
+        "dia": 1,
+        "fecha": "2026-11-29",
+        "paradas": [
+          {
+            "orden": 1,
+            "poiId": "a-plaza",
+            "nombre": "Plaza",
+            "categoriaSlug": "atractivo",
+            "horaLlegada": "09:00",
+            "duracionVisitaMin": 60,
+            "costoMxn": 0,
+            "traslado": null
+          },
+          {
+            "orden": 2,
+            "poiId": "b-mirador",
+            "nombre": "Mirador",
+            "categoriaSlug": "atractivo",
+            "horaLlegada": "10:26",
+            "duracionVisitaMin": 90,
+            "costoMxn": 50,
+            "traslado": {
+              "km": 17.33,
+              "min": 26,
+              "costoMxn": 86.67
+            }
+          },
+          {
+            "orden": 3,
+            "poiId": "c-comida",
+            "nombre": "Comida",
+            "categoriaSlug": "restaurante",
+            "horaLlegada": "12:22",
+            "duracionVisitaMin": 75,
+            "costoMxn": 250,
+            "traslado": {
+              "km": 17.33,
+              "min": 26,
+              "costoMxn": 86.67
+            }
+          }
+        ]
+      }
+    ],
+    "costoTotalMxn": 473.33,
+    "duracionTotalMin": 277,
+    "desglose": {
+      "accesos": 50,
+      "comida": 250,
+      "compras": 0,
+      "hospedaje": 0,
+      "traslados": 173.33
+    },
+    "dentroDePresupuesto": true,
+    "advertencias": [
+      {
+        "codigo": "POI_CERRADO_OMITIDO",
+        "mensaje": "2 POI(s) cerrados en la fecha se omitieron."
+      },
+      {
+        "codigo": "DURACION_EXCEDIDA",
+        "mensaje": "El itinerario no cabe en la duración solicitada y se recortaron paradas."
+      }
+    ],
+    "sugerencias": [],
+    "origen": "servidor"
+  }
+}

@@ -144,6 +144,14 @@ export class FakeColaSyncRepo {
     }
   }
 
+  /** Cancela una operación aún pendiente (FRONT-06). */
+  async cancelar(opId: string): Promise<void> {
+    const op = this.ops.get(opId);
+    if (op && op.estado === 'pendiente') {
+      this.ops.delete(opId);
+    }
+  }
+
   estadoDe(opId: string): OpFake | undefined {
     return this.ops.get(opId);
   }
