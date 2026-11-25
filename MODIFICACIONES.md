@@ -839,3 +839,33 @@
 - `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+---
+
+## Fecha y Paso/Spec
+**2026-11-24 — Verificación de FRONT-05 en dispositivo / entorno Windows (F0101-19, revisión).**
+
+## Qué se agregó o cambió
+- Se diagnosticó y resolvió el bloqueo de build Android que F0101-19 dejó abierto (`ninja: error: manifest 'build.ninja' still dirty after 100 tries`). **Causa raíz:** el SDK de Android instala **CMake 3.22.1 con ninja 1.10.2**, y esa versión de ninja **no soporta rutas > 260 caracteres** en Windows (soportado desde **ninja 1.12.0**). El `build.ninja` de `react-native-screens` declara como dependencia del edge `RERUN_CMAKE` el archivo de prefab `.../cmake/ReactAndroid/ReactAndroidConfigVersion.cmake` (**252 caracteres** de ruta); ninja 1.10.2 no consigue hacer `stat` de esa ruta, marca el manifest como *dirty*, reejecuta CMake, CMake reescribe lo mismo y el ciclo se repite hasta agotar los 100 intentos. No era un problema de `CMakeLists.txt`, de timestamps ni de `-DCMAKE_SUPPRESS_REGENERATION`.
+- Correcciones aplicadas, **todas locales al entorno** (ninguna toca código de la app):
+  1. **ninja 1.12.1** instalado en `%LOCALAPPDATA%\Android\Sdk\cmake\3.22.1\bin\ninja.exe` (respaldo del original en `ninja-1.10.2.exe.bak`). Es el arreglo de fondo.
+  2. `-DCMAKE_SUPPRESS_REGENERATION=ON` inyectado a los módulos `com.android.library` desde el bloque `subprojects { ... }` añadido al final de `apps/mobile/android/build.gradle` (archivo generado por `expo prebuild`, ignorado por git) y aplicado también directamente en `node_modules/.pnpm/react-native-screens@4.30.1_*/node_modules/react-native-screens/android/build.gradle` (respaldo `.bak-f0101`). Quita el edge `RERUN_CMAKE` y, con él, el bucle.
+  3. `apps/mobile/android/local.properties` con `sdk.dir` (ignorado por git): sin él, invocar `gradlew` a mano falla con "SDK location not found".
+  4. `cmake.exe` del SDK no arranca sin el runtime MSVC en el `PATH` (falla con `0xC0000135` y sin salida). Se compila con `C:\Program Files\Android\Android Studio\jbr\bin` al principio del `PATH` y `JAVA_HOME` apuntando a ese JBR (mismo workaround que F0101-08).
+  5. La máquina tiene **8 GB de RAM**: compilar con 8 `clang++` en paralelo agota el commit (`LLVM ERROR: out of memory`, `0x5AF`, `0xE06D7363`). Se añadió `org.gradle.workers.max=2` a `%USERPROFILE%\.gradle\gradle.properties` y la compilación final se hizo con `-j1` (`CMAKE_BUILD_PARALLEL_LEVEL=1`, `--max-workers=1`).
+  6. `apps/mobile/.env`: `EXPO_PUBLIC_API_URL` tenía un **espacio final** (`http://10.0.2.2:3000 `), lo que rompía todas las peticiones del cliente (banner "Algo salió mal" en Inicio). Corregido.
+  7. `apps/api/.env` copiado desde el repo principal (ignorado por git) para poder levantar `start:dev` en el worktree.
+- Resultado: `:app:assembleDebug -PreactNativeArchitectures=x86_64` → **BUILD SUCCESSFUL** (APK debug de 90.7 MB), instalado en `emulator-5554`; la app abre (E-01 "Crea tu cuenta" y luego `(tabs)` Inicio/Grupos/Mapa/Perfil). Backend verificado: `trekko-db-dev` + `pnpm --filter api start:dev` con `/health` OK y seeds cargados (12 POIs, 2 usuarios).
+
+## Motivo
+- Cerrar la verificación en dispositivo que F0101-19 dejó pendiente sin tocar código de la app: el bloqueo era 100 % del toolchain (ninja < 1.12 + RAM del host), no del proyecto.
+
+## Pendientes / riesgos detectados
+- **Sin `GOOGLE_MAPS_API_KEY`** la pestaña Mapa lanza `API key not found` desde `play-services-maps` (limitación ya documentada en FRONT-05: Android no pinta teselas). Para probar el mapa hay que definir la clave en `apps/mobile/.env` y regenerar el bundle.
+- Tras `adb shell pm clear com.trekko.app` la app quedó en **pantalla negra** (el árbol monta `(tabs)` pero no dibuja contenido); conviene revisarlo como posible bug de arranque/guarda. Con datos limpios y sin sesión debería verse el registro.
+- ninja 1.12.1 vive dentro del SDK de Android: **se pierde** si se reinstala el paquete `cmake;3.22.1` con `sdkmanager` o al cambiar de máquina. Al reproducir en otro equipo, instalar ninja >= 1.12 o usar EAS/CI Linux.
+- Si el build local sigue siendo inviable por RAM, usar EAS:
+  `npx eas build --profile development --platform android` (con el proyecto/Owner configurado en `apps/mobile/eas.json`).
+
+## Archivos afectados
+- `MODIFICACIONES.md` (esta entrada)
+- Entorno (no versionado): `Sdk/cmake/3.22.1/bin/ninja.exe`, `apps/mobile/android/build.gradle`, `apps/mobile/android/local.properties`, `node_modules/.pnpm/react-native-screens@*/.../android/build.gradle`, `~/.gradle/gradle.properties`, `apps/mobile/.env`, `apps/api/.env`
