@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/core/i18n/es';
@@ -7,7 +6,7 @@ import { BotonesContacto } from '@/features/catalogo/components/BotonesContacto'
 import { EstadoAbierto } from '@/features/catalogo/components/EstadoAbierto';
 import { formatearCosto } from '@/features/catalogo/formato';
 import { estadoDeHorario } from '@/features/catalogo/services/horario';
-import { Boton } from '@/shared/ui';
+import { Boton, Icono } from '@/shared/ui';
 
 import { textoDistancia } from '../formato';
 import {
@@ -81,7 +80,7 @@ export function HojaPoi({ poi, ahora, onCerrar, onVerFicha }: Props) {
             </Text>
             {poi.destacado ? (
               <View style={estilos.destacado}>
-                <Ionicons name={ICONO_DESTACADO} size={12} color={colores.terracotaTexto} />
+                <Icono color={colores.terracotaTexto} name={ICONO_DESTACADO} size={12} />
                 <Text allowFontScaling style={estilos.destacadoTexto}>
                   {t('catalogo.destacado')}
                 </Text>

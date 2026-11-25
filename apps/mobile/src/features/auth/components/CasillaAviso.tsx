@@ -1,7 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { colores, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
+import { Icono } from '@/shared/ui';
 
 import { ACCESIBILIDAD, ICONOS, REGION_VIVA } from '../types';
 
@@ -21,6 +22,8 @@ type Props = {
  * área táctil mínima. El error se anuncia por `accessibilityLiveRegion`.
  */
 export function CasillaAviso({ etiqueta, aceptado, onCambiar, error, testID }: Props) {
+  useAnuncioAccesible(error);
+
   return (
     <View style={estilos.contenedor}>
       <Pressable
@@ -33,7 +36,7 @@ export function CasillaAviso({ etiqueta, aceptado, onCambiar, error, testID }: P
       >
         <View style={[estilos.caja, aceptado ? estilos.cajaMarcada : null]}>
           {aceptado ? (
-            <Ionicons name={ICONOS.marca} size={18} color={colores.textoInverso} />
+            <Icono color={colores.textoInverso} name={ICONOS.marca} size={18} />
           ) : null}
         </View>
         <Text allowFontScaling style={estilos.etiqueta}>

@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
+import { Icono } from '@/shared/ui';
 
 import { etiquetaEstado } from '../formato';
 import type { EstadoHorario } from '../services/horario';
@@ -26,7 +26,7 @@ export function EstadoAbierto({ estado, accesible = true, testID }: Props) {
       style={estilos.fila}
       testID={testID}
     >
-      <Ionicons name={presentacion.icono} size={16} color={presentacion.color} />
+      <Icono color={presentacion.color} name={presentacion.icono} size={16} />
       <Text allowFontScaling style={[estilos.texto, { color: presentacion.color }]}>
         {texto}
       </Text>

@@ -1,7 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colores, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
+
+import { Icono } from './icono';
 
 type Props = {
   etiqueta: string;
@@ -35,7 +36,7 @@ export function Chip({
     >
       {seleccionado ? (
         // El estado seleccionado también se comunica con un icono.
-        <Ionicons name="checkmark" size={16} color={colores.textoInverso} />
+        <Icono color={colores.textoInverso} name="checkmark" size={16} />
       ) : null}
       <Text
         allowFontScaling
@@ -55,6 +56,7 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     gap: espacio.xs,
     paddingHorizontal: espacio.md,
+    paddingVertical: espacio.xs,
     borderRadius: radio.chip,
     borderWidth: 1.5,
     borderColor: colores.borde,
@@ -73,6 +75,8 @@ const estilos = StyleSheet.create({
   texto: {
     ...tipografia.secundario,
     color: colores.textoPrimario,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   textoSeleccionado: {
     color: colores.textoInverso,

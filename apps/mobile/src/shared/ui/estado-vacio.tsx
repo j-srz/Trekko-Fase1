@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { cadenas } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
+
+import { Icono } from './icono';
 
 type Props = {
   /** Si no se indica, se usa la cadena común de vacío. */
@@ -24,7 +25,7 @@ export function EstadoVacio({ titulo, mensaje, testID }: Props) {
       style={estilos.contenedor}
       testID={testID}
     >
-      <Ionicons name="compass-outline" size={40} color={colores.textoSecundario} />
+      <Icono color={colores.textoSecundario} name="compass-outline" size={40} />
       <Text allowFontScaling style={estilos.titulo}>
         {tituloFinal}
       </Text>

@@ -1,11 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { ItinerarioPropuesta } from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
-import { Banner, Boton } from '@/shared/ui';
+import { Banner, Boton, Icono } from '@/shared/ui';
 
 import {
   etiquetaDuracion,
@@ -92,7 +91,7 @@ export function ResultadoItinerario({
           accessibilityLabel={etiquetaTotal(total)}
           style={estilos.bloqueResumen}
         >
-          <Ionicons name={ICONOS.dinero} size={20} color={colores.azulProfundo} />
+          <Icono color={colores.azulProfundo} name={ICONOS.dinero} size={20} />
           <Text allowFontScaling style={estilos.etiqueta}>
             {t('itinerarios.resultado.total')}
           </Text>
@@ -106,7 +105,7 @@ export function ResultadoItinerario({
           accessibilityLabel={etiquetaDuracion(duracion)}
           style={estilos.bloqueResumen}
         >
-          <Ionicons name={ICONOS.reloj} size={20} color={colores.azulProfundo} />
+          <Icono color={colores.azulProfundo} name={ICONOS.reloj} size={20} />
           <Text allowFontScaling style={estilos.etiqueta}>
             {t('itinerarios.resultado.duracionTotal')}
           </Text>
@@ -117,14 +116,14 @@ export function ResultadoItinerario({
       </View>
 
       <View style={estilos.presupuesto}>
-        <Ionicons
-          name={propuesta.dentroDePresupuesto ? ICONOS.dentro : ICONOS.fuera}
-          size={20}
+        <Icono
           color={
             propuesta.dentroDePresupuesto
               ? colores.verdeAventuraTexto
               : colores.errorTexto
           }
+          name={propuesta.dentroDePresupuesto ? ICONOS.dentro : ICONOS.fuera}
+          size={20}
         />
         <Text
           allowFontScaling

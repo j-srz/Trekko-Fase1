@@ -41,6 +41,10 @@ describe('contraste', () => {
     ['textoInverso sobre azulProfundo (chip activo)', colores.textoInverso, colores.azulProfundo],
     ['errorTexto sobre errorFondo', colores.errorTexto, colores.errorFondo],
     ['avisoTexto sobre avisoFondo', colores.avisoTexto, colores.avisoFondo],
+    ['textoInverso sobre terracotaTexto (pin de artesanía)', colores.textoInverso, colores.terracotaTexto],
+    ['verdeAventuraTexto sobre errorFondo (reintentar)', colores.verdeAventuraTexto, colores.errorFondo],
+    ['verdeAventuraTexto sobre avisoFondo (reintentar)', colores.verdeAventuraTexto, colores.avisoFondo],
+    ['terracotaTexto sobre avisoFondo (destacado)', colores.terracotaTexto, colores.avisoFondo],
   ])('cumple AA: %s', (_descripcion, texto, fondo) => {
     expect(cumpleAA(texto, fondo)).toBe(true);
   });

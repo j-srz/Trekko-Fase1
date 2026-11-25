@@ -3,8 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Ionicons } from '@expo/vector-icons';
-
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { BotonesContacto } from '@/features/catalogo/components/BotonesContacto';
@@ -34,7 +33,7 @@ import {
   VARIANTE,
   type PoiVista,
 } from '@/features/catalogo/types';
-import { Banner, Boton, Cargando, EstadoVacio, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cargando, EstadoVacio, Icono, Pantalla } from '@/shared/ui';
 
 function Seccion({ titulo, children }: PropsWithChildren<{ titulo: string }>) {
   return (
@@ -75,6 +74,8 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
   const descripcion = poi.descripcion?.trim() ?? '';
   const direccion = poi.direccion?.trim() ?? '';
 
+  useAnuncioAccesible(errorMapa);
+
   const abrirMapa = async () => {
     const abierto = await abrirEnlace(enlaceMapa(poi.ubicacion));
     setErrorMapa(abierto ? null : t('catalogo.errorAlAbrirEnlace'));
@@ -88,7 +89,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
         </Text>
         {poi.destacado ? (
           <View style={estilos.destacado}>
-            <Ionicons name={ICONOS.destacado} size={14} color={colores.terracotaTexto} />
+            <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
             <Text allowFontScaling style={estilos.destacadoTexto}>
               {t('catalogo.destacado')}
             </Text>
@@ -187,7 +188,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
 
       {poi.puntoSeguro === true ? (
         <View style={estilos.filaIcono}>
-          <Ionicons name={ICONOS.puntoSeguro} size={18} color={colores.verdeAventuraTexto} />
+          <Icono color={colores.verdeAventuraTexto} name={ICONOS.puntoSeguro} size={18} />
           <Text allowFontScaling style={estilos.parrafo}>
             {t('catalogo.puntoSeguro')}
           </Text>
@@ -197,7 +198,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
       {poi.negocio !== null ? (
         <View style={estilos.filaIcono}>
           {poi.negocio.verificado ? (
-            <Ionicons name={ICONOS.verificado} size={18} color={colores.verdeAventuraTexto} />
+            <Icono color={colores.verdeAventuraTexto} name={ICONOS.verificado} size={18} />
           ) : null}
           <Text allowFontScaling style={estilos.parrafo}>
             {poi.negocio.nombre}

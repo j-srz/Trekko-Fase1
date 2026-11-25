@@ -7,6 +7,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { cadenas } from '@/core/i18n/es';
 import { colores, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
 
@@ -54,6 +55,8 @@ export function Campo({
   testID,
 }: Props) {
   const pista = error !== undefined ? error : ayuda;
+
+  useAnuncioAccesible(error === undefined ? null : `${cadenas.comun.errorDeCampo}: ${error}`);
 
   return (
     <View style={estilos.contenedor}>

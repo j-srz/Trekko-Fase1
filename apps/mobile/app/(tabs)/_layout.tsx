@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
 import { cadenas } from '@/core/i18n/es';
 import { colores, tipografia } from '@/core/theme/tokens';
+import { Icono } from '@/shared/ui';
 
 export const unstable_settings = {
   initialRouteName: 'inicio',
@@ -50,9 +50,9 @@ export default function LayoutPestanas() {
             title: pestana.etiqueta,
             tabBarAccessibilityLabel: pestana.etiqueta,
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name={pestana.icono}
+              <Icono
                 color={colorDeIcono(color, colores.textoSecundario)}
+                name={pestana.icono}
                 size={size}
               />
             ),

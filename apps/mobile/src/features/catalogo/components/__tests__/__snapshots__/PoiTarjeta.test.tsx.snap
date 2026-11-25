@@ -98,7 +98,10 @@ exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de l
       }
     >
       <Text
+        accessibilityElementsHidden={true}
+        accessible={false}
         allowFontScaling={false}
+        importantForAccessibility="no-hide-descendants"
         selectable={false}
         style={
           [

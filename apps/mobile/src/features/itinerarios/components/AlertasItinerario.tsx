@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type {
@@ -8,7 +7,7 @@ import type {
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
-import { Boton } from '@/shared/ui';
+import { Boton, Icono } from '@/shared/ui';
 
 import {
   claveAdvertencia,
@@ -48,11 +47,7 @@ export function AlertasItinerario({
               key={claveAdvertencia(advertencia.codigo, indice)}
               style={estilos.fila}
             >
-              <Ionicons
-                name={ICONOS.fuera}
-                size={18}
-                color={colores.avisoTexto}
-              />
+              <Icono color={colores.avisoTexto} name={ICONOS.fuera} size={18} />
               <Text allowFontScaling style={estilos.mensaje}>
                 {advertencia.mensaje}
               </Text>
@@ -78,14 +73,14 @@ export function AlertasItinerario({
             return (
               <View key={clave} style={estilos.sugerencia}>
                 <View style={estilos.fila}>
-                  <Ionicons
+                  <Icono
+                    color={colores.verdeAventuraTexto}
                     name={
                       sugerencia.tipo === 'DIVIDIR_DOS_DIAS'
                         ? ICONOS.dividir
                         : ICONOS.alternativas
                     }
                     size={18}
-                    color={colores.verdeAventuraTexto}
                   />
                   <Text allowFontScaling style={estilos.mensaje}>
                     {sugerencia.mensaje}

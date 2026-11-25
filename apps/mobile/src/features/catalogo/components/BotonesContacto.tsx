@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { ContactoPoi, EnlacesPoi } from '@trekko/contracts';
 
+import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { Boton } from '@/shared/ui';
@@ -22,6 +23,8 @@ type Props = {
 export function BotonesContacto({ enlaces, contacto }: Props) {
   const [error, setError] = useState<string | null>(null);
   const finales = enlacesDeContacto(enlaces, contacto);
+
+  useAnuncioAccesible(error);
 
   const abrir = async (url: string) => {
     const abierto = await abrirEnlace(url);

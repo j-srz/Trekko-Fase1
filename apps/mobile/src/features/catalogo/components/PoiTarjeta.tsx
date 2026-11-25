@@ -1,10 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
-import { Tarjeta } from '@/shared/ui';
+import { Icono, Tarjeta } from '@/shared/ui';
 
 import {
   etiquetaAccesibleTarjeta,
@@ -46,7 +45,7 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
           </Text>
           {poi.destacado ? (
             <View style={estilos.destacado}>
-              <Ionicons name={ICONOS.destacado} size={14} color={colores.terracotaTexto} />
+              <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
               <Text allowFontScaling style={estilos.destacadoTexto}>
                 {t('catalogo.destacado')}
               </Text>

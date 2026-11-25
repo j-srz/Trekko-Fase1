@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Marker } from 'react-native-maps';
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { Icono } from '@/shared/ui';
 import { estadoDeHorario } from '@/features/catalogo/services/horario';
 
 import { etiquetaAccesiblePin, etiquetaCategoriaMapa } from '../formato';
@@ -58,7 +58,7 @@ export function PinCategoria({ poi, ahora, onPress }: Props) {
       <View pointerEvents={PUNTEROS.ninguno} style={estilos.contenedor}>
         {poi.destacado ? (
           <View style={estilos.destacado}>
-            <Ionicons name={ICONO_DESTACADO} size={12} color={colores.terracotaTexto} />
+            <Icono color={colores.terracotaTexto} name={ICONO_DESTACADO} size={12} />
             <Text allowFontScaling style={estilos.destacadoTexto}>
               {t('catalogo.destacado')}
             </Text>
@@ -72,11 +72,11 @@ export function PinCategoria({ poi, ahora, onPress }: Props) {
             { backgroundColor: presentacion.fondo },
           ]}
         >
-          <Ionicons name={presentacion.icono} size={20} color={colores.textoInverso} />
+          <Icono color={colores.textoInverso} name={presentacion.icono} size={20} />
         </View>
 
         <View style={estilos.etiqueta}>
-          <Text allowFontScaling numberOfLines={1} style={estilos.etiquetaTexto}>
+          <Text allowFontScaling numberOfLines={2} style={estilos.etiquetaTexto}>
             {etiquetaCategoria}
           </Text>
         </View>
@@ -91,8 +91,9 @@ const estilos = StyleSheet.create({
     gap: 2,
   },
   burbuja: {
-    width: 42,
-    height: 42,
+    // Área táctil mínima (44 pt / 48 dp); el pin se pulsa sobre el mapa.
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
