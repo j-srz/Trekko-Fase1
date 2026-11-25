@@ -1,6 +1,6 @@
 import { Q } from '@nozbe/watermelondb';
 
-import type { PoiDelta, PoiDetalle } from '@trekko/contracts';
+import type { PoiDelta, PoiDetalle, PoiResumen } from '@trekko/contracts';
 
 import { database } from '../database';
 import { Poi } from '../modelos';
@@ -95,6 +95,30 @@ export class PoiLocalRepo {
     });
   }
 
+  /**
+   * Guarda un resumen de E-08 (`GET /pois/cercanos`) sin tocar `actualizado_en`:
+   * esa marca pertenece al delta de E-10 y adelantarla haría que el sync se
+   * saltara cambios. Si el POI no existía, se crea activo (FRONT-05, decisión
+   * F0505-03).
+   */
+  async guardarResumen(resumen: PoiResumen): Promise<void> {
+    const existente = await this.coleccion.find(resumen.id).catch(() => null);
+    if (existente) {
+      await existente.update((p) => {
+        p.activo = true;
+        this.aplicarResumen(p, resumen);
+      });
+      return;
+    }
+
+    await this.coleccion.create((p) => {
+      p._raw.id = resumen.id;
+      p.activo = true;
+      p.actualizadoEn = Date.now();
+      this.aplicarResumen(p, resumen);
+    });
+  }
+
   private aplicarDetalle(p: Poi, detalle: PoiDetalle): void {
     p.nombre = detalle.nombre;
     p.categoriaId = detalle.categoria.id;
@@ -119,19 +143,23 @@ export class PoiLocalRepo {
   }
 
   private aplicarDelta(p: Poi, delta: PoiDelta): void {
-    p.nombre = delta.nombre;
-    p.categoriaId = delta.categoria.id;
-    p.categoriaSlug = delta.categoria.slug;
-    p.categoriaNombre = delta.categoria.nombre;
-    p.municipioId = delta.municipioId;
-    p.ubicacionLat = delta.ubicacion.lat;
-    p.ubicacionLng = delta.ubicacion.lng;
-    p.costoPromedio = delta.costoPromedio;
-    p.destacado = delta.destacado;
-    p.puntuacionVisible = delta.puntuacionVisible;
-    p.numResenas = delta.numResenas;
-    p.enlacesJson = delta.enlaces;
+    this.aplicarResumen(p, delta);
     p.activo = delta.activo;
     p.actualizadoEn = Date.parse(delta.actualizadoEn);
+  }
+
+  private aplicarResumen(p: Poi, resumen: PoiResumen): void {
+    p.nombre = resumen.nombre;
+    p.categoriaId = resumen.categoria.id;
+    p.categoriaSlug = resumen.categoria.slug;
+    p.categoriaNombre = resumen.categoria.nombre;
+    p.municipioId = resumen.municipioId;
+    p.ubicacionLat = resumen.ubicacion.lat;
+    p.ubicacionLng = resumen.ubicacion.lng;
+    p.costoPromedio = resumen.costoPromedio;
+    p.destacado = resumen.destacado;
+    p.puntuacionVisible = resumen.puntuacionVisible;
+    p.numResenas = resumen.numResenas;
+    p.enlacesJson = resumen.enlaces;
   }
 }
