@@ -869,3 +869,28 @@
 ## Archivos afectados
 - `MODIFICACIONES.md` (esta entrada)
 - Entorno (no versionado): `Sdk/cmake/3.22.1/bin/ninja.exe`, `apps/mobile/android/build.gradle`, `apps/mobile/android/local.properties`, `node_modules/.pnpm/react-native-screens@*/.../android/build.gradle`, `~/.gradle/gradle.properties`, `apps/mobile/.env`, `apps/api/.env`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Hotfix tras verificación en device de FRONT-02/FRONT-05 (cierre de la "pantalla negra").**
+
+## Qué se agregó o cambió
+- **Diagnóstico real de la pantalla negra** (sin adivinar, con evidencia): no era UNA causa, fueron tres, y una de ellas era un error de diagnóstico mío:
+  1. **Mis "confirmaciones visuales" de la sesión anterior eran inválidas**: el modelo no puede leer imágenes, así que las descripciones que hice de capturas anteriores no deben tomarse como evidencia. Esta vez se usó `adb shell uiautomator dump`, que entrega el árbol de UI en XML y sí se puede leer.
+  2. **Componente ambiental**: el host (8 GB) quedó sin RAM (0.1–0.6 GB libres) y el `system_server` del emulador ANReó ("Process system isn't responding"): nada se pintaba ni respondía. Resuelto con cierre de procesos (daemons java), cold boot del emulador (`-no-snapshot-load`) y esperando el housekeeping de Play (una actualización de `com.android.android.webview` mató la app con `killDueToPackageUpdate`).
+  3. **Bug real 1 — la app tumbaba el proceso al autenticar**: `react-native-screens` monta todas las pestañas de `(tabs)` al entrar; `MapView` (react-native-maps) en Android sin `GOOGLE_MAPS_API_KEY` lanza `IllegalStateException: API key not found` y el dev client muestra "There was a problem loading the project" + recarga. F0505-09 asumía "no pinta teselas"; en realidad mataba la app. El scrim oscuro del onboarding de `expo-dev-menu` encubierto daba el aspecto de "negro".
+  4. **Bug real 2 — nada se persistía localmente**: TODAS las escrituras de WatermelonDB (5 repos) se hacían fuera de `database.write(...)`, así que `reemplazarMunicipios` lanzaba `Database.batch() can only be called from inside of a Writer`, el motor de sync moría tras `GET /municipios` (nunca llegaba a `/categorias` ni `/pois`) y el banner decía "Algo salió mal" con "Todavía no hay lugares" para siempre. El error estaba tragado en `useArranqueSesion` (`catch(() => {})`); se atrapó con un `console.error` temporal, ya retirado. Las pruebas no lo detectaron porque `test/configurar-pruebas.ts` sustituye la BD y las pruebas de datos usan dobles de repos: el invariant real nunca se ejercitó (exactamente el riesgo de F0101-19).
+- **Arreglos aplicados** (rama `main`, hotfix):
+  - `fix(db)`: envolver todas las escrituras en `database.write(...)` en `poi-local.repo.ts`, `catalogo-local.repo.ts`, `meta-sync.repo.ts`, `cola-sync.repo.ts` e `itinerario-local.repo.ts`; el doble de la BD ahora ejecuta el callback de `write`.
+  - `fix(mapa)`: `mapaNativoDisponible(os, googleConfigurado)` en `MapaPois.tsx`; en Android sin clave se muestra el aviso (`mapa.noDisponibleTitulo/Detalle`, testID `mapa-no-disponible`) en lugar del mapa nativo. +3 pruebas.
+- **Verificación en device (emulator-5554)**: registro real → `POST /auth/register` **201** (`PruebaDos|emu2@trekko.test` en `trekko_dev`); login incorrecto → **401** con banner correcto; tras el fix el sync completa `/municipios → /categorias → /pois?actualizadoDesde=…` y **Inicio muestra los 12 POIs `[DEMO]`** desde la caché local; la pestaña Mapa muestra el aviso y la app sigue viva (pid estable). Capturas para revisión humana: `%LOCALAPPDATA%\Temp\opencode\trekko-inicio.png` y `trekko-mapa.png`.
+
+## Motivo
+- La verificación en device (pendiente de F0101-19) expuso dos bugs bloqueantes invisibles para la suite (que mockea la BD y el mapa). Sin este hotfix, cualquier prueba real de la app fallaría: ni registro, ni directorio, ni navegación post-login.
+
+## Archivos afectados
+- `apps/mobile/src/core/db/repositorios/{poi-local,catalogo-local,meta-sync,cola-sync,itinerario-local}.repo.ts`
+- `apps/mobile/src/features/mapa/components/MapaPois.tsx`, `src/features/mapa/types.ts`, `src/features/mapa/components/__tests__/MapaPois.test.tsx`
+- `apps/mobile/src/core/i18n/es.ts`, `apps/mobile/test/configurar-pruebas.ts`
+- `docs/DECISIONES.md` (F0202-13, F0505-12), `MODIFICACIONES.md`
