@@ -5,7 +5,7 @@ import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
-import { Boton, Campo, Chip } from '@/shared/ui';
+import { Boton, Campo, Chip, Tarjeta } from '@/shared/ui';
 
 import {
   ROLES,
@@ -52,6 +52,8 @@ export function FormularioItinerario({
 
   return (
     <View style={estilos.contenedor} testID={TESTID.formulario}>
+      {/* Formulario en tarjeta elevada (DESIGN.md §7, fila Itinerarios). */}
+      <Tarjeta>
       <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
         {t('itinerarios.formulario.titulo')}
       </Text>
@@ -181,6 +183,7 @@ export function FormularioItinerario({
         testID={TESTID.generar}
         variante={VARIANTE.primario}
       />
+      </Tarjeta>
     </View>
   );
 }
@@ -200,10 +203,10 @@ const estilos = StyleSheet.create({
   seccion: {
     gap: espacio.xs,
   },
+  /** *Eyebrow* de sección en versalitas (DESIGN.md §3). */
   etiqueta: {
-    ...tipografia.secundario,
-    fontWeight: '600',
-    color: colores.textoPrimario,
+    ...tipografia.etiqueta,
+    color: colores.textoSecundario,
   },
   ayuda: {
     ...tipografia.pie,

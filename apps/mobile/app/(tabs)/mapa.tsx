@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { ControlesFiltro } from '@/features/mapa/components/ControlesFiltro';
 import { HojaPoi } from '@/features/mapa/components/HojaPoi';
 import { MapaPois } from '@/features/mapa/components/MapaPois';
@@ -201,11 +201,12 @@ const estilos = StyleSheet.create({
   marcoMapa: {
     flex: 1,
     minHeight: 200,
-    borderRadius: radio.tarjeta,
+    borderRadius: radio.imagen,
     borderWidth: 1,
     borderColor: colores.borde,
     overflow: 'hidden',
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   sinLugares: {
     ...tipografia.secundario,

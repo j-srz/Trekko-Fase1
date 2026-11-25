@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ItinerarioPropuesta } from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
-import { colores, espacio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Banner, Boton, Icono } from '@/shared/ui';
 
 import {
@@ -156,14 +156,18 @@ export function ResultadoItinerario({
             >
               {textoDia(dia.dia, dia.fecha)}
             </Text>
-            {dia.paradas.map((parada) => (
-              <ParadaItem
-                dia={dia.dia}
-                key={claveParada(dia.dia, parada.orden, parada.poiId)}
-                onAbrirPoi={onAbrirPoi}
-                parada={parada}
-              />
-            ))}
+            {/* Timeline vertical (DESIGN.md §6.11): guía verde + puntos. */}
+            <View style={estilos.paradas}>
+              <View style={estilos.guia} />
+              {dia.paradas.map((parada) => (
+                <ParadaItem
+                  dia={dia.dia}
+                  key={claveParada(dia.dia, parada.orden, parada.poiId)}
+                  onAbrirPoi={onAbrirPoi}
+                  parada={parada}
+                />
+              ))}
+            </View>
           </View>
         ))
       )}
@@ -234,10 +238,11 @@ const estilos = StyleSheet.create({
     minWidth: 140,
     gap: espacio.xs,
     padding: espacio.md,
-    borderRadius: 12,
+    borderRadius: radio.tarjeta,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   etiqueta: {
     ...tipografia.secundario,
@@ -264,6 +269,21 @@ const estilos = StyleSheet.create({
   },
   dia: {
     gap: espacio.sm,
+  },
+  /** Contenedor del timeline del día, con línea guía verde continua. */
+  paradas: {
+    position: 'relative',
+    gap: espacio.sm,
+  },
+  guia: {
+    position: 'absolute',
+    left: 7,
+    top: espacio.md,
+    bottom: espacio.md,
+    width: 2,
+    borderRadius: 999,
+    backgroundColor: colores.verdeAventura,
+    opacity: 0.4,
   },
   diaTitulo: {
     ...tipografia.subtitulo,

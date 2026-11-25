@@ -1,7 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { BotonesContacto } from '@/features/catalogo/components/BotonesContacto';
 import { EstadoAbierto } from '@/features/catalogo/components/EstadoAbierto';
 import { formatearCosto } from '@/features/catalogo/formato';
@@ -124,13 +124,15 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.azulProfundo,
     opacity: 0.45,
   },
+  /** Hoja flotante con radio de héroe y sombra suave (DESIGN.md §7, Mapa). */
   hoja: {
     gap: espacio.sm,
     padding: espacio.lg,
     paddingBottom: espacio.xl,
-    borderTopLeftRadius: radio.tarjeta,
-    borderTopRightRadius: radio.tarjeta,
+    borderTopLeftRadius: radio.imagen,
+    borderTopRightRadius: radio.imagen,
     backgroundColor: colores.superficie,
+    ...elevacion.flotante,
   },
   filaTitulo: {
     flexDirection: 'row',

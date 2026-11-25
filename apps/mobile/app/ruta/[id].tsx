@@ -55,8 +55,31 @@ export default function PantallaRuta() {
     }
   };
 
+  // Barra de acción inferior (DESIGN.md §6.9): costo/duración + CTA fijo.
+  const pie =
+    ruta === null ? undefined : (
+      <View style={estilos.barra}>
+        <View style={estilos.barraDatos}>
+          <Text allowFontScaling style={estilos.costoTexto}>
+            {textoCostoRuta(ruta.costoEstimado)}
+          </Text>
+          <Text allowFontScaling style={estilos.duracionTexto}>
+            {textoDuracionRuta(ruta.duracionMin)}
+          </Text>
+        </View>
+        <Boton
+          cargando={usando}
+          etiqueta={
+            usando ? t('itinerarios.rutas.usando') : t('itinerarios.rutas.usar')
+          }
+          onPress={() => void onUsar()}
+          testID={TESTID.rutaUsar}
+        />
+      </View>
+    );
+
   return (
-    <Pantalla conScroll titulo={t('itinerarios.rutas.titulo')}>
+    <Pantalla conScroll pie={pie} titulo={t('itinerarios.rutas.titulo')}>
       <Boton
         etiqueta={t('itinerarios.volver')}
         onPress={() => router.back()}
@@ -102,17 +125,9 @@ export default function PantallaRuta() {
             </Text>
           ) : null}
 
-          <View style={estilos.resumen}>
-            <Text allowFontScaling style={estilos.meta}>
-              {textoCostoRuta(ruta.costoEstimado)}
-            </Text>
-            <Text allowFontScaling style={estilos.meta}>
-              {textoDuracionRuta(ruta.duracionMin)}
-            </Text>
-            <Text allowFontScaling style={estilos.meta}>
-              {textoUsos(ruta.usos)}
-            </Text>
-          </View>
+          <Text allowFontScaling style={estilos.meta}>
+            {textoUsos(ruta.usos)}
+          </Text>
 
           <View style={estilos.seccion}>
             <Text
@@ -127,27 +142,36 @@ export default function PantallaRuta() {
                 {t('itinerarios.rutas.sinParadas')}
               </Text>
             ) : (
-              ruta.paradas.map((parada) => (
-                <View
-                  key={claveParadaRuta(parada.orden, parada.poiId)}
-                  style={estilos.parada}
-                >
-                  <Text allowFontScaling style={estilos.paradaTitulo}>
-                    {textoParadaRuta(parada.orden, parada.nombre)}
-                  </Text>
-                  <Text allowFontScaling style={estilos.meta}>
-                    {textoDetalleParadaRuta(
-                      parada.duracionVisitaMin,
-                      parada.costoPromedio,
-                    )}
-                  </Text>
-                  <Boton
-                    etiqueta={t('itinerarios.rutas.verFicha')}
-                    onPress={() => router.push(`/poi/${parada.poiId}`)}
-                    variante={VARIANTE.texto}
-                  />
-                </View>
-              ))
+              // Timeline vertical (DESIGN.md §6.11): guía verde + puntos.
+              <View style={estilos.paradas}>
+                <View style={estilos.guia} />
+                {ruta.paradas.map((parada) => (
+                  <View
+                    key={claveParadaRuta(parada.orden, parada.poiId)}
+                    style={estilos.paradaFila}
+                  >
+                    <View style={estilos.puntoColumna}>
+                      <View style={estilos.punto} />
+                    </View>
+                    <View style={estilos.parada}>
+                      <Text allowFontScaling style={estilos.paradaTitulo}>
+                        {textoParadaRuta(parada.orden, parada.nombre)}
+                      </Text>
+                      <Text allowFontScaling style={estilos.meta}>
+                        {textoDetalleParadaRuta(
+                          parada.duracionVisitaMin,
+                          parada.costoPromedio,
+                        )}
+                      </Text>
+                      <Boton
+                        etiqueta={t('itinerarios.rutas.verFicha')}
+                        onPress={() => router.push(`/poi/${parada.poiId}`)}
+                        variante={VARIANTE.texto}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
             )}
           </View>
 
@@ -167,18 +191,6 @@ export default function PantallaRuta() {
             onChangeText={setFecha}
             testID={TESTID.rutaFecha}
             valor={fecha}
-          />
-
-          <Boton
-            cargando={usando}
-            etiqueta={
-              usando
-                ? t('itinerarios.rutas.usando')
-                : t('itinerarios.rutas.usar')
-            }
-            onPress={() => void onUsar()}
-            testID={TESTID.rutaUsar}
-            variante={VARIANTE.primario}
           />
         </View>
       )}
@@ -202,14 +214,6 @@ const estilos = StyleSheet.create({
     ...tipografia.secundario,
     color: colores.textoSecundario,
   },
-  resumen: {
-    gap: espacio.xs,
-    padding: espacio.md,
-    borderRadius: radio.tarjeta,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    backgroundColor: colores.superficie,
-  },
   seccion: {
     gap: espacio.xs,
   },
@@ -217,17 +221,68 @@ const estilos = StyleSheet.create({
     ...tipografia.subtitulo,
     color: colores.textoPrimario,
   },
+  /** Contenedor del timeline, con línea guía verde continua. */
+  paradas: {
+    position: 'relative',
+    gap: espacio.sm,
+  },
+  guia: {
+    position: 'absolute',
+    left: 7,
+    top: espacio.md,
+    bottom: espacio.md,
+    width: 2,
+    borderRadius: 999,
+    backgroundColor: colores.verdeAventura,
+    opacity: 0.4,
+  },
+  paradaFila: {
+    flexDirection: 'row',
+  },
+  puntoColumna: {
+    width: 16,
+    alignItems: 'center',
+  },
+  punto: {
+    width: 12,
+    height: 12,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: colores.verdeAventura,
+    backgroundColor: colores.superficie,
+    marginTop: espacio.md + 2,
+  },
+  /** Tarjeta suave incrustada de la parada (DESIGN.md §6.11). */
   parada: {
+    flex: 1,
     gap: espacio.xs,
     padding: espacio.md,
-    borderRadius: radio.tarjeta,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    backgroundColor: colores.superficie,
+    borderRadius: radio.boton,
+    backgroundColor: colores.superficieSuave,
   },
   paradaTitulo: {
     ...tipografia.cuerpo,
     fontWeight: '700',
     color: colores.textoPrimario,
+  },
+  /** Barra de acción inferior fija (fuera del scroll). */
+  barra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: espacio.md,
+  },
+  barraDatos: {
+    flexShrink: 1,
+    gap: espacio.xs,
+  },
+  costoTexto: {
+    ...tipografia.subtitulo,
+    fontWeight: '700',
+    color: colores.verdeAventuraTexto,
+  },
+  duracionTexto: {
+    ...tipografia.pie,
+    color: colores.textoSecundario,
   },
 });

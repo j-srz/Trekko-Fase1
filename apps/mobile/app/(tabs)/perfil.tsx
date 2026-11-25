@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { cadenas } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { useSesion } from '@/features/auth/hooks/useSesion';
-import { TESTID, VARIANTE } from '@/features/auth/types';
-import { Boton, EstadoVacio, Pantalla, Tarjeta } from '@/shared/ui';
+import { ICONOS, TESTID, VARIANTE } from '@/features/auth/types';
+import { Boton, EstadoVacio, Icono, Pantalla, Tarjeta } from '@/shared/ui';
 
 /**
  * Perfil: placeholder de FRONT-08 con el cierre de sesión de FRONT-03 (tarea
@@ -31,9 +31,12 @@ export default function PantallaPerfil() {
 
   return (
     <Pantalla titulo={cadenas.pestanas.perfil}>
-      <EstadoVacio mensaje={cadenas.perfil.mensaje} />
+      {/* Tarjeta de perfil con avatar (DESIGN.md §7, fila Perfil). */}
       <Tarjeta>
-        <View style={estilos.sesion}>
+        <View style={estilos.perfil}>
+          <View style={estilos.avatar}>
+            <Icono color={colores.azulProfundo} name={ICONOS.persona} size={28} />
+          </View>
           {usuario !== null ? (
             <Text allowFontScaling style={estilos.usuario}>
               {usuario.nombre}
@@ -52,13 +55,26 @@ export default function PantallaPerfil() {
           />
         </View>
       </Tarjeta>
+
+      <EstadoVacio mensaje={cadenas.perfil.mensaje} />
+
+      {/* Espacio para la barra de navegación flotante (DESIGN.md §6.10). */}
+      <View style={estilos.espaciador} />
     </Pantalla>
   );
 }
 
 const estilos = StyleSheet.create({
-  sesion: {
+  perfil: {
     gap: espacio.sm,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
   },
   usuario: {
     ...tipografia.subtitulo,
@@ -67,5 +83,8 @@ const estilos = StyleSheet.create({
   detalle: {
     ...tipografia.secundario,
     color: colores.textoSecundario,
+  },
+  espaciador: {
+    height: espacio.xl * 2,
   },
 });

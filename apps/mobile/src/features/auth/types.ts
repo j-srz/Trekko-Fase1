@@ -65,6 +65,8 @@ export const ICONOS = {
   marca: 'checkmark',
   /** Icono de la marca en las pantallas de autenticación (rediseño §7). */
   brujula: 'compass-outline',
+  /** Avatar del perfil (rediseño §7). */
+  persona: 'person-outline',
 } as const;
 
 /** Identificadores estables para las pruebas de pantalla. */

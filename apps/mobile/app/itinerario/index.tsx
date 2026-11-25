@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import {
   etiquetaSync,
   textoCreado,
@@ -34,9 +34,13 @@ function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
     itinerario.estadoSync === 'pendiente'
       ? colores.avisoTexto
       : colores.errorTexto;
+  const fondo =
+    itinerario.estadoSync === 'pendiente'
+      ? colores.avisoFondo
+      : colores.errorFondo;
 
   return (
-    <View style={estilos.estado}>
+    <View style={[estilos.estado, { backgroundColor: fondo }]}>
       <Icono color={color} name={icono} size={16} />
       <Text allowFontScaling style={[estilos.estadoTexto, { color }]} testID={TESTID.sincronizacion}>
         {etiquetaSync(itinerario.estadoSync)}
@@ -139,6 +143,7 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   contenido: {
     gap: espacio.xs,
@@ -157,7 +162,11 @@ const estilos = StyleSheet.create({
   estado: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: espacio.xs,
+    borderRadius: radio.chip,
+    paddingHorizontal: espacio.sm,
+    paddingVertical: espacio.xs,
   },
   estadoTexto: {
     ...tipografia.secundario,
