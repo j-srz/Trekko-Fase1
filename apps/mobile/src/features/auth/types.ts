@@ -63,6 +63,8 @@ export const TIPO_BANNER = {
 /** Nombres de iconos usados (evita literales técnicos en JSX). */
 export const ICONOS = {
   marca: 'checkmark',
+  /** Icono de la marca en las pantallas de autenticación (rediseño §7). */
+  brujula: 'compass-outline',
 } as const;
 
 /** Identificadores estables para las pruebas de pantalla. */
