@@ -1104,6 +1104,67 @@
 - Se crea `step/FRONT-07` desde `main` y queda lista, sin iniciar su implementación.
 - No hubo cambios de código ni de pruebas tras la revisión.
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 18 / FRONT-07 (Pulido Fase 1: accesibilidad, robustez, rendimiento y build).**
+
+## Qué se agregó o cambió
+- **Accesibilidad (tarea 1, F0707-01/02/06/08):**
+  - `core/a11y/anuncios.ts` + `use-anuncio.ts`: anuncio de errores en iOS con `AccessibilityInfo.announceForAccessibility` (Android sigue con `accessibilityLiveRegion`, sin doble locución).
+  - `shared/ui/icono.tsx`: los iconos decorativos (`Ionicons`) se ocultan al lector (`accessibilityElementsHidden`/`importantForAccessibility="no-hide-descendants"`); se reemplazaron todos los usos en pantallas y componentes.
+  - `Banner` ya no marca todo el contenedor como `accessible`: el mensaje es un nodo `alert` y el botón «Reintentar» queda fuera y enfocable en TalkBack.
+  - Se anuncian errores en `Campo`, `CasillaAviso`, `BotonesContacto`, ficha, mapa y banners; pin del mapa a 48 dp y etiqueta a 2 líneas; `Chip` con padding vertical y texto que se reduce sin recortarse.
+  - Auditoría por pantalla en `qa/a11y-fase1.md` (auto vs. pendiente de dispositivo) y matriz de contraste ampliada en `contraste.test.ts`.
+- **Robustez (tarea 2, F0707-03/04):**
+  - Guardas `useRef` de doble envío en `useGenerarItinerario`, `useGuardarItinerario`, `useRuta.usar`, `useItinerarios.eliminar`, `useItinerarioDetalle.eliminar`, cierre de sesión y solicitud de ubicación.
+  - «Reintentar» real en detalle de itinerario y ruta; reintento contextual en nuevo itinerario (catálogos, generación o guardado); estado cargando en Mis itinerarios y Trekko Originals; `RutasDestacadas` distingue cargando/vacío/error.
+  - Ubicación denegada permanentemente: mensaje específico y «Abrir ajustes» (`Linking.openSettings`) sin repetir un diálogo imposible.
+  - Mientras se borra un itinerario, los demás botones de borrado quedan deshabilitados.
+  - Matriz y evidencia en `qa/robustez-fase1.md`.
+- **Rendimiento (tarea 3, F0707-05):**
+  - `FlatList` de Inicio con `initialNumToRender` 12, `maxToRenderPerBatch` 12, `windowSize` 7, `updateCellsBatchingPeriod` 50 ms y `removeClippedSubviews` solo Android (`RENDIMIENTO_LISTA`).
+  - Prueba de 300 POIs en pantalla y de filtros; pruebas de cancelación de suscripciones en `usePois`, `useItinerarios` y `useRutasDestacadas`.
+  - Protocolo de arranque en frío y límites en `qa/rendimiento-fase1.md` (medición real pendiente de device).
+- **EAS y tiendas (tarea 4, F0707-07):**
+  - `apps/mobile/eas.json` con perfiles `development` (dev client + APK), `preview` (interno + APK) y `production` (AAB + `autoIncrement`), `appVersionSource: "remote"` y `environment` por perfil. Sin `owner`, `projectId`, URLs ni secretos inventados.
+  - `test/eas.test.ts` valida perfiles, APK/AAB, versión remota y ausencia de secretos/URLs; coordenadas de secretos y firma en `qa/eas-checklist.md`.
+  - `qa/checklist-tiendas.md` deja icono, splash, capturas, política legal, cuentas y data safety como bloqueantes pendientes; no se generaron activos de marca.
+- **Usabilidad (tarea 5, F0707-09):**
+  - `qa/guion-usabilidad.md` con 8 tareas (fonda abierta el domingo, itinerario de $800, uso sin conexión…), `qa/sus-plantilla.md` (10 afirmaciones, cálculo 0–100, objetivo ≥ 68) y `qa/sus-resultados.md` vacío para las sesiones reales.
+- **E2E (tarea 6, F0707-10):**
+  - Flujos Maestro en `qa/e2e/01…03` + `qa/e2e/README.md` (comandos, variables y limitaciones). No se instaló Maestro CLI ni se ejecutaron en device.
+  - Equivalente ejecutable en Jest: `flujo-fase1.test.ts` (registro → POI → contacto → generar → guardar offline → sincronizar) con servicios reales y puertos en memoria.
+- **Documentación:** `docs/DECISIONES.md` (F0707-01…10), `docs/PROGRESO.md` (FRONT-07 🟨), `AGENTS.md` (estado y trampas), este registro.
+- **Sin dependencias nuevas:** `package.json`/`pnpm-lock.yaml` no cambian.
+
+## Motivo
+- Ejecutar únicamente FRONT-07 con las decisiones aprobadas por el humano (opción A en los 7 puntos, con las confirmaciones 1A–7A): evidencia local equivalente y validación manual honestamente pendiente para device/EAS/SUS. No se inició QA-01 ni se tocó `apps/api`.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✔
+- `corepack pnpm --filter mobile lint` ✔ (con `C:\Program Files\Android\Android Studio\jbr\bin` en `PATH`, F0101-08)
+- `corepack pnpm --filter mobile test` ✔ (**61 suites / 298 pruebas**, 1 snapshot)
+- `corepack pnpm --filter mobile exec expo export --platform android --output-dir dist-android` ✔
+- `corepack pnpm --filter mobile exec expo export --platform ios --output-dir dist-ios` ✔
+- `corepack pnpm --filter mobile exec expo config --type public` ✔ (sin `GOOGLE_MAPS_API_KEY`, `googleMapsHabilitado: false`)
+- `dist-android/` y `dist-ios/` eliminados después de la validación.
+
+## Pendiente de validación manual (no se marca como cumplido)
+- VoiceOver/TalkBack, fuente al 200 %, áreas táctiles reales y mapas nativos en device.
+- `eas build`/`eas submit` con cuenta Expo y firma Apple/Google; instalar `preview` y probarlo.
+- SUS con 5–8 usuarios y E2E Maestro en Android/iOS.
+- Medición de arranque en frío y 300+ POIs en gama media.
+
+## Archivos afectados
+- `apps/mobile/src/core/a11y/{anuncios.ts,use-anuncio.ts}` y pruebas
+- `apps/mobile/src/shared/ui/{banner,campo,chip,estado-vacio,icono,index}.tsx` y pruebas/snapshot
+- `apps/mobile/src/features/{auth,catalogo,itinerarios,mapa,inicio}/**` (componentes, hooks, servicios, tipos y pruebas)
+- `apps/mobile/app/{(tabs)/_layout,(tabs)/inicio,(tabs)/mapa,(tabs)/perfil,poi/[id],itinerario/*,ruta/[id]}.tsx`
+- `apps/mobile/eas.json`, `apps/mobile/test/eas.test.ts`
+- `qa/{a11y-fase1,robustez-fase1,rendimiento-fase1,eas-checklist,checklist-tiendas,guion-usabilidad,sus-plantilla,sus-resultados}.md`, `qa/e2e/**`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
 ## Motivo
 - Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
 
