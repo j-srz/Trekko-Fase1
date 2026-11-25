@@ -24,19 +24,19 @@ describe('pestañas', () => {
   });
 
   it.each([
-    ['inicio', PantallaInicio, cadenas.pestanas.inicio, cadenas.inicio.mensaje],
+    ['inicio', PantallaInicio, cadenas.pestanas.inicio, cadenas.inicio.buscadorEtiqueta],
     ['grupos', PantallaGrupos, cadenas.pestanas.grupos, cadenas.grupos.mensaje],
     ['mapa', PantallaMapa, cadenas.pestanas.mapa, cadenas.mapa.mensaje],
     ['perfil', PantallaPerfil, cadenas.pestanas.perfil, cadenas.perfil.mensaje],
-  ])('la pantalla %s muestra título y mensaje sin textos literales', async (
+  ])('la pantalla %s muestra título y contenido sin textos literales', async (
     _nombre,
     Pantalla,
     titulo,
-    mensaje,
+    textoVisible,
   ) => {
     await render(<Pantalla />);
 
     expect(screen.getByRole('header', { name: titulo })).toBeOnTheScreen();
-    expect(screen.getByText(mensaje)).toBeOnTheScreen();
+    expect(screen.getByText(textoVisible)).toBeOnTheScreen();
   });
 });

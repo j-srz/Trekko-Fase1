@@ -8,6 +8,15 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 /**
+ * NetInfo no tiene módulo nativo en Jest (FRONT-04). Se usa el doble oficial de
+ * la librería; las pruebas que necesitan un estado concreto lo inyectan en el
+ * hook (`conectado`) en vez de depender del evento nativo.
+ */
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);
+
+/**
  * WatermelonDB no tiene puente nativo en Jest (FRONT-03). Las pantallas que
  * muestran la sesión (p. ej. Perfil) importan hooks que, a su vez, importan el
  * motor de sync y con él la instancia de la base local; se sustituye esa
