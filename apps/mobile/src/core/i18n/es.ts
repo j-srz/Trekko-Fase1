@@ -108,6 +108,9 @@ export const cadenas = {
     errorTitulo: 'No pudimos actualizar el mapa',
     errorMensaje:
       'Revisa tu conexión e inténtalo de nuevo. Los pines guardados siguen visibles.',
+    noDisponibleTitulo: 'El mapa no está disponible en este build',
+    noDisponibleDetalle:
+      'Este build no incluye la clave de Google Maps. El directorio, las fichas y tus guardados funcionan con normalidad.',
     centradoEn: 'Centrado en',
     miUbicacion: 'tu ubicación',
     distanciaA: 'A',

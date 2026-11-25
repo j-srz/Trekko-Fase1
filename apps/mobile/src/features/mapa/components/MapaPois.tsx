@@ -17,6 +17,7 @@ import {
   CENTRO_RESPALDO,
   DELTA_MAPA,
   PUNTEROS,
+  ROLES,
   TESTID,
   testIdGrupo,
   type OrigenMapa,
@@ -39,6 +40,21 @@ type Props = {
 const GOOGLE_CONFIGURADO = Constants.expoConfig?.extra?.googleMapsHabilitado === true;
 const PROVEEDOR =
   Platform.OS === 'ios' && !GOOGLE_CONFIGURADO ? PROVIDER_DEFAULT : PROVIDER_GOOGLE;
+
+/**
+ * Decide si el mapa nativo puede montarse. En Android sin
+ * `GOOGLE_MAPS_API_KEY` el `MapView` nativo lanza
+ * `IllegalStateException: API key not found` al adjuntarse (react-native-screens
+ * monta todas las pestañas al entrar a `(tabs)`, así que el fallo tumba la app
+ * completa aunque el usuario nunca abra Mapa). En ese caso se muestra el aviso
+ * en lugar del mapa.
+ */
+export function mapaNativoDisponible(
+  os: string,
+  googleConfigurado: boolean,
+): boolean {
+  return os === 'ios' || googleConfigurado;
+}
 
 function regionDe(centro: OrigenMapa | null): Region {
   const delta = centro?.tipo === 'usuario' ? DELTA_MAPA.usuario : DELTA_MAPA.latitud;
@@ -78,6 +94,23 @@ export function MapaPois({ pois, centro, mostrarUbicacion, onPressPoi }: Props) 
     },
     [region.latitudeDelta, region.longitudeDelta],
   );
+
+  if (!mapaNativoDisponible(Platform.OS, GOOGLE_CONFIGURADO)) {
+    return (
+      <View style={estilos.noDisponible} testID={TESTID.mapaNoDisponible}>
+        <Text
+          accessibilityRole={ROLES.encabezado}
+          allowFontScaling
+          style={estilos.noDisponibleTitulo}
+        >
+          {t('mapa.noDisponibleTitulo')}
+        </Text>
+        <Text allowFontScaling style={estilos.noDisponibleDetalle}>
+          {t('mapa.noDisponibleDetalle')}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <MapView
@@ -129,6 +162,25 @@ const estilos = StyleSheet.create({
   mapa: {
     flex: 1,
     width: '100%',
+  },
+  noDisponible: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espacio.sm,
+    paddingHorizontal: espacio.md,
+    backgroundColor: colores.superficie,
+  },
+  noDisponibleTitulo: {
+    ...tipografia.subtitulo,
+    color: colores.textoPrimario,
+    textAlign: 'center',
+  },
+  noDisponibleDetalle: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+    textAlign: 'center',
   },
   grupo: {
     minWidth: 52,

@@ -189,6 +189,7 @@ export type MunicipioMapa = MunicipioPublico;
 export const TESTID = {
   pantalla: 'mapa-pantalla',
   mapa: 'mapa-view',
+  mapaNoDisponible: 'mapa-no-disponible',
   bannerOffline: 'mapa-banner-offline',
   error: 'mapa-error',
   cargando: 'mapa-cargando',

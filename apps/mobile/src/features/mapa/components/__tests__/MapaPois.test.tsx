@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { crearPoiVista } from '../../../../../test/helpers/fakes-catalogo';
 import { TESTID, testIdPin, type PoiMapa } from '../../types';
-import { MapaPois } from '../MapaPois';
+import { MapaPois, mapaNativoDisponible } from '../MapaPois';
 
 function poiMapa(parcial: Parameters<typeof crearPoiVista>[0] = {}): PoiMapa {
   return { ...crearPoiVista(parcial), distanciaM: null };
@@ -91,5 +92,39 @@ describe('MapaPois (FRONT-05 tareas 1 y 2)', () => {
     const grupo = screen.getByLabelText('2 lugares en esta zona');
     await fireEvent.press(grupo);
     expect(onPressPoi).not.toHaveBeenCalled();
+  });
+});
+
+describe('MapaPois sin clave de Google Maps (hotfix F0505-12)', () => {
+  it('iOS monta Apple Maps aunque el build no traiga clave', () => {
+    expect(mapaNativoDisponible('ios', false)).toBe(true);
+  });
+
+  it('Android exige la clave de Google Maps para montar el mapa', () => {
+    expect(mapaNativoDisponible('android', false)).toBe(false);
+    expect(mapaNativoDisponible('android', true)).toBe(true);
+  });
+
+  it('android sin clave muestra el aviso y no monta el MapView nativo', async () => {
+    const original = Platform.OS;
+    jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await render(
+        <MapaPois
+          centro={null}
+          mostrarUbicacion={false}
+          onPressPoi={jest.fn()}
+          pois={[CAFE]}
+        />,
+      );
+
+      expect(screen.getByTestId(TESTID.mapaNoDisponible)).toBeOnTheScreen();
+      expect(
+        screen.getByText('El mapa no está disponible en este build'),
+      ).toBeOnTheScreen();
+      expect(screen.queryByTestId(TESTID.mapa)).toBeNull();
+    } finally {
+      jest.replaceProperty(Platform, 'OS', original);
+    }
   });
 });
