@@ -873,6 +873,32 @@
 ---
 
 ## Fecha y Paso/Spec
+**2026-11-25 — Paso 14 / DB-04 — Rutas, itinerarios, sync y seed de Trekko Originals.**
+
+## Qué se agregó o cambió
+- Migración `1795580246015-RutasItinerariosSync.ts` con el DDL de §4 **copiado tal cual**: `ruta`, `ruta_poi`, `itinerario`, `itinerario_parada` y `sync_operacion`, con sus índices (`idx_ruta_estado_tipo`, `idx_ruta_autor`, `idx_ruta_municipio`, `uq_itinerario_usuario_op` parcial, `idx_itinerario_usuario` parcial, `idx_sync_operacion_usuario`), checks (`ck_ruta_publicada`, `ck_ruta_costo`, `ck_ruta_poi_orden`, `ck_ruta_poi_duracion`, `ck_sync_operacion_estado`), `uq_ruta_poi_orden` **DEFERRABLE INITIALLY DEFERRED** y triggers `trg_ruta_updated`/`trg_itinerario_updated`. `down` en orden inverso y sin CASCADE (estilo DB-02). No se tocan los enums de DB-01.
+- Seed `rutas-originals.ts`: 2 rutas `original`/`publicada` con autor `sistema@trekko.local` y 3 paradas cada una sobre POIs `[DEMO]` del mismo municipio (Aguascalientes y Calvillo). Costo y duración con la regla de BACK-04 (ver DB04-03). Cableado en `seeds/index.ts` (`ejecutarSeed`, `ResumenSeed.rutasOriginals` y salida del CLI) — archivo extra justificado en DB04-01.
+- Test `db-rutas.e2e-spec.ts` (8 casos sobre `trekko_test`): existencia de tablas/índices y `condeferrable`; intercambio de `orden` en una transacción; rechazo del orden duplicado sin transacción; `ck_ruta_publicada`/`ck_ruta_costo`/`ck_ruta_poi_duracion`; unicidad de `(usuario_id, op_id)` y convivencia de varios `op_id` NULL; `estado_ruta` fuera del enum (`22P02`); `ck_sync_operacion_estado`; borrado en cascada de `ruta_poi`.
+- `test/seeds-f1.e2e-spec.ts`: la limpieza previa borra `ruta` antes de POIs y usuarios (archivo extra justificado en DB04-05), porque `ruta_poi` usa RESTRICT y `ruta.autor_id` no tiene cascada.
+- `test/db-esquema-f1.e2e-spec.ts`: su `up → down → up` revierte en bucle las migraciones posteriores a DB-02 (archivo extra justificado en DB04-06); antes asumía ser la última migración.
+
+## Motivo
+- Completar el esquema de Fase 1 para rutas e itinerarios y dejar las restricciones que BACK-04/FRONT-06 van a necesitar (orden diferible, idempotencia del guardado por `op_id`, borrado en cascada de paradas).
+
+## Verificación
+- `db:migrate` en `trekko_dev` → `seed:dev` dos veces: 2 rutas insertadas y luego 2 existentes (idempotente).
+- `db:revert` → `db:migrate` (up/down/up) limpio; el seed vuelve a insertar las 2 rutas.
+- Datos: "Centro de Aguascalientes" 813.33 MXN / 199 min (800 + 2.67 km × 5; 195 + 4 min) y "Sabores de Calvillo" 393.73 MXN / 214 min, ambas `publicada`, autor sistema y 3 paradas.
+- `typecheck`, `lint`, `lint:arch`, `test` (29 suites) y `build` en verde.
+## Archivos afectados
+- `apps/api/src/database/migrations/1795580246015-RutasItinerariosSync.ts`
+- `apps/api/src/database/seeds/rutas-originals.ts`, `apps/api/src/database/seeds/index.ts`
+- `apps/api/test/db-rutas.e2e-spec.ts`, `apps/api/test/seeds-f1.e2e-spec.ts`, `apps/api/test/db-esquema-f1.e2e-spec.ts`
+- `docs/DECISIONES.md` (DB04-01…06), `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
 **2026-11-25 — Hotfix tras verificación en device de FRONT-02/FRONT-05 (cierre de la "pantalla negra").**
 
 ## Qué se agregó o cambió
