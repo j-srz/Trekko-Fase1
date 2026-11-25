@@ -411,7 +411,16 @@ describe('DB-02 — usuarios, catálogo, negocios y POIs', () => {
   });
 
   it('up → down → up de DB-02 es limpio y conserva el esquema de DB-01', async () => {
-    await dataSource.undoLastMigration();
+    // Revierte DB-02 y cualquier migración aplicada después (DB-04…): la prueba
+    // no debe depender de cuál fue la última. El tope evita un bucle si un
+    // `down` dejara de eliminar sus tablas.
+    for (let intento = 0; intento < 10; intento += 1) {
+      const tablas = await tablasPublicas();
+      if (!tablas.includes('poi')) {
+        break;
+      }
+      await dataSource.undoLastMigration();
+    }
 
     const trasDown = await tablasPublicas();
     for (const tabla of TABLAS_F1) {

@@ -77,6 +77,10 @@ describe('DB-03 — seeds base de Fase 1', () => {
 
     // Arranque limpio de los datos que este seed crea. El resto de la BD de
     // pruebas no se toca: los municipios y categorías se validan por clave.
+    // DB-04: `ruta_poi` referencia los POIs demo con ON DELETE RESTRICT y
+    // `ruta.autor_id` referencia al usuario de sistema sin cascada, así que las
+    // rutas se limpian antes de borrar POIs y usuarios.
+    await dataSource.query('DELETE FROM ruta');
     await dataSource.query('DELETE FROM usuario WHERE correo IN ($1, $2)', [
       CORREO_ADMIN,
       CORREO_SISTEMA,
