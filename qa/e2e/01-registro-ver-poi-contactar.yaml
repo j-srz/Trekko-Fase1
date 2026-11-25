@@ -1,0 +1,41 @@
+appId: com.trekko.app
+name: "F1 · Registro, ver POI y contacto"
+tags:
+  - fase1
+  - auth
+  - catalogo
+---
+# Requiere: build development/preview instalado y API accesible.
+# El correo debe ser único en cada ejecución.
+- launchApp:
+    clearState: true
+- assertVisible: "Inicia sesión"
+- tapOn: "Crear una cuenta"
+- tapOn:
+    id: "registro-nombre"
+- inputText: "Persona E2E"
+- tapOn:
+    id: "registro-correo"
+- inputText: "${E2E_CORREO}"
+- tapOn:
+    id: "registro-password"
+- inputText: "${E2E_PASSWORD}"
+- tapOn:
+    id: "registro-acepta-aviso"
+- tapOn:
+    id: "registro-enviar"
+- extendedWaitUntil:
+    visible: "Inicio"
+    timeout: 20000
+- assertVisible:
+    id: "poi-tarjeta"
+- tapOn:
+    id: "poi-tarjeta"
+- assertVisible:
+    id: "poi-ficha"
+# «Contactar» abre WhatsApp/Llamar fuera de la app; se valida que los botones
+# existan y sean accionables sin completar la llamada en el flujo automatizado.
+- assertVisible:
+    id: "poi-contacto-whatsapp"
+- assertVisible:
+    id: "poi-contacto-llamar"

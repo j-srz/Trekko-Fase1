@@ -1,0 +1,43 @@
+appId: com.trekko.app
+name: "F1 · Generar itinerario, guardar y sincronizar"
+tags:
+  - fase1
+  - itinerarios
+  - sync
+---
+# Requiere sesión iniciada y catálogo sincronizado (ejecutar 01 antes o iniciar
+# sesión con una cuenta existente). El servidor debe estar accesible.
+- launchApp
+- assertVisible: "Inicio"
+- tapOn:
+    id: "itinerarios-crear"
+- assertVisible: "Arma tu itinerario"
+- tapOn: "Aguascalientes"
+- tapOn:
+    id: "itinerario-duracion"
+- eraseText
+- inputText: "2"
+- tapOn:
+    id: "itinerario-presupuesto"
+- eraseText
+- inputText: "800"
+- tapOn:
+    id: "itinerario-generar"
+- extendedWaitUntil:
+    visible:
+      id: "itinerario-resultado"
+    timeout: 20000
+- assertVisible:
+    id: "itinerario-resultado-total"
+- tapOn:
+    id: "itinerario-guardar"
+- extendedWaitUntil:
+    visible: "Detalle del itinerario"
+    timeout: 20000
+- assertVisible: "Pendiente de sincronizar"
+# El motor de sync corre al montar la lista/detalle; con red debe confirmarse.
+- extendedWaitUntil:
+    visible: "Sincronizado"
+    timeout: 30000
+- tapOn: "Volver a mis itinerarios"
+- assertVisible: "Mis itinerarios"

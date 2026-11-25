@@ -1,0 +1,35 @@
+appId: com.trekko.app
+name: "F1 · Itinerario sin conexión y sincronización al volver"
+tags:
+  - fase1
+  - offline
+  - android
+---
+# Solo Android: `toggleAirplaneMode` no existe para iOS en Maestro.
+# Requiere que 02 se haya ejecutado antes para tener catálogo y POIs en caché.
+- launchApp
+- assertVisible: "Inicio"
+- toggleAirplaneMode
+- extendedWaitUntil:
+    visible: "Sin conexión"
+    timeout: 15000
+- tapOn:
+    id: "itinerarios-crear"
+- tapOn: "Aguascalientes"
+- tapOn:
+    id: "itinerario-generar"
+- extendedWaitUntil:
+    visible:
+      id: "itinerario-resultado"
+    timeout: 20000
+# El resultado local muestra la fecha de datos o el aviso de cálculo sin conexión.
+- assertVisible: "Calculado sin conexión"
+- tapOn:
+    id: "itinerario-guardar"
+- extendedWaitUntil:
+    visible: "Pendiente de sincronizar"
+    timeout: 15000
+- toggleAirplaneMode
+- extendedWaitUntil:
+    visible: "Sincronizado"
+    timeout: 45000
