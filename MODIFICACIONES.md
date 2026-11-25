@@ -1034,3 +1034,21 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
 ---
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 16 / BACK-06 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó BACK-06 tal cual, destacando la atomicidad real en `POST /sync` y las 261 pruebas del API en verde.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) con el resumen del paso; `docs/DECISIONES.md` ratifica las decisiones B0106-01…11 y añade la aprobación final; `AGENTS.md` refleja BACK-06 aprobado, `main` a punta de `step/BACK-06` y `step/FRONT-06` creada desde `main`.
+- `main` se lleva a punta de `step/BACK-06` con fast-forward.
+- Se crea `step/FRONT-06` desde `main` y queda lista, sin iniciar su implementación.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`

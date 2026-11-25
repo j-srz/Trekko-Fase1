@@ -315,6 +315,8 @@
 
 **Validación:** `typecheck`, `lint`, `lint:arch` (213 módulos / 739 dependencias), `test` (**28 suites / 261 pruebas** del API + 3 / 17 del núcleo) y `build` en verde; e2e de sync 14/14. Decisión técnica: en una carrera entre `POST /itinerarios` (REST) y `POST /sync` con el **mismo `opId`**, el lado de sync puede responder `ERROR_INTERNO` porque la transacción queda abortada por el `23505`; la idempotencia normal (mismo canal o REST después de sync) está cubierta. Se deja como pendiente evaluar `ON CONFLICT` en `ItinerarioRepository.insertar` si ese cruce se vuelve real.
 
+**Aprobación final:** BACK-06 fue aprobado por el humano el 2026-11-25 tal cual, destacando la atomicidad real por operación y las 261 pruebas del API en verde. Las decisiones B0106-01…11 quedan ratificadas (incluidas las marcadas «Aprobado por el humano» en las preguntas 1A/2A/3/4A/5) y `main` se actualizó por fast-forward a punta de `step/BACK-06`; `step/FRONT-06` se creó desde `main` sin iniciar su implementación.
+
 ## Pendientes
 
 - **BACK-06 / E-20**: una carrera entre `POST /itinerarios` y `POST /sync` con el **mismo `opId`** puede devolver `ERROR_INTERNO` en el lado de sync (la transacción aborta por el `23505` de `uq_itinerario_usuario_op`). La idempotencia normal (mismo canal o REST después de sync) está probada; si el cruce REST/sync se vuelve real, evaluar `INSERT … ON CONFLICT` en `ItinerarioRepository.insertar` y ajustar el flag `creado`.
