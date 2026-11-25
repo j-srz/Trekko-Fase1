@@ -366,6 +366,8 @@
 
 **Riesgos residuales:** (a) la validación real de VoiceOver/TalkBack, 200 %, mapas y arranque en frío sigue pendiente de device (F0101-19); (b) `eas build`/firma no se ejecutaron; (c) los flujos Maestro no se ejecutaron y el offline de iOS queda manual; (d) los activos de tienda y la política legal son bloqueantes; (e) el catálogo real de F1 tiene 12 POIs demo, así que la escala se prueba con fixtures.
 
+**Aprobación final:** FRONT-07 fue aprobado por el humano el 2026-11-25 tal cual, destacando el cierre de accesibilidad/robustez, la evidencia local (61 suites / 298 pruebas móviles; 261 del API), los perfiles EAS y los artefactos de QA. Las decisiones F0707-01…13 quedan ratificadas. `PROGRESO.md` lo mantiene en 🟨 **solo** por la validación manual en device/EAS/usuarios ya acordada (1A); el código y la evidencia local se consideran completos. `main` se actualizó por fast-forward a punta de `step/FRONT-07` y `step/QA-01` se creó desde `main` sin iniciar su implementación.
+
 ## Pendientes
 
 - **BACK-06 / E-20**: una carrera entre `POST /itinerarios` y `POST /sync` con el **mismo `opId`** puede devolver `ERROR_INTERNO` en el lado de sync (la transacción aborta por el `23505` de `uq_itinerario_usuario_op`). La idempotencia normal (mismo canal o REST después de sync) está probada; si el cruce REST/sync se vuelve real, evaluar `INSERT … ON CONFLICT` en `ItinerarioRepository.insertar` y ajustar el flag `creado`.

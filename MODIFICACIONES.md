@@ -1165,6 +1165,18 @@
 - `qa/{a11y-fase1,robustez-fase1,rendimiento-fase1,eas-checklist,checklist-tiendas,guion-usabilidad,sus-plantilla,sus-resultados}.md`, `qa/e2e/**`
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
 
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 18 / FRONT-07 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-07 tal cual, destacando el cierre de accesibilidad/robustez, la evidencia local (61 suites / 298 pruebas móviles; 261 del API), los perfiles EAS y los artefactos de QA.
+- `docs/PROGRESO.md` mantiene FRONT-07 en 🟨 **solo** por la validación manual en device/EAS/usuarios acordada (1A), y registra la revisión humana; `docs/DECISIONES.md` ratifica F0707-01…13 y añade la aprobación final; `AGENTS.md` refleja FRONT-07 aprobado, `main` a punta de `step/FRONT-07` y `step/QA-01` creada desde `main`.
+- `main` se lleva a punta de `step/FRONT-07` con fast-forward.
+- Se crea `step/QA-01` desde `main` y queda lista, sin iniciar su implementación.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
 ## Motivo
 - Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
 
