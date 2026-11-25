@@ -32,3 +32,78 @@ jest.mock('@/core/db/database', () => ({
     write: jest.fn(),
   },
 }));
+
+/**
+ * `expo-location` no tiene módulo nativo en Jest (FRONT-05). Se simula un
+ * permiso sin decidir: la pantalla del mapa muestra la tarjeta explicativa y no
+ * abre ningún diálogo. Las pruebas de ubicación inyectan un doble propio.
+ */
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
+  getForegroundPermissionsAsync: jest.fn(async () => ({
+    granted: false,
+    canAskAgain: true,
+    status: 'undetermined',
+  })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({
+    granted: false,
+    canAskAgain: true,
+    status: 'undetermined',
+  })),
+  hasServicesEnabledAsync: jest.fn(async () => true),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 21.8798228, longitude: -102.2960467 },
+  })),
+}));
+
+/**
+ * `react-native-maps` no se puede montar en Jest (FRONT-05). El doble conserva
+ * `testID`, etiquetas accesibles, `onPress` y los hijos, suficiente para probar
+ * pines, grupos y la hoja sin un mapa nativo.
+ */
+jest.mock('react-native-maps', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+
+  const MapaFalso = React.forwardRef(function MapaFalso(
+    props: { testID?: string; style?: unknown; children?: unknown },
+    ref: unknown,
+  ) {
+    React.useImperativeHandle(ref, () => ({
+      animateToRegion: jest.fn(),
+    }));
+    return React.createElement(
+      View,
+      { style: props.style, testID: props.testID },
+      props.children,
+    );
+  });
+
+  const MarcadorFalso = function MarcadorFalso(props: {
+    testID?: string;
+    accessibilityLabel?: string;
+    accessibilityHint?: string;
+    onPress?: () => void;
+    children?: unknown;
+  }) {
+    return React.createElement(
+      View,
+      {
+        accessible: true,
+        accessibilityHint: props.accessibilityHint,
+        accessibilityLabel: props.accessibilityLabel,
+        onPress: props.onPress,
+        testID: props.testID,
+      },
+      props.children,
+    );
+  };
+
+  return {
+    __esModule: true,
+    default: MapaFalso,
+    Marker: MarcadorFalso,
+    PROVIDER_DEFAULT: undefined,
+    PROVIDER_GOOGLE: 'google',
+  };
+});
