@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Banner, Boton, Cargando, Icono } from '@/shared/ui';
 
 import {
@@ -82,12 +82,14 @@ export function RutasDestacadas() {
                 testID={testIdRuta(ruta.id)}
               >
                 <View style={estilos.filaTitulo}>
-                  <Icono color={colores.verdeAventuraTexto} name={ICONOS.ruta} size={18} />
+                  <View style={estilos.iconoRuta}>
+                    <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={20} />
+                  </View>
                   <Text allowFontScaling style={estilos.nombreRuta}>
                     {ruta.titulo}
                   </Text>
                 </View>
-                <Text allowFontScaling style={estilos.meta}>
+                <Text allowFontScaling style={estilos.metaCosto}>
                   {textoMetaRuta(ruta.costoEstimado, ruta.duracionMin)}
                 </Text>
                 <Text allowFontScaling style={estilos.meta}>
@@ -132,14 +134,24 @@ const estilos = StyleSheet.create({
     gap: espacio.sm,
     paddingVertical: espacio.xs,
   },
+  /** Tarjeta elevada con bloque de icono (patrón Stitch de ruta, §6.1). */
   tarjeta: {
-    width: 220,
+    width: 232,
     gap: espacio.xs,
     padding: espacio.md,
     borderRadius: radio.tarjeta,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  iconoRuta: {
+    width: 40,
+    height: 40,
+    borderRadius: radio.boton,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
   },
   presionado: {
     opacity: 0.85,
@@ -147,13 +159,18 @@ const estilos = StyleSheet.create({
   filaTitulo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: espacio.xs,
+    gap: espacio.sm,
   },
   nombreRuta: {
     ...tipografia.cuerpo,
     fontWeight: '700',
     color: colores.textoPrimario,
     flexShrink: 1,
+  },
+  metaCosto: {
+    ...tipografia.secundario,
+    fontWeight: '600',
+    color: colores.textoPrimario,
   },
   meta: {
     ...tipografia.secundario,

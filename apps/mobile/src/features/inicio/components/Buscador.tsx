@@ -1,7 +1,7 @@
 import { t } from '@/core/i18n/es';
 import { Campo } from '@/shared/ui';
 
-import { TESTID } from '@/features/catalogo/types';
+import { ICONOS, TESTID } from '@/features/catalogo/types';
 
 type Props = {
   valor: string;
@@ -23,6 +23,7 @@ export function Buscador({ valor, onCambiar, onLimpiar }: Props) {
           : undefined
       }
       etiqueta={t('inicio.buscadorEtiqueta')}
+      icono={ICONOS.buscador}
       marcador={t('inicio.buscadorMarcador')}
       onChangeText={onCambiar}
       testID={TESTID.inicioBuscador}

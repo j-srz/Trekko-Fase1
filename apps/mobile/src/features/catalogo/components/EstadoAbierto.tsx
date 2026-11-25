@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colores, espacio, tipografia } from '@/core/theme/tokens';
+import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Icono } from '@/shared/ui';
 
 import { etiquetaEstado } from '../formato';
@@ -23,7 +23,7 @@ export function EstadoAbierto({ estado, accesible = true, testID }: Props) {
     <View
       accessible={accesible}
       accessibilityLabel={texto}
-      style={estilos.fila}
+      style={[estilos.fila, { backgroundColor: presentacion.fondo }]}
       testID={testID}
     >
       <Icono color={presentacion.color} name={presentacion.icono} size={16} />
@@ -34,20 +34,33 @@ export function EstadoAbierto({ estado, accesible = true, testID }: Props) {
   );
 }
 
+/** Insignia suave por estado (DESIGN.md §6.4); las parejas cumplen AA. */
 const PRESENTACION: Record<
   EstadoHorario,
-  { icono: (typeof ICONOS)[keyof typeof ICONOS]; color: string }
+  { icono: (typeof ICONOS)[keyof typeof ICONOS]; color: string; fondo: string }
 > = {
-  abierto: { icono: ICONOS.abierto, color: colores.verdeAventuraTexto },
-  cerrado: { icono: ICONOS.cerrado, color: colores.errorTexto },
-  desconocido: { icono: ICONOS.desconocido, color: colores.textoSecundario },
+  abierto: {
+    icono: ICONOS.abierto,
+    color: colores.verdeAventuraTexto,
+    fondo: colores.verdeSuave,
+  },
+  cerrado: { icono: ICONOS.cerrado, color: colores.errorTexto, fondo: colores.errorFondo },
+  desconocido: {
+    icono: ICONOS.desconocido,
+    color: colores.textoSecundario,
+    fondo: colores.superficieSuave,
+  },
 };
 
 const estilos = StyleSheet.create({
   fila: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: espacio.xs,
+    borderRadius: radio.chip,
+    paddingHorizontal: espacio.sm,
+    paddingVertical: espacio.xs,
   },
   texto: {
     ...tipografia.secundario,

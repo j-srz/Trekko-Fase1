@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Boton, Campo, Chip } from '@/shared/ui';
 
 import { contarFiltros } from '../filtros';
@@ -149,21 +149,23 @@ const estilos = StyleSheet.create({
   contenedor: {
     gap: espacio.sm,
   },
+  /** Panel elevado sobre el lienzo cálido (DESIGN.md §6.1). */
   panel: {
     gap: espacio.md,
     padding: espacio.md,
-    borderRadius: radio.boton,
+    borderRadius: radio.tarjeta,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   seccion: {
     gap: espacio.sm,
   },
+  /** *Eyebrow* de sección en versalitas (DESIGN.md §3). */
   tituloSeccion: {
-    ...tipografia.secundario,
-    fontWeight: '700',
-    color: colores.textoPrimario,
+    ...tipografia.etiqueta,
+    color: colores.textoSecundario,
   },
   fila: {
     flexDirection: 'row',

@@ -158,7 +158,8 @@ const estilos = StyleSheet.create({
   },
   listaContenido: {
     gap: espacio.sm,
-    paddingBottom: espacio.lg,
+    // Espacio para la barra de navegación flotante (DESIGN.md §6.10).
+    paddingBottom: espacio.xl * 3,
   },
   vacio: {
     gap: espacio.md,

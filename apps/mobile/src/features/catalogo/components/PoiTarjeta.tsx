@@ -11,7 +11,7 @@ import {
   textoResenas,
 } from '../formato';
 import { estadoDeHorario } from '../services/horario';
-import { ICONOS, ROLES, TESTID, type PoiVista } from '../types';
+import { ICONOS, ROLES, TESTID, iconoDeCategoria, type PoiVista } from '../types';
 import { EstadoAbierto } from './EstadoAbierto';
 
 type Props = {
@@ -23,8 +23,10 @@ type Props = {
 };
 
 /**
- * Tarjeta del directorio. Es UN solo elemento accesible con etiqueta completa
- * ("nombre, categoría, estado, costo") y pista "Ver la ficha del lugar" (tarea 6).
+ * Tarjeta del directorio (DESIGN.md §6.1). Es UN solo elemento accesible con
+ * etiqueta completa ("nombre, categoría, estado, costo") y pista "Ver la ficha
+ * del lugar" (tarea 6). El bloque de categoría sustituye a la fotografía: E-08
+ * no incluye fotos y nunca se dejan huecos (regla del rediseño).
  */
 function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
   const estado = estadoDeHorario(poi.horario, ahora ?? new Date());
@@ -39,23 +41,33 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
       testID={testID ?? TESTID.tarjeta}
     >
       <Tarjeta>
-        <View style={estilos.filaTitulo}>
-          <Text allowFontScaling style={estilos.nombre}>
-            {poi.nombre}
-          </Text>
-          {poi.destacado ? (
-            <View style={estilos.destacado}>
-              <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
-              <Text allowFontScaling style={estilos.destacadoTexto}>
-                {t('catalogo.destacado')}
+        <View style={estilos.encabezado}>
+          <View style={estilos.iconoCategoria}>
+            <Icono
+              color={colores.azulProfundo}
+              name={iconoDeCategoria(poi.categoria.slug)}
+              size={22}
+            />
+          </View>
+          <View style={estilos.columna}>
+            <View style={estilos.filaTitulo}>
+              <Text allowFontScaling style={estilos.nombre}>
+                {poi.nombre}
               </Text>
+              {poi.destacado ? (
+                <View style={estilos.destacado}>
+                  <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
+                  <Text allowFontScaling style={estilos.destacadoTexto}>
+                    {t('catalogo.destacado')}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+            <Text allowFontScaling style={estilos.categoria}>
+              {poi.categoria.nombre}
+            </Text>
+          </View>
         </View>
-
-        <Text allowFontScaling style={estilos.categoria}>
-          {poi.categoria.nombre}
-        </Text>
 
         <EstadoAbierto accesible={false} estado={estado} />
 
@@ -76,6 +88,24 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
 export const PoiTarjeta = memo(PoiTarjetaBase);
 
 const estilos = StyleSheet.create({
+  encabezado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.sm,
+  },
+  /** Bloque de categoría (patrón Stitch con miniatura, sin foto en E-08). */
+  iconoCategoria: {
+    width: 48,
+    height: 48,
+    borderRadius: radio.boton,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
+  },
+  columna: {
+    flexShrink: 1,
+    gap: espacio.xs,
+  },
   filaTitulo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -85,6 +115,11 @@ const estilos = StyleSheet.create({
     ...tipografia.subtitulo,
     color: colores.textoPrimario,
     flexShrink: 1,
+  },
+  /** *Eyebrow* de categoría en versalitas verdes (DESIGN.md §6.1). */
+  categoria: {
+    ...tipografia.etiqueta,
+    color: colores.verdeAventuraTexto,
   },
   destacado: {
     flexDirection: 'row',
@@ -99,10 +134,6 @@ const estilos = StyleSheet.create({
     ...tipografia.pie,
     fontWeight: '700',
     color: colores.terracotaTexto,
-  },
-  categoria: {
-    ...tipografia.secundario,
-    color: colores.textoSecundario,
   },
   filaDatos: {
     flexDirection: 'row',
