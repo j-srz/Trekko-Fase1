@@ -65,6 +65,8 @@ const RUTA_CALVILLO = crearPoiVista({
   horario: HORARIO_CERRADO,
 });
 
+const AHORA = new Date('2026-11-24T12:00:00.000Z');
+
 class FakeCercania implements PuertoCercania {
   llamadas: ConsultaCercanos[] = [];
   error: unknown = null;
@@ -109,7 +111,7 @@ async function montar(
       servicioCercania: cercania,
       conectado: opciones.conectado ?? false,
       ubicacion: opciones.ubicacion ?? null,
-      ahora: new Date('2026-11-24T12:00:00.000Z'),
+      ahora: AHORA,
       filtrosIniciales: opciones.filtrosIniciales,
     }),
   );

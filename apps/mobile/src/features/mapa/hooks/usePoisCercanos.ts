@@ -233,12 +233,19 @@ export function usePoisCercanos(
   }, [filtros.municipioId, municipioActivo, ubicacion]);
 
   const pois = useMemo(
-    () => filtrarPoisMapa(todos, filtros, origen, ahora ?? new Date()),
+    () =>
+      filtrarPoisMapa(
+        todos,
+        filtros,
+        origen,
+        ahora === undefined ? new Date() : new Date(ahora.getTime()),
+      ),
     [ahora, filtros, origen, todos],
   );
 
   const origenLat = origen?.lat ?? null;
   const origenLng = origen?.lng ?? null;
+  const ahoraMs = ahora?.getTime() ?? null;
 
   const actualizar = useCallback(async () => {
     if (origenLat === null || origenLng === null) {
@@ -256,7 +263,7 @@ export function usePoisCercanos(
         categorias: filtros.categorias,
         municipioId: filtros.municipioId,
         soloAbiertos: filtros.soloAbiertos,
-        ahora: ahora ?? new Date(),
+        ahora: ahoraMs === null ? new Date() : new Date(ahoraMs),
       });
       if (secuencia.current === actual) {
         setError(null);
@@ -273,7 +280,7 @@ export function usePoisCercanos(
         setActualizando(false);
       }
     }
-  }, [ahora, filtros, origenLat, origenLng, servicioCercania]);
+  }, [ahoraMs, filtros, origenLat, origenLng, servicioCercania]);
 
   // Refresco remoto solo con red confirmada; se difiere un tick para no
   // encadenar renders durante el montaje (FRONT-04).
