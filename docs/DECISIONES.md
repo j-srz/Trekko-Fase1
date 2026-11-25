@@ -342,6 +342,8 @@
 
 **Riesgos residuales:** (a) eliminar un itinerario no sincronizado mientras su `guardar` está `enviando` puede dejar una copia en el servidor; el `cancelar` solo actúa sobre `pendiente`; (b) «Usar esta ruta» offline requiere que los POIs de la ruta estén en la caché (el pull de POIs precede al de rutas); (c) los `usos` de una ruta usada offline no se contabilizan hasta un uso online.
 
+**Aprobación final:** FRONT-06 fue aprobado por el humano el 2026-11-25 tal cual, destacando la migración v2 de WatermelonDB, el generador local offline, las rutas Trekko Originals, la unificación con `@trekko/itinerario-core` y las 271 pruebas en verde. Las decisiones F0606-01…16 quedan ratificadas; `main` se actualizó por fast-forward a punta de `step/FRONT-06` y `step/FRONT-07` se creó desde `main` sin iniciar su implementación.
+
 ## Pendientes
 
 - **BACK-06 / E-20**: una carrera entre `POST /itinerarios` y `POST /sync` con el **mismo `opId`** puede devolver `ERROR_INTERNO` en el lado de sync (la transacción aborta por el `23505` de `uq_itinerario_usuario_op`). La idempotencia normal (mismo canal o REST después de sync) está probada; si el cruce REST/sync se vuelve real, evaluar `INSERT … ON CONFLICT` en `ItinerarioRepository.insertar` y ajustar el flag `creado`.

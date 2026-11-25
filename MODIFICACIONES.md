@@ -1091,3 +1091,21 @@
 - `packages/itinerario-core/__fixtures__/itinerario-servidor.json`
 - `apps/mobile/test/helpers/fakes-sync.ts`
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 17 / FRONT-06 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-06 tal cual, destacando la migración v2 de WatermelonDB, el generador local offline, las rutas Trekko Originals, la unificación con `@trekko/itinerario-core` y las 271 pruebas en verde.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) con el resumen del paso; `docs/DECISIONES.md` ratifica F0606-01…16 y añade la aprobación final; `AGENTS.md` refleja FRONT-06 aprobado, `main` a punta de `step/FRONT-06` y `step/FRONT-07` creada desde `main`.
+- `main` se lleva a punta de `step/FRONT-06` con fast-forward.
+- Se crea `step/FRONT-07` desde `main` y queda lista, sin iniciar su implementación.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
