@@ -10,6 +10,27 @@ import type { ExpoConfig } from 'expo/config';
 const TEXTO_PERMISO_UBICACION =
   'Trekko usa tu ubicación solo mientras usas la app, para mostrarte lugares y rutas cercanas.';
 
+/**
+ * Clave de Google Maps (FRONT-05). Se lee de `GOOGLE_MAPS_API_KEY` en tiempo de
+ * build (p. ej. secreto de EAS o `.env` local ignorado por git); NUNCA se
+ * versiona. Sin clave, el plugin no se registra: Android conserva el provider
+ * Google del SDK (sin teselas hasta configurar la clave) e iOS usa Apple Maps.
+ */
+const CLAVE_GOOGLE_MAPS = process.env.GOOGLE_MAPS_API_KEY?.trim() ?? '';
+
+const PLUGINS_MAPS: NonNullable<ExpoConfig['plugins']> =
+  CLAVE_GOOGLE_MAPS.length > 0
+    ? [
+        [
+          'react-native-maps',
+          {
+            androidGoogleMapsApiKey: CLAVE_GOOGLE_MAPS,
+            iosGoogleMapsApiKey: CLAVE_GOOGLE_MAPS,
+          },
+        ],
+      ]
+    : [];
+
 const config: ExpoConfig = {
   name: 'Trekko',
   slug: 'trekko',
@@ -30,7 +51,11 @@ const config: ExpoConfig = {
     // Solo ubicación en primer plano; nunca ACCESS_BACKGROUND_LOCATION.
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
   },
-  plugins: ['expo-router'],
+  plugins: ['expo-router', ...PLUGINS_MAPS],
+  extra: {
+    // Solo indica si hay clave; el valor nunca sale al bundle de la app.
+    googleMapsHabilitado: CLAVE_GOOGLE_MAPS.length > 0,
+  },
   experiments: {
     typedRoutes: true,
   },
