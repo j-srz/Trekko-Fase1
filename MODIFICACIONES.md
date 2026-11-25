@@ -997,3 +997,40 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Paso 16 / BACK-06 (Sincronización offline `POST /sync`).**
+
+## Qué se agregó o cambió
+- **E-20 `POST /sync` (t1–t5):** `common/sync` con `SyncModule`, `SyncController` (200 aun con rechazos individuales), `SyncService` (procesa en orden, idempotencia por `opId`, una transacción por operación), `SyncRegistry` (`DiscoveryService` + `@SyncHandler` variádico, falla el arranque con tipo duplicado), `SyncHandler`/`ContextoSync`/`GestorTransaccional`, DTO de 1–100 operaciones y `SyncOperacionRepository` (único SQL de `sync_operacion`).
+- **Idempotencia y concurrencia:** pre-chequeo por `opId`; `opId` de otro usuario → `rechazada: DATOS_INVALIDOS`; reclamo atómico con `INSERT … ON CONFLICT (op_id) DO NOTHING` dentro de la transacción de la operación; reenvío → `duplicada` con el resultado o motivo original; los rechazos también quedan registrados.
+- **Handlers F1 (t4):** `ItinerarioSyncHandler` decorado con `@SyncHandler('itinerario.guardar', 'itinerario.eliminar')`, despacho por `ctx.tipo`, `opId` propagado como `op_id`, DTOs de `datos` con `class-validator` y validación de negocio en `ItinerariosService`.
+- **Atomicidad real:** `ItinerariosService.guardar/eliminar` e `ItinerarioRepository` aceptan un `GestorTransaccional` opcional (tipo estructural, sin TypeORM en `services/`); sin gestor el comportamiento REST no cambia. `ItinerarioRepository.insertar` usa el manager recibido o su propia transacción.
+- **Throttle (t6):** `SyncThrottleGuard` (30 req / 60 s por usuario, clave `sync:<usuarioId>` sobre `ThrottlerStorage`).
+- **Validación temporal (t1):** `ocurridoEn` ISO 8601; se rechaza por operación si supera 5 min en el futuro (`DATOS_INVALIDOS`). El tiempo de negocio se conserva en `sync_operacion.ocurrido_en` y en `ctx.ocurridoEn`.
+- **Alta del módulo:** `SyncModule` importado en `app.module.ts`; `.gitkeep` de `common/sync` eliminado.
+- **Pruebas (t7):** unitarias de `SyncRegistry` (tipos, duplicados, handler inválido) y de los motivos; e2e `test/sync.e2e-spec.ts` con 14 casos (3 válidas, reenvío, lote mixto, `opId` ajeno, 101 → 400, rollback por excepción, concurrencia, futuro, eliminar, handler nuevo, validación, auth, throttle y Swagger). `crearAppPruebas` acepta `proveedoresExtra` para registrar handlers efímeros.
+- **Documentación:** `docs/DECISIONES.md` (B0106-01…11 + pendiente del cruce REST/sync), `docs/PROGRESO.md` (BACK-06 🟨), `AGENTS.md` (estado y trampas), este registro.
+
+## Motivo
+- Ejecutar únicamente BACK-06 con las opciones aprobadas por el humano (1A, 2A, tabla de motivos, 4A, 5 y detalles menores). No se implementó nada de Fase 2 ni se tocó `apps/mobile`.
+- Se documenta la única decisión con riesgo residual: la carrera REST+sync con el mismo `opId`.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✔
+- `corepack pnpm --filter api lint` ✔ (api + núcleo)
+- `corepack pnpm --filter api lint:arch` ✔ (213 módulos, 739 dependencias)
+- `corepack pnpm --filter api test` ✔ (**28 suites / 261 pruebas** del API + **3 suites / 17 pruebas** del núcleo)
+- `corepack pnpm --filter api build` ✔
+- `corepack pnpm --filter api exec jest --runInBand test/sync.e2e-spec.ts` ✔ (14/14)
+
+## Archivos afectados
+- `apps/api/src/common/sync/**` (nuevo: módulo, controlador, servicio, registro, decorador, interfaz, guard, DTO y repository; sin `.gitkeep`)
+- `apps/api/src/modules/rutas/sync/itinerario.sync-handler.ts`, `services/itinerarios.service.ts`, `repositories/itinerario.repository.ts`
+- `apps/api/src/app.module.ts`, `apps/api/test/crear-app.ts`
+- `apps/api/src/common/sync/__tests__/{sync-registry,sync.service}.spec.ts`, `apps/api/test/sync.e2e-spec.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
