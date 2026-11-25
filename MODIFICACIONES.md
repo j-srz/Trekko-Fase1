@@ -1226,3 +1226,36 @@
 
 ## Archivos afectados
 - `docs/DESIGN.md` (nuevo), `docs/DECISIONES.md` (sección UI01-01…11), `MODIFICACIONES.md` (esta entrada)
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Rediseño visual (rama `feat/ui-redesign`) — Etapa 2: aplicación por bloques (aprobada por el humano).**
+
+## Qué se agregó o cambió
+- **Bloque A — Núcleo** (commit `c0d1834`): `core/theme/tokens.ts` con tokens **aditivos** (`colores.fondo #FAF8F5`, `verdeSuave #E6F7F0`, `superficieSuave #F0EDE6`, `elevacion.tarjeta/flotante`, `radio.imagen 24`, `tipografia.etiqueta`, `tema.elevacion`) sin tocar ningún valor existente; `Pantalla` con lienzo cálido y nueva prop opcional `pie` (barra de acción fija fuera del scroll, con área segura inferior); `Tarjeta` y `Banner` con sombra suave + hairline; `Campo` de fondo suave sin borde (el error sí se marca) y nueva prop `icono`; `EstadoVacio` con círculo suave; **componente nuevo `SinFoto`** (placeholder elegante: fondo suave + icono de categoría + etiqueta, DESIGN §6.7) con prueba propia; `_layout` raíz sobre `colores.fondo`; matriz de `contraste.test.ts` ampliada con 8 combinaciones nuevas (todas AA ≥ 5:1).
+- **Bloque B — Pestañas y Auth** (commit `b5c1044`): barra de navegación **flotante tipo píldora** con las tres primeras pestañas en cápsula y **Perfil circular desacoplado** (patrón Stitch, DESIGN §6.10) vía `tabBar` personalizado de expo-router (API real `navigateToTab`/`insets`; `PESTANAS`, orden y etiquetas intactos; rol `tab` + estado `selected` en cada botón; `pointerEvents box-none` para que el mapa reciba toques en el hueco); bloques de marca en Login/Registro (círculo verde suave + nombre desde i18n).
+- **Bloque C — Inicio y Ficha** (commit `b615dd5`): `PoiTarjeta` con bloque de categoría (48 dp, icono por slug) y *eyebrow* de categoría en versalitas verdes; `EstadoAbierto` como insignia suave por estado; `Buscador` con lupa; `FiltrosPoi` con panel elevado y secciones con *eyebrows*; `RutasDestacadas` (Trekko Originals) con bloque de icono y costo destacado; lista de Inicio con padding para la barra flotante; **ficha `poi/[id]` con héroe** (foto principal con radio 24 o `SinFoto` cuando no hay foto — regla del humano), botón "volver" circular sobre el héroe, insignia "Destacado" sobre la imagen, costo en verde `700` y resto de fotos como tira horizontal.
+- **Bloque D — Mapa, Itinerarios y Perfil** (commit `462fb4a`): `ParadaItem` y `ResultadoItinerario` con **timeline vertical verde** (línea guía continua + punto por parada, DESIGN §6.11); bloques de resumen elevados; `FormularioItinerario` en tarjeta elevada con secciones *eyebrow*; pantalla de ruta con **barra de acción inferior fija** (`Pantalla pie`: costo/duración + "Usar esta ruta") y timeline de paradas sobre tarjetas suaves; hoja del mapa con radio 24 y `elevacion.flotante`; marco del mapa con radio de héroe; `EstadoSync` como insignia suave; perfil con avatar y espaciador para la barra flotante.
+- **Sin cambios en:** `@trekko/contracts`, `core/{db,sync,api,auth,conectividad}`, `services/`, repositorios, hooks, `testID`s y etiquetas de accesibilidad. Cero literales nuevos en JSX: los valores técnicos nuevos son constantes (`ICONOS.buscador/volver` en catálogo, `ICONO_CATEGORIA`, `ICONOS.brujula/persona` en auth).
+- **Snapshot de `PoiTarjeta` regenerado dos veces con intención** (Bloque A: elevación de la tarjeta; Bloque C: nueva anatomía) — decisión UI01-10; los `testID`s y la etiqueta accesible de la tarjeta no cambiaron.
+- El bundle de `expo export` se generó solo para validar Metro y **no** quedó versionado (se enmendó el commit del Bloque D, que lo había capturado por accidente al resolver la ruta de salida dentro de `apps/mobile`).
+
+## Motivo
+- Etapa 2 aprobada por el humano ("Sí, aplica los 4 bloques"): aplicar `docs/DESIGN.md` en 4 bloques con validación `typecheck → lint → test` en cada uno, manteniendo `main` intacto.
+
+## Validación ejecutada
+- **Baseline previo a cualquier cambio:** `typecheck` ✔, `lint` ✔, `test` ✔ (**61 suites / 298 pruebas / 1 snapshot**).
+- **Bloque A:** ✔ ✔ ✔ — **62 suites / 308 pruebas** (298 previas + 2 de `SinFoto` + 8 filas de contraste; snapshot de `PoiTarjeta` actualizado a propósito).
+- **Bloque B:** ✔ ✔ ✔ (308).
+- **Bloque C:** ✔ ✔ ✔ (308; snapshot de `PoiTarjeta` actualizado de nuevo).
+- **Bloque D:** ✔ ✔ ✔ (308) y `expo export --platform android` ✔ (1 734 módulos, bundle 3.8 MB; salida eliminada).
+- Se usó el `PATH` con `jbr\bin` (F0101-08) para `lint`/`test`.
+
+## Archivos afectados
+- `apps/mobile/src/core/theme/tokens.ts`, `apps/mobile/src/core/a11y/__tests__/contraste.test.ts`
+- `apps/mobile/src/shared/ui/{pantalla,tarjeta,campo,banner,estado-vacio,index}.tsx`, `apps/mobile/src/shared/ui/sin-foto.tsx` (nuevo) y `__tests__/sin-foto.test.tsx` (nuevo), snapshot de `PoiTarjeta`
+- `apps/mobile/app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(auth)/{login,registro}.tsx`, `app/poi/[id].tsx`, `app/ruta/[id].tsx`, `app/itinerario/index.tsx`
+- `apps/mobile/app/(tabs)/{inicio,mapa,perfil}.tsx`
+- `apps/mobile/src/features/{catalogo, inicio, itinerarios, mapa, auth}/**` (componentes y tipos indicados arriba; sin tocar servicios/hooks/repositorios)
+- `MODIFICACIONES.md`, `docs/DECISIONES.md` (estado de UI01)
