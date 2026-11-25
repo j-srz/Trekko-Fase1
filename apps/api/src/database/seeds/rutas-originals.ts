@@ -1,6 +1,7 @@
 import type { EntityManager } from 'typeorm';
 
 import { haversineMetros } from '../../common/utils/geo';
+import { crearConfiguracion } from '../../config/configuration';
 import { CORREO_SISTEMA } from './usuarios';
 
 /**
@@ -17,15 +18,15 @@ import { CORREO_SISTEMA } from './usuarios';
  */
 
 /**
- * Parámetros de BACK-04 (`ITINERARIO_*`, D-05) que aún no existen como
- * `ConfigService`. `tarifaKm` y `velocidadKmh` son los únicos valores
- * documentados (caso Tabla 27 de BACK-04 §5.2); `factorRuta` no tiene valor
- * por defecto en ninguna fuente, así que se usa 1 (km efectivos = haversine).
- * BACK-04 los moverá a configuración y este seed deberá leerlos de ahí.
+ * Parámetros del motor de itinerarios (D-05). BACK-04 los toma de
+ * `ConfigService`; el seed los resuelve con `crearConfiguracion()`, la misma
+ * fuente que el API (decisión BACK04-07).
  */
-export const TARIFA_KM_MXN = 5;
-export const VELOCIDAD_KMH = 40;
-export const FACTOR_RUTA = 1;
+export interface ParametrosCalculoRuta {
+  tarifaKm: number;
+  velocidadKmh: number;
+  factorRuta: number;
+}
 
 export interface RutaOriginalSeed {
   titulo: string;
@@ -97,10 +98,9 @@ function redondearCentavos(valor: number): number {
  */
 export function calcularTotalesRuta(
   paradas: readonly FilaPoi[],
-  tarifaKm: number = TARIFA_KM_MXN,
-  velocidadKmh: number = VELOCIDAD_KMH,
-  factorRuta: number = FACTOR_RUTA,
+  parametros: ParametrosCalculoRuta,
 ): CalculoTotales {
+  const { tarifaKm, velocidadKmh, factorRuta } = parametros;
   let costo = 0;
   let duracion = 0;
   let kmTotales = 0;
@@ -195,6 +195,7 @@ async function cargarParadas(
 export async function sembrarRutasOriginals(
   manager: EntityManager,
   rutas: readonly RutaOriginalSeed[] = RUTAS_ORIGINALS,
+  parametros: ParametrosCalculoRuta = crearConfiguracion().itinerario,
 ): Promise<ResultadoRutasOriginals> {
   const sistemaId = await buscarSistema(manager);
 
@@ -224,7 +225,10 @@ export async function sembrarRutasOriginals(
     }
 
     const paradas = await cargarParadas(manager, municipioId, ruta);
-    const { costoEstimado, duracionMin } = calcularTotalesRuta(paradas);
+    const { costoEstimado, duracionMin } = calcularTotalesRuta(
+      paradas,
+      parametros,
+    );
 
     const creada = await manager.query<Array<{ id: string }>>(
       `
