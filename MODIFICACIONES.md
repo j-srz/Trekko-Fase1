@@ -712,5 +712,23 @@
 - `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
 
 ---
+## Fecha y Paso/Spec
+**2026-11-24 — Paso 11 / FRONT-03 — Aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó FRONT-03 tal cual, destacando las pantallas de autenticación, la guardia de sesión, la purga local y las 116 pruebas en verde.
+- `docs/PROGRESO.md` pasa a 🟩 (revisado por Humano) y las decisiones F0303-01…12 quedan "Aprobado por el humano".
+- `main` se lleva a punta de `step/FRONT-03` con fast-forward.
+- Se crea `step/FRONT-04` desde `main` y queda lista, sin iniciar su implementación.
+- `AGENTS.md` refleja FRONT-03 aprobado, el nuevo recuento de pruebas (26 suites / 116) y las trampas del paso; deja **FRONT-04** como siguiente paso.
+- No hubo cambios de código ni de pruebas tras la revisión.
+
+## Motivo
+- Protocolo 00 §1: revisión humana → registro → merge → recién entonces se lanza el siguiente paso.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
 
 ---
