@@ -50,7 +50,7 @@ function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
 export default function PantallaItinerarios() {
   const router = useRouter();
   const { conectado } = useConectividad();
-  const { itinerarios, cargando, sincronizando, error, eliminandoId, eliminar, recargar } =
+  const { itinerarios, cargando, error, eliminandoId, eliminar, recargar } =
     useItinerarios({ conectado });
 
   return (
@@ -72,7 +72,6 @@ export default function PantallaItinerarios() {
       ) : null}
 
       <Boton
-        cargando={sincronizando}
         etiqueta={t('itinerarios.crear')}
         onPress={() => router.push('/itinerario/nuevo')}
         testID={TESTID.crear}
