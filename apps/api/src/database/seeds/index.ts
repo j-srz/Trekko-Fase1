@@ -6,6 +6,10 @@ import { leerMunicipiosCsv, sembrarMunicipios } from './municipios';
 import { CATEGORIAS_F1, sembrarCategorias } from './categorias';
 import { leerCredencialesAdmin, sembrarUsuarios } from './usuarios';
 import { POIS_DEMO, sembrarPoisDemo, type ResultadoPoisDemo } from './pois-demo';
+import {
+  sembrarRutasOriginals,
+  type ResultadoRutasOriginals,
+} from './rutas-originals';
 
 /**
  * DB-03 — Semillas base de Fase 1.
@@ -23,6 +27,8 @@ export interface ResumenSeed {
   admin: 'creado' | 'existente';
   sistema: 'creado' | 'existente';
   poisDemo: ResultadoPoisDemo;
+  /** DB-04: rutas Trekko Originals sembradas sobre los POIs demo. */
+  rutasOriginals: ResultadoRutasOriginals;
 }
 
 /**
@@ -40,13 +46,19 @@ export async function ejecutarSeed(ds: DataSource): Promise<ResumenSeed> {
   const credenciales = leerCredencialesAdmin();
   const municipios = leerMunicipiosCsv();
 
-  const { usuarios, poisDemo } = await ds.transaction(async (manager) => {
+  const { usuarios, poisDemo, rutasOriginals } = await ds.transaction(async (manager) => {
     await sembrarMunicipios(manager, municipios);
     await sembrarCategorias(manager, CATEGORIAS_F1);
     const usuariosSembrados = await sembrarUsuarios(manager, credenciales);
     const poisSembrados = await sembrarPoisDemo(manager, municipios, POIS_DEMO);
+    // DB-04: depende de los POIs demo y del usuario sistema.
+    const rutasSembradas = await sembrarRutasOriginals(manager);
 
-    return { usuarios: usuariosSembrados, poisDemo: poisSembrados };
+    return {
+      usuarios: usuariosSembrados,
+      poisDemo: poisSembrados,
+      rutasOriginals: rutasSembradas,
+    };
   });
 
   return {
@@ -55,6 +67,7 @@ export async function ejecutarSeed(ds: DataSource): Promise<ResumenSeed> {
     admin: usuarios.admin,
     sistema: usuarios.sistema,
     poisDemo,
+    rutasOriginals,
   };
 }
 
@@ -71,6 +84,8 @@ async function principal(): Promise<void> {
         `  sistema: ${resumen.sistema}`,
         `  POIs demo: ${resumen.poisDemo.total} ` +
           `(insertados: ${resumen.poisDemo.insertados}, existentes: ${resumen.poisDemo.existentes})`,
+        `  Rutas Originals: ${resumen.rutasOriginals.total} ` +
+          `(insertadas: ${resumen.rutasOriginals.insertadas}, existentes: ${resumen.rutasOriginals.existentes})`,
         '',
       ].join('\n'),
     );
