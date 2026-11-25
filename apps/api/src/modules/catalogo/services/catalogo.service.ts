@@ -217,6 +217,26 @@ export class CatalogoService {
   }
 
   /**
+   * API pública (BACK-04): candidatos activos de un municipio para el
+   * generador. El filtro de intereses, día y horarios lo aplica el núcleo puro.
+   */
+  async obtenerCandidatosItinerario(peticion: {
+    municipioId: number;
+    categoriaSlugs?: string[];
+  }): Promise<PoiCatalogo[]> {
+    const slugs = peticion.categoriaSlugs?.filter((slug) => slug.length > 0);
+    if (slugs && slugs.length > 0) {
+      await this.validarCategorias(slugs);
+    }
+
+    const filas = await this.pois.buscarCandidatosItinerario(
+      peticion.municipioId,
+      slugs && slugs.length > 0 ? [...new Set(slugs)] : undefined,
+    );
+    return filas.map((fila) => this.aCatalogo(fila));
+  }
+
+  /**
    * API pública (BACK-08): persiste la puntuación ponderada de reseñas.
    * No toca `destacado` ni ningún dato de usuario. Entradas inválidas o un
    * poiId que no sea UUID se ignoran (evento interno, sin 500).
@@ -332,13 +352,19 @@ export class CatalogoService {
     return {
       id: fila.id,
       nombre: fila.nombre,
+      categoriaId: fila.categoria_id,
       categoriaSlug: fila.categoria_slug,
+      tipoGasto: fila.tipo_gasto,
       municipioId: fila.municipio_id,
       ubicacion: { lat: Number(fila.lat), lng: Number(fila.lng) },
       costoPromedio: Number(fila.costo_promedio),
       duracionVisitaMin: fila.duracion_visita_min,
       horario: this.horarioDe(fila),
       puntoSeguro: fila.punto_seguro,
+      puntuacionVisible:
+        fila.puntuacion_visible === null
+          ? null
+          : Number(fila.puntuacion_visible),
       activo: fila.activo,
       negocioId: fila.negocio_id,
     };

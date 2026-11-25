@@ -97,4 +97,6 @@ export interface ItinerarioGuardado extends ItinerarioPropuesta {
   id: string;
   titulo?: string;
   creadoEn: string;
+  /** Presente cuando el itinerario se creó desde una ruta (E-19). */
+  origenRutaId?: string;
 }

@@ -21,13 +21,17 @@ export interface CrearRutaPeticion {
 }
 
 /**
- * Parada de una ruta ya creada. Forma mínima BACK-01; BACK-04 puede
- * enriquecerla (docs/DECISIONES.md, B0101-13).
+ * Parada de una ruta ya creada. BACK-04 enriquece la forma mínima de BACK-01
+ * con los datos que la ficha de ruta necesita sin N+1 (decisión BACK04-03).
  */
 export interface RutaParada {
   poiId: string;
   orden: number;
   duracionVisitaMin: number;
+  nombre: string;
+  categoriaSlug: string;
+  /** Costo de referencia del POI en MXN. */
+  costoPromedio: number;
 }
 
 /** Autor embebido de una ruta. */
@@ -50,4 +54,15 @@ export interface Ruta {
   usos: number;
   paradas: RutaParada[];
   publicadaEn?: string;
+}
+
+/** POST /rutas/:id/copiar (E-19): crea un itinerario desde una ruta. */
+export interface CopiarRutaPeticion {
+  /** UUID v4 del cliente; reintentos con el mismo opId no duplican. */
+  opId: string;
+  /** YYYY-MM-DD del viaje que se está guardando. */
+  fecha: string;
+  /** HH:mm; por defecto "09:00". */
+  horaInicio?: string;
+  titulo?: string;
 }

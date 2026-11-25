@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import type { ContactoPoi, Horario, PuntuacionPoiPeticion } from '@trekko/contracts';
+import type {
+  ContactoPoi,
+  Horario,
+  PuntuacionPoiPeticion,
+  TipoGastoCategoria,
+} from '@trekko/contracts';
 
 /** Filtros de `GET /pois/cercanos` ya validados por el DTO. */
 export interface FiltrosCercanos {
@@ -66,7 +71,9 @@ export interface FilaPoiDetalle extends FilaPoiResumen {
 export interface FilaPoiCatalogo {
   id: string;
   nombre: string;
+  categoria_id: number;
   categoria_slug: string;
+  tipo_gasto: TipoGastoCategoria;
   municipio_id: number;
   lat: number;
   lng: number;
@@ -74,6 +81,7 @@ export interface FilaPoiCatalogo {
   duracion_visita_min: number;
   horario: Horario;
   punto_seguro: boolean;
+  puntuacion_visible: string | null;
   activo: boolean;
   negocio_id: string | null;
 }
@@ -344,14 +352,59 @@ export class PoiRepository {
           p.duracion_visita_min,
           p.horario,
           p.punto_seguro,
+          p.puntuacion_visible,
           p.activo,
           p.negocio_id,
-          c.slug AS categoria_slug
+          c.id AS categoria_id,
+          c.slug AS categoria_slug,
+          c.tipo_gasto
         FROM poi p
         JOIN categoria c ON c.id = p.categoria_id
         WHERE p.id = ANY($1::uuid[])
       `,
       [ids],
+    );
+  }
+
+  /**
+   * Candidatos para el generador de itinerarios (BACK-04): solo activos de un
+   * municipio, opcionalmente acotados a intereses (slugs). El filtro por día y
+   * el aviso `POI_CERRADO_OMITIDO` viven en `itinerario-core`, que es la única
+   * fuente del algoritmo (decisión BACK04-05).
+   */
+  async buscarCandidatosItinerario(
+    municipioId: number,
+    categoriaSlugs?: string[],
+  ): Promise<FilaPoiCatalogo[]> {
+    return this.dataSource.query<FilaPoiCatalogo[]>(
+      `
+        SELECT
+          p.id,
+          p.nombre,
+          p.municipio_id,
+          ST_Y(p.ubicacion) AS lat,
+          ST_X(p.ubicacion) AS lng,
+          p.costo_promedio,
+          p.duracion_visita_min,
+          p.horario,
+          p.punto_seguro,
+          p.puntuacion_visible,
+          p.activo,
+          p.negocio_id,
+          c.id AS categoria_id,
+          c.slug AS categoria_slug,
+          c.tipo_gasto
+        FROM poi p
+        JOIN categoria c ON c.id = p.categoria_id
+        WHERE p.activo = true
+          AND p.municipio_id = $1::smallint
+          AND ($2::text[] IS NULL OR c.slug = ANY($2))
+        ORDER BY p.id ASC
+      `,
+      [
+        municipioId,
+        categoriaSlugs && categoriaSlugs.length > 0 ? categoriaSlugs : null,
+      ],
     );
   }
 

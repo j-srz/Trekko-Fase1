@@ -136,13 +136,18 @@ export interface MunicipioPublico {
 export interface PoiCatalogo {
   id: string;
   nombre: string;
+  categoriaId: number;
   categoriaSlug: string;
+  /** Tipo de gasto de la categoría (desglose de itinerarios). */
+  tipoGasto: TipoGastoCategoria;
   municipioId: number;
   ubicacion: PuntoGeo;
   costoPromedio: number;
   duracionVisitaMin: number;
   horario: Horario;
   puntoSeguro: boolean;
+  /** Puntuación visible para el generador; `null` sin reseñas ponderables. */
+  puntuacionVisible: number | null;
   activo: boolean;
   negocioId: string | null;
 }
