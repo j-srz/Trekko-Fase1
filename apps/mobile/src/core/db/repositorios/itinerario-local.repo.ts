@@ -1,5 +1,5 @@
 import { database } from '../database';
-import { Itinerario } from '../modelos';
+import { Itinerario, ItinerarioParada } from '../modelos';
 import { NOMBRES_TABLAS } from '../schema';
 
 import type { ItinerarioPropuesta } from '@trekko/contracts';
@@ -43,5 +43,26 @@ export class ItinerarioLocalRepo {
 
   async obtenerTodos(): Promise<Itinerario[]> {
     return this.coleccion.query().fetch();
+  }
+
+  /**
+   * Borra los itinerarios guardados y sus paradas (datos del usuario).
+   * Lo usa el cierre de sesión (FRONT-03 tarea 6); el catálogo no se toca.
+   */
+  async eliminarTodos(): Promise<void> {
+    const paradas = await database
+      .get<ItinerarioParada>(NOMBRES_TABLAS.itinerarioParadas)
+      .query()
+      .fetch();
+    const itinerarios = await this.coleccion.query().fetch();
+
+    if (paradas.length === 0 && itinerarios.length === 0) {
+      return;
+    }
+
+    await database.batch(
+      ...paradas.map((parada) => parada.prepareDestroyPermanently()),
+      ...itinerarios.map((itinerario) => itinerario.prepareDestroyPermanently()),
+    );
   }
 }

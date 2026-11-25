@@ -100,4 +100,17 @@ export class ColaSyncRepo {
       ),
     );
   }
+
+  /**
+   * Vacía la cola de operaciones del usuario. Lo usa el cierre de sesión
+   * (FRONT-03 tarea 6): las operaciones pendientes de otra cuenta no deben
+   * enviarse con la sesión nueva.
+   */
+  async limpiar(): Promise<void> {
+    const ops = await this.coleccion.query().fetch();
+    if (ops.length === 0) {
+      return;
+    }
+    await database.batch(...ops.map((op) => op.prepareDestroyPermanently()));
+  }
 }
