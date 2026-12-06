@@ -406,7 +406,20 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 | UI-01-10 | **`docs/DESIGN.md` queda intacto**, con una nota que apunta a UI-01 en lugar de reescribirlo. Su §6.10 y UI01-08 quedan superados en la navegación | Pedido del humano | Decisión del humano |
 | UI-01-11 | **`testID`s, `PESTANAS`-consumidores de contrato y etiquetas accesibles se conservan**; las pruebas de la barra se actualizan al nuevo orden | Regla de accesibilidad y pruebas existentes | Regla del proyecto |
 
-**Estado:** paso 1 (registro) completado el 2026-12-06. Bloques 2–6 pendientes; la validación de cada bloque (`typecheck → lint → test`) se anotará en `MODIFICACIONES.md`.
+**Decisiones tomadas al implementar (UI-01-12…UI-01-19):**
+
+| ID | Decisión | Motivo | Estado |
+|---|---|---|---|
+| UI-01-12 | **Inicio** muestra carruseles con los mismos datos locales (destacados primero, máximo 8 por carrusel); «Dónde hospedarte» solo aparece si hay hospedajes. La lista completa, los filtros y los `testID` `inicio-*` se mueven a **Directorio** | El diseño separa ambas pantallas; la lista de 300 POIs no cabe en un carrusel | Decisión técnica |
+| UI-01-13 | La sección de rutas de Inicio conserva el título de producto **«Trekko Originals»** (`RutasDestacadas`), no «Rutas recomendadas» del mockup | Es el nombre de la marca para las rutas curadas (`itinerarios.originalsTitulo`) | Decisión técnica |
+| UI-01-14 | **Ficha de POI:** la dirección se muestra una sola vez bajo el título; la sección «Dirección» solo aparece si falta el dato. La tarjeta de ubicación lleva a «Cómo llegar» y no tiene mapa estático | Evita repetir la misma dirección tres veces; el mapa estático requiere tiles o snapshot | Decisión técnica |
+| UI-01-15 | **Asistente de itinerario:** los pasos 1–3 usan solo los campos reales (municipio, fecha, duración, intereses, presupuesto en MXN, hospedaje, dividir días). «Ritmo», «Entorno» y «Medio de transporte» se muestran deshabilitados con TODO. El paso 4 muestra los errores de cada sección y enlaza para editarla | No se envían parámetros que E-12 e `itinerario-core` no consumen (UI-01-07) | Decisión del humano (UI-01-07) |
+| UI-01-16 | **Edición de paradas:** los cambios viven en la sesión de la pantalla; «Guardar cambios» queda deshabilitado. Las sugerencias son ejemplos del mockup marcados como mock | E-14 no tiene `PATCH` (UI-01-06) | Decisión del humano |
+| UI-01-17 | **Banner «Itinerario guardado»** de la lista **no** se muestra: requiere pasar un parámetro desde la creación hasta la pestaña. Queda pendiente | Es solo visual y no bloquea ninguna función | Pendiente |
+| UI-01-18 | **Detalle de ruta:** costo, duración y destinos pasan a un bloque de estadísticas; «Usar esta ruta» conserva su fecha obligatoria (E-19); «Guardar» e «Iniciar ruta» quedan deshabilitados | UI-01-08 y UI-01-09 | Decisión técnica |
+| UI-01-19 | **Cuenta:** la ruta sigue siendo `perfil` y se etiqueta «Cuenta» (`pestanas.perfil`). El cierre de sesión conserva la lógica de FRONT-03 y su `testID` | Evita tocar la navegación de auth y de purga | Decisión técnica |
+
+**Estado:** UI-01 aplicado por bloques 1–6 en `feat/ui-redesign` (commits `614260c` a `0c976b6`). Validación de cada bloque en `MODIFICACIONES.md`. **Pendiente de aprobación humana:** la vista en device/emulador del rediseño (fuentes, tamaños y tacto) y el banner de UI-01-17.
 
 ## Pendientes
 

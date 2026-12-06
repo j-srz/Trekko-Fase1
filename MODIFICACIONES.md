@@ -1275,3 +1275,34 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `docs/DESIGN.md` (solo nota), `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 — Rediseño Figma Fase 1 (rama `feat/ui-redesign`) — UI-01, bloques 1–6 (aplicación del diseño y registro).**
+
+## Qué se agregó o cambió
+- **Bloque 1 — componentes compartidos** (`614260c`): `shared/ui/cabecera.tsx` (volver circular + título), `insignia.tsx` (píldora informativa no interactiva) y `progreso-pasos.tsx` (asistente «PASO n DE N»).
+- **Bloque 2 — navegación** (`46fe796`): pestañas Inicio · Directorio · Itinerario + Cuenta. `app/(tabs)/grupos.tsx` se elimina; `app/(tabs)/mapa.tsx` pasa a `app/mapa.tsx` (ruta de pila); `app/itinerario/index.tsx` pasa a `app/(tabs)/itinerario.tsx`; nueva `app/(tabs)/directorio.tsx`. `PESTANAS` y las cadenas de pestañas se actualizan (UI-01-02).
+- **Bloque 3 — Inicio y Directorio** (`9492751`): Inicio con chips, carrusel «Lugares para descubrir», Trekko Originals y «Dónde hospedarte»; Directorio con conteo y filas (`PoiFila`, nuevo). Los `testID` `inicio-*` se conservan.
+- **Bloque 4 — Ficha de POI y detalle de ruta** (`69cc372`): ficha con insignia de categoría, dirección bajo el título, tarjeta de ubicación y barra con «Guardar» deshabilitado + contacto. Detalle de ruta con marcador de tipo, estadísticas, tarjeta de mapa en espera y barra con «Usar esta ruta» (fecha conservada) y dos acciones deshabilitadas.
+- **Bloque 5 — Itinerarios** (`ac0da06`): asistente de 4 pasos sobre `FormularioItinerario` (mismos campos y validaciones), revisión con días y destinos (`ResultadoItinerario`), pestaña con estado vacío y tarjetas, detalle guardado con «Editar paradas», y edición Edición 01–05 (`app/itinerario/editar/[id].tsx` + `EditorItinerario`, mock con TODO).
+- **Bloque 6 — Cuenta** (`0c976b6`): menú de Cuenta con avatar de iniciales, filas sin contrato deshabilitadas y «Cerrar sesión» conservado.
+- Nuevas pruebas: `shared/ui/__tests__/cabecera-insignia-pasos.test.tsx`, `catalogo/components/__tests__/PoiFila.test.tsx`, `inicio/__tests__/directorio.test.tsx`. `inicio.test.tsx` y `FormularioItinerario.test.tsx` reescritas para el nuevo comportamiento.
+
+## Motivo
+- Instrucción del humano: aplicar las 17 pantallas de `Downloads/Trekko-Fase1-Android` por bloques, con validación en cada uno y `CAMBIOS_DISENO.md` como relevo para DeepSeek.
+
+## Validación ejecutada (`corepack pnpm --filter mobile …`, con `PATH` a `jbr\bin`)
+| Bloque | typecheck | lint | jest |
+|---|---|---|---|
+| 1 | ✔ | ✔ | `src/shared/ui`: 11 suites / 28 pruebas |
+| 2 | ✔ | ✔ | 63 suites / 310 pruebas |
+| 3 | ✔ | ✔ | 65 suites / 321 pruebas (tras regenerar `.expo/types` con `expo start` breve) |
+| 4 | ✔ | ✔ | 65 suites / 321 pruebas |
+| 5 | ✔ | ✔ | 65 suites / 324 pruebas |
+| 6 | ✔ | ✔ | 65 suites / 324 pruebas; `expo export --platform android` ✔ |
+
+## Archivos afectados
+- Ver `CAMBIOS_DISENO.md` (lista completa con la imagen de Figma aplicada en cada archivo).
+- `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-12…19), `MODIFICACIONES.md`, `apps/mobile/eslint.config.mjs`.
