@@ -1,17 +1,14 @@
-import { useCallback } from 'react';
-import { FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 
 import { t } from '@/core/i18n/es';
-import { colores, espacio } from '@/core/theme/tokens';
-import { FiltrosPoi } from '@/features/catalogo/components/FiltrosPoi';
+import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { PoiTarjeta } from '@/features/catalogo/components/PoiTarjeta';
 import { formatearFechaSincronizacion } from '@/features/catalogo/formato';
 import {
-  PLATAFORMA_ANDROID,
-  RENDIMIENTO_LISTA,
-  TECLADO_LISTA,
+  ROLES,
   TIPO_BANNER,
   TESTID,
   VARIANTE,
@@ -20,16 +17,23 @@ import {
 import { Buscador } from '@/features/inicio/components/Buscador';
 import { RutasDestacadas } from '@/features/inicio/components/RutasDestacadas';
 import { useInicio } from '@/features/inicio/hooks/useInicio';
-import { Banner, Boton, Cargando, EstadoVacio, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cargando, Chip, EstadoVacio, Pantalla } from '@/shared/ui';
 
-/** Inicio: buscador, filtros, destacados y directorio offline-first. */
+/** Lugares por carrusel: el carrusel no es una lista larga (la lista completa está en Directorio). */
+const LIMITE_CARRUSEL = 8;
+const SLUG_HOSPEDAJE = 'hospedaje';
+
+/**
+ * Inicio (UI-01): buscador, chips de categoría, carrusel «Lugares para
+ * descubrir», Trekko Originals y «Dónde hospedarte». Usa los mismos datos
+ * locales que el Directorio; la lista completa está en esa pestaña.
+ */
 export default function PantallaInicio() {
   const router = useRouter();
   const {
     pois,
     todos,
     cargando,
-    sincronizando,
     error,
     ultimaSincronizacion,
     recargar,
@@ -38,7 +42,6 @@ export default function PantallaInicio() {
     alternarCategoria,
     limpiarFiltros,
     categorias,
-    municipios,
     conectado,
     hayFiltrosActivos,
   } = useInicio();
@@ -50,33 +53,67 @@ export default function PantallaInicio() {
     [router],
   );
 
+  const lugares = useMemo(
+    () =>
+      [...pois]
+        .sort((a, b) => Number(b.destacado) - Number(a.destacado))
+        .slice(0, LIMITE_CARRUSEL),
+    [pois],
+  );
+
+  const hospedajes = useMemo(
+    () =>
+      pois.filter((poi) => poi.categoria.slug === SLUG_HOSPEDAJE).slice(0, LIMITE_CARRUSEL),
+    [pois],
+  );
+
   const fechaSync = formatearFechaSincronizacion(ultimaSincronizacion);
   const mensajeOffline =
     fechaSync === null ? t('inicio.sinSincronizar') : `${t('inicio.datosDel')} ${fechaSync}`;
 
-  const renderPoi = useCallback(
-    ({ item }: { item: PoiVista }) => <PoiTarjeta onPress={abrirPoi} poi={item} />,
-    [abrirPoi],
+  const sinCategoria = filtros.categorias.length === 0;
+
+  const carrusel = (lista: PoiVista[]) => (
+    <ScrollView
+      contentContainerStyle={estilos.carrusel}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+    >
+      {lista.map((poi) => (
+        <View key={poi.id} style={estilos.carta}>
+          <PoiTarjeta onPress={abrirPoi} poi={poi} />
+        </View>
+      ))}
+    </ScrollView>
   );
 
   return (
-    <Pantalla titulo={t('pestanas.inicio')} testID={TESTID.inicioLista}>
+    <Pantalla conScroll testID={TESTID.inicioLista}>
       <Buscador
         onCambiar={(texto) => cambiarFiltros({ q: texto })}
         onLimpiar={() => cambiarFiltros({ q: '' })}
         valor={filtros.q}
       />
 
-      <RutasDestacadas />
-
-      <FiltrosPoi
-        categorias={categorias}
-        filtros={filtros}
-        municipios={municipios}
-        onAlternarCategoria={alternarCategoria}
-        onCambiar={cambiarFiltros}
-        onLimpiar={limpiarFiltros}
-      />
+      <ScrollView
+        contentContainerStyle={estilos.chips}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+      >
+        <Chip
+          etiqueta={t('catalogo.filtros.todos')}
+          onPress={() => cambiarFiltros({ categorias: [] })}
+          seleccionado={sinCategoria}
+        />
+        {categorias.map((categoria) => (
+          <Chip
+            etiqueta={categoria.nombre}
+            key={categoria.slug}
+            onPress={() => alternarCategoria(categoria.slug)}
+            seleccionado={filtros.categorias.includes(categoria.slug)}
+          />
+        ))}
+      </ScrollView>
 
       {conectado === false ? (
         <Banner
@@ -99,70 +136,94 @@ export default function PantallaInicio() {
 
       {cargando && todos.length === 0 ? (
         <Cargando mensaje={t('inicio.cargando')} />
-      ) : (
-        <FlatList
-          contentContainerStyle={estilos.listaContenido}
-          data={pois}
-          initialNumToRender={RENDIMIENTO_LISTA.iniciales}
-          keyboardShouldPersistTaps={TECLADO_LISTA.persistente}
-          keyExtractor={(poi) => poi.id}
-          maxToRenderPerBatch={RENDIMIENTO_LISTA.lote}
-          removeClippedSubviews={Platform.OS === PLATAFORMA_ANDROID}
-          testID={TESTID.inicioFlatList}
-          updateCellsBatchingPeriod={RENDIMIENTO_LISTA.actualizacionMs}
-          windowSize={RENDIMIENTO_LISTA.ventana}
-          ListEmptyComponent={
-            <View style={estilos.vacio}>
-              <EstadoVacio
-                mensaje={
-                  hayFiltrosActivos
-                    ? t('inicio.sinResultadosDetalle')
-                    : t('inicio.vacioDetalle')
-                }
-                testID={TESTID.inicioVacio}
-                titulo={
-                  hayFiltrosActivos
-                    ? t('inicio.sinResultadosTitulo')
-                    : t('inicio.vacioTitulo')
-                }
-              />
-              {hayFiltrosActivos ? (
-                <Boton
-                  etiqueta={t('inicio.limpiarFiltros')}
-                  onPress={limpiarFiltros}
-                  testID={TESTID.inicioLimpiarFiltros}
-                  variante={VARIANTE.secundario}
-                />
-              ) : null}
-            </View>
-          }
-          refreshControl={
-            <RefreshControl
-              colors={[colores.verdeAventuraTexto]}
-              onRefresh={() => void recargar()}
-              refreshing={sincronizando}
-              tintColor={colores.verdeAventuraTexto}
+      ) : lugares.length === 0 ? (
+        <View style={estilos.vacio}>
+          <EstadoVacio
+            mensaje={
+              hayFiltrosActivos ? t('inicio.sinResultadosDetalle') : t('inicio.vacioDetalle')
+            }
+            testID={TESTID.inicioVacio}
+            titulo={
+              hayFiltrosActivos ? t('inicio.sinResultadosTitulo') : t('inicio.vacioTitulo')
+            }
+          />
+          {hayFiltrosActivos ? (
+            <Boton
+              etiqueta={t('inicio.limpiarFiltros')}
+              onPress={limpiarFiltros}
+              testID={TESTID.inicioLimpiarFiltros}
+              variante={VARIANTE.secundario}
             />
-          }
-          renderItem={renderPoi}
-          style={estilos.lista}
-        />
+          ) : null}
+        </View>
+      ) : (
+        <View style={estilos.seccion}>
+          <View style={estilos.encabezadoSeccion}>
+            <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
+              {t('inicio.seccionLugares')}
+            </Text>
+            <Boton
+              etiqueta={t('inicio.verTodos')}
+              onPress={() => router.push('/directorio')}
+              variante={VARIANTE.texto}
+            />
+          </View>
+          {carrusel(lugares)}
+        </View>
       )}
+
+      <RutasDestacadas />
+
+      {hospedajes.length > 0 ? (
+        <View style={estilos.seccion}>
+          <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
+            {t('inicio.seccionHospedaje')}
+          </Text>
+          {carrusel(hospedajes)}
+        </View>
+      ) : null}
+
+      <Boton
+        etiqueta={t('directorio.verMapa')}
+        onPress={() => router.push('/mapa')}
+        variante={VARIANTE.secundario}
+      />
+
+      {/* Ocupa el hueco de la barra flotante (DESIGN.md §6.10). */}
+      <View style={estilos.espaciador} />
     </Pantalla>
   );
 }
 
 const estilos = StyleSheet.create({
-  lista: {
-    flex: 1,
+  chips: {
+    gap: espacio.xs,
+    paddingVertical: espacio.xs,
   },
-  listaContenido: {
+  seccion: {
     gap: espacio.sm,
-    // Espacio para la barra de navegación flotante (DESIGN.md §6.10).
-    paddingBottom: espacio.xl * 3,
+  },
+  encabezadoSeccion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  titulo: {
+    ...tipografia.subtitulo,
+    color: colores.textoPrimario,
+  },
+  carrusel: {
+    gap: espacio.sm,
+    paddingVertical: espacio.xs,
+  },
+  carta: {
+    width: 232,
   },
   vacio: {
     gap: espacio.md,
     paddingVertical: espacio.lg,
+  },
+  espaciador: {
+    height: espacio.xl * 3,
   },
 });

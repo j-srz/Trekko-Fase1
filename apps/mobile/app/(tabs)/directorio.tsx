@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { FiltrosPoi } from '@/features/catalogo/components/FiltrosPoi';
-import { PoiTarjeta } from '@/features/catalogo/components/PoiTarjeta';
+import { PoiFila } from '@/features/catalogo/components/PoiFila';
 import { formatearFechaSincronizacion } from '@/features/catalogo/formato';
 import {
   PLATAFORMA_ANDROID,
@@ -52,12 +52,13 @@ export default function PantallaDirectorio() {
     [router],
   );
 
+  const textoConteo = `${pois.length} ${t('directorio.opciones')}`;
   const fechaSync = formatearFechaSincronizacion(ultimaSincronizacion);
   const mensajeOffline =
     fechaSync === null ? t('inicio.sinSincronizar') : `${t('inicio.datosDel')} ${fechaSync}`;
 
   const renderPoi = useCallback(
-    ({ item }: { item: PoiVista }) => <PoiTarjeta onPress={abrirPoi} poi={item} />,
+    ({ item }: { item: PoiVista }) => <PoiFila onPress={abrirPoi} poi={item} />,
     [abrirPoi],
   );
 
@@ -66,6 +67,9 @@ export default function PantallaDirectorio() {
       <View style={estilos.cabecera}>
         <Text allowFontScaling style={estilos.subtitulo}>
           {t('directorio.subtitulo')}
+        </Text>
+        <Text allowFontScaling style={estilos.conteo}>
+          {textoConteo}
         </Text>
         <Boton
           etiqueta={t('directorio.verMapa')}
@@ -169,6 +173,11 @@ const estilos = StyleSheet.create({
   },
   subtitulo: {
     ...tipografia.secundario,
+    color: colores.textoSecundario,
+  },
+  conteo: {
+    ...tipografia.pie,
+    fontWeight: '700',
     color: colores.textoSecundario,
   },
   lista: {

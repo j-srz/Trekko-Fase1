@@ -38,6 +38,9 @@ export const cadenas = {
     originalsTitulo: 'Trekko Originals',
     originalsDetalle: 'Rutas curadas por el equipo de Trekko. Próximamente.',
     verFicha: 'Ver la ficha del lugar',
+    seccionLugares: 'Lugares para descubrir',
+    seccionHospedaje: 'Dónde hospedarte',
+    verTodos: 'Ver todos',
   },
   itinerarios: {
     titulo: 'Itinerarios',

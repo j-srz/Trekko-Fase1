@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { cadenas } from '@/core/i18n/es';
 
 import { crearPoiVista } from '../../../../test/helpers/fakes-catalogo';
-import { FILTROS_INICIALES, RENDIMIENTO_LISTA, TESTID } from '../../catalogo/types';
+import { FILTROS_INICIALES, TESTID } from '../../catalogo/types';
 
 const mockPush = jest.fn();
 
@@ -46,18 +46,24 @@ const FONDA = crearPoiVista({
   categoria: { id: 1, slug: 'comida', nombre: 'Restaurante' },
 });
 
-describe('pantalla Inicio (FRONT-04)', () => {
+const POSADA = crearPoiVista({
+  id: 'posada',
+  nombre: 'Posada del Valle',
+  categoria: { id: 2, slug: 'hospedaje', nombre: 'Hospedaje' },
+});
+
+describe('pantalla Inicio (UI-01)', () => {
   beforeEach(() => {
     mockPush.mockReset();
     mockEstado = estadoBase();
   });
 
-  it('muestra el buscador y el estado vacío del directorio', async () => {
+  it('muestra el buscador, la sección de lugares y el estado vacío', async () => {
     await render(<PantallaInicio />);
 
-    expect(screen.getByRole('header', { name: cadenas.pestanas.inicio })).toBeOnTheScreen();
     expect(screen.getByText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
     expect(screen.getByText(cadenas.inicio.vacioTitulo)).toBeOnTheScreen();
+    expect(screen.queryByText(cadenas.inicio.seccionHospedaje)).toBeNull();
   });
 
   it('en modo offline avisa y usa la fecha del último sync', async () => {
@@ -68,33 +74,48 @@ describe('pantalla Inicio (FRONT-04)', () => {
     expect(screen.getByText(cadenas.inicio.sinSincronizar)).toBeOnTheScreen();
   });
 
-  it('lista los POIs locales y abre la ficha al pulsar', async () => {
+  it('muestra los lugares en carrusel y abre la ficha al pulsar', async () => {
     mockEstado = estadoBase({ pois: [FONDA], todos: [FONDA] });
     await render(<PantallaInicio />);
 
+    expect(screen.getByText(cadenas.inicio.seccionLugares)).toBeOnTheScreen();
     expect(screen.getByText(FONDA.nombre)).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(TESTID.tarjeta));
 
     expect(mockPush).toHaveBeenCalledWith('/poi/fonda');
   });
 
-  it('renderiza 300 POIs con la configuración de lotes de la lista', async () => {
-    const muchos = Array.from({ length: 300 }, (_, indice) =>
-      crearPoiVista({
-        id: `poi-${indice}`,
-        nombre: `Lugar ${indice}`,
-        categoria: { id: 1, slug: 'comida', nombre: 'Comida' },
-      }),
-    );
-    mockEstado = estadoBase({ pois: muchos, todos: muchos });
+  it('muestra «Dónde hospedarte» solo cuando hay hospedajes', async () => {
+    mockEstado = estadoBase({ pois: [FONDA, POSADA], todos: [FONDA, POSADA] });
     await render(<PantallaInicio />);
 
-    const lista = screen.getByTestId(TESTID.inicioFlatList);
-    expect(lista.props.initialNumToRender).toBe(RENDIMIENTO_LISTA.iniciales);
-    expect(lista.props.maxToRenderPerBatch).toBe(RENDIMIENTO_LISTA.lote);
-    expect(lista.props.windowSize).toBe(RENDIMIENTO_LISTA.ventana);
-    expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeLessThanOrEqual(300);
+    expect(screen.getByText(cadenas.inicio.seccionHospedaje)).toBeOnTheScreen();
+    expect(screen.getAllByText(POSADA.nombre).length).toBeGreaterThan(0);
+  });
+
+  it('los chips de categoría alternan el filtro y «Todos» lo limpia', async () => {
+    const alternarCategoria = jest.fn();
+    const cambiarFiltros = jest.fn();
+    mockEstado = estadoBase({
+      categorias: [{ id: 1, slug: 'comida', nombre: 'Restaurante' }],
+      alternarCategoria,
+      cambiarFiltros,
+    });
+    await render(<PantallaInicio />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Restaurante' }));
+    expect(alternarCategoria).toHaveBeenCalledWith('comida');
+
+    await fireEvent.press(screen.getByRole('button', { name: cadenas.catalogo.filtros.todos }));
+    expect(cambiarFiltros).toHaveBeenCalledWith({ categorias: [] });
+  });
+
+  it('«Ver todos» lleva al directorio', async () => {
+    mockEstado = estadoBase({ pois: [FONDA], todos: [FONDA] });
+    await render(<PantallaInicio />);
+
+    await fireEvent.press(screen.getByRole('button', { name: cadenas.inicio.verTodos }));
+    expect(mockPush).toHaveBeenCalledWith('/directorio');
   });
 
   it('distingue el vacío por filtros y ofrece limpiarlos', async () => {

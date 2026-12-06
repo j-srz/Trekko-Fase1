@@ -23,7 +23,6 @@ describe('pestañas', () => {
   });
 
   it.each([
-    ['inicio', PantallaInicio, cadenas.pestanas.inicio, cadenas.inicio.buscadorEtiqueta],
     ['directorio', PantallaDirectorio, cadenas.pestanas.directorio, cadenas.directorio.subtitulo],
     ['perfil', PantallaPerfil, cadenas.pestanas.perfil, cadenas.perfil.mensaje],
   ])('la pantalla %s muestra título y contenido sin textos literales', async (
@@ -36,5 +35,11 @@ describe('pestañas', () => {
 
     expect(screen.getByRole('header', { name: titulo })).toBeOnTheScreen();
     expect(screen.getByText(textoVisible)).toBeOnTheScreen();
+  });
+
+  it('Inicio no tiene título de pantalla y muestra el buscador (diseño UI-01)', async () => {
+    await render(<PantallaInicio />);
+
+    expect(screen.getByText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
   });
 });
