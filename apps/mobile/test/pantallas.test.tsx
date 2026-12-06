@@ -24,7 +24,7 @@ describe('pestañas', () => {
 
   it.each([
     ['directorio', PantallaDirectorio, cadenas.pestanas.directorio, cadenas.directorio.subtitulo],
-    ['perfil', PantallaPerfil, cadenas.pestanas.perfil, cadenas.perfil.mensaje],
+    ['perfil', PantallaPerfil, cadenas.pestanas.perfil, cadenas.perfil.miCuenta],
   ])('la pantalla %s muestra título y contenido sin textos literales', async (
     _nombre,
     Pantalla,
