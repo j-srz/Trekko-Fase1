@@ -261,7 +261,8 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         </View>
       ) : null}
 
-      {/* TODO: Conectar con DeepSeek - «Agregado por» (autor del lugar): el contrato de E-10 y E-09 no expone el autor. */}
+      {/* El contrato de E-09/E-10 todavía no expone el autor del lugar; no se
+          inventa un «Agregado por». */}
 
       {/* Tarjeta de ubicación (UI-01). La vista previa del mapa es decorativa:
           un mapa estático de la ficha queda pendiente. */}
@@ -273,7 +274,8 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         style={({ pressed }) => [estilos.mapaTarjeta, pressed ? estilos.presionado : null]}
         testID={TESTID.fichaComoLlegar}
       >
-        {/* TODO: Conectar con DeepSeek - mapa estático del lugar (requiere snapshot o tiles). */}
+        {/* La vista previa es decorativa: un mapa estático requiere tiles o un
+            snapshot. «Cómo llegar» abre el mapa real del dispositivo. */}
         <SinFoto
           alto={120}
           etiqueta={t('catalogo.mapaVistaPrevia')}
@@ -318,7 +320,8 @@ export default function PantallaPoi() {
   const pie =
     poi === null ? undefined : (
       <View style={estilos.pie}>
-        {/* TODO: Conectar con DeepSeek - guardar lugar en «Guardados»: sin endpoint en Fase 1. */}
+        {/* Guardar lugares es Fase 2 (FRONT-08): aún no hay endpoint de
+            favoritos. Se mantiene visible y deshabilitado (UI-01-08). */}
         <Boton
           deshabilitado
           etiqueta={t('catalogo.guardar')}

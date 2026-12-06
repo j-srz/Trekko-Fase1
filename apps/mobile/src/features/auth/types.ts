@@ -53,6 +53,7 @@ export const VARIANTE = {
   primario: 'primario',
   secundario: 'secundario',
   texto: 'texto',
+  danger: 'danger',
 } as const satisfies Record<string, VarianteBoton>;
 
 export const TIPO_BANNER = {
@@ -69,6 +70,16 @@ export const ICONOS = {
   persona: 'person-outline',
 } as const;
 
+/** Secciones informativas del menú de Cuenta (UI-01). */
+export const TEMAS_INFO = {
+  guardados: 'guardados',
+  ayuda: 'ayuda',
+  cuenta: 'cuenta',
+  acerca: 'acerca',
+} as const;
+
+export type TemaInfo = (typeof TEMAS_INFO)[keyof typeof TEMAS_INFO];
+
 /** Identificadores estables para las pruebas de pantalla. */
 export const TESTID = {
   loginCorreo: 'login-correo',
@@ -84,6 +95,10 @@ export const TESTID = {
   registroError: 'registro-error',
   registroEnviar: 'registro-enviar',
   perfilCerrarSesion: 'perfil-cerrar-sesion',
+  perfilEditar: 'perfil-editar',
+  perfilNombre: 'perfil-nombre',
+  perfilGuardar: 'perfil-guardar',
+  perfilAviso: 'perfil-aviso',
   sesionCargando: 'sesion-cargando',
 } as const;
 

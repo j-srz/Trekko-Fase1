@@ -1,11 +1,13 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { cadenas, t } from '@/core/i18n/es';
 import { colores, elevacion, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
 import { useSesion } from '@/features/auth/hooks/useSesion';
-import { TESTID, VARIANTE } from '@/features/auth/types';
-import { Boton, Icono, Pantalla, Tarjeta } from '@/shared/ui';
+import { TEMAS_INFO, TESTID, TIPO_BANNER, VARIANTE, type TemaInfo } from '@/features/auth/types';
+import { Banner, Boton, Icono, Pantalla, Tarjeta } from '@/shared/ui';
 
 /** Iniciales de hasta dos palabras del nombre visible (avatar del diseño). */
 function iniciales(nombre: string): string {
@@ -69,8 +71,30 @@ function FilaCuenta({ etiqueta, icono, onPress, testID }: FilaCuentaProps) {
  */
 export default function PantallaPerfil() {
   const { usuario, cerrarSesion } = useSesion();
+  const router = useRouter();
+  const parametros = useLocalSearchParams<{ actualizado?: string | string[] }>();
+  const actualizado = Array.isArray(parametros.actualizado)
+    ? parametros.actualizado[0]
+    : parametros.actualizado;
   const [saliendo, setSaliendo] = useState(false);
+  const [avisoPerfil, setAvisoPerfil] = useState(actualizado === '1');
   const enCurso = useRef(false);
+
+  // Confirmación del PATCH /perfil: se limpia de la URL para no repetirla.
+  useEffect(() => {
+    if (actualizado !== '1') {
+      return undefined;
+    }
+    const tarea = setTimeout(() => {
+      setAvisoPerfil(true);
+      router.setParams({ actualizado: '' });
+    }, 0);
+    return () => clearTimeout(tarea);
+  }, [actualizado, router]);
+
+  const abrirTema = (tema: TemaInfo) => {
+    router.push({ pathname: '/informacion', params: { tema } });
+  };
 
   const alCerrarSesion = useCallback(() => {
     if (enCurso.current) {
@@ -86,6 +110,17 @@ export default function PantallaPerfil() {
 
   return (
     <Pantalla conScroll titulo={cadenas.pestanas.perfil}>
+      {avisoPerfil ? (
+        <Banner
+          etiquetaCerrar={t('comun.cerrar')}
+          mensaje={t('perfil.actualizadoDetalle')}
+          onCerrar={() => setAvisoPerfil(false)}
+          testID={TESTID.perfilAviso}
+          tipo={TIPO_BANNER.aviso}
+          titulo={t('perfil.actualizado')}
+        />
+      ) : null}
+
       <Tarjeta>
         <View style={estilos.perfil}>
           <View style={estilos.avatar}>
@@ -99,11 +134,10 @@ export default function PantallaPerfil() {
             </Text>
           ) : null}
         </View>
-        {/* TODO: Conectar con DeepSeek - editar el nombre visible (PATCH /perfil existe en el contrato; la pantalla de edición queda para después). */}
         <Boton
-          deshabilitado
           etiqueta={t('perfil.editarPerfil')}
-          onPress={() => undefined}
+          onPress={() => router.push('/perfil/editar')}
+          testID={TESTID.perfilEditar}
           variante={VARIANTE.secundario}
         />
       </Tarjeta>
@@ -113,14 +147,26 @@ export default function PantallaPerfil() {
       </Text>
 
       <View style={estilos.menu}>
-        {/* TODO: Conectar con DeepSeek - «Guardados» (lugares guardados): sin endpoint en Fase 1. */}
-        <FilaCuenta etiqueta={t('perfil.guardados')} icono={ICONOS_CUENTA.guardados} />
-        {/* TODO: Conectar con DeepSeek - pantalla de ayuda: sin contenido ni ruta en Fase 1. */}
-        <FilaCuenta etiqueta={t('perfil.ayuda')} icono={ICONOS_CUENTA.ayuda} />
-        {/* TODO: Conectar con DeepSeek - cuenta e información: sin pantalla en Fase 1. */}
-        <FilaCuenta etiqueta={t('perfil.cuentaInfo')} icono={ICONOS_CUENTA.cuentaInfo} />
-        {/* TODO: Conectar con DeepSeek - acerca de la app: sin pantalla en Fase 1. */}
-        <FilaCuenta etiqueta={t('perfil.acercaDe')} icono={ICONOS_CUENTA.acercaDe} />
+        <FilaCuenta
+          etiqueta={t('perfil.guardados')}
+          icono={ICONOS_CUENTA.guardados}
+          onPress={() => abrirTema(TEMAS_INFO.guardados)}
+        />
+        <FilaCuenta
+          etiqueta={t('perfil.ayuda')}
+          icono={ICONOS_CUENTA.ayuda}
+          onPress={() => abrirTema(TEMAS_INFO.ayuda)}
+        />
+        <FilaCuenta
+          etiqueta={t('perfil.cuentaInfo')}
+          icono={ICONOS_CUENTA.cuentaInfo}
+          onPress={() => abrirTema(TEMAS_INFO.cuenta)}
+        />
+        <FilaCuenta
+          etiqueta={t('perfil.acercaDe')}
+          icono={ICONOS_CUENTA.acercaDe}
+          onPress={() => abrirTema(TEMAS_INFO.acerca)}
+        />
         <FilaCuenta
           etiqueta={saliendo ? t('perfil.saliendo') : cadenas.perfil.cerrarSesion}
           icono={ICONOS_CUENTA.salir}

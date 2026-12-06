@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
@@ -66,9 +67,30 @@ function contarParadas(itinerario: ItinerarioVista): number {
  */
 export default function PantallaItinerarios() {
   const router = useRouter();
+  const parametros = useLocalSearchParams<{ guardado?: string | string[] }>();
+  const guardado = Array.isArray(parametros.guardado)
+    ? parametros.guardado[0]
+    : parametros.guardado;
+  const [avisoGuardado, setAvisoGuardado] = useState(guardado === '1');
   const { conectado } = useConectividad();
   const { itinerarios, cargando, error, eliminandoId, eliminar, recargar } =
     useItinerarios({ conectado });
+
+  // El aviso llega como parámetro de `/itinerario?guardado=1` desde la
+  // creación (UI-01-17). Se limpia de la URL en cuanto se muestra para que
+  // volver a la pestaña no lo repita.
+  useEffect(() => {
+    if (guardado !== '1') {
+      return undefined;
+    }
+    // Se difiere un tick (misma pauta que FRONT-04) para no encadenar
+    // renders dentro del efecto; el parámetro se limpia de la URL.
+    const tarea = setTimeout(() => {
+      setAvisoGuardado(true);
+      router.setParams({ guardado: '' });
+    }, 0);
+    return () => clearTimeout(tarea);
+  }, [guardado, router]);
 
   const botonCrear = (variante: typeof VARIANTE.primario | typeof VARIANTE.secundario, etiqueta: string) => (
     <Boton
@@ -84,6 +106,17 @@ export default function PantallaItinerarios() {
       <Text allowFontScaling style={estilos.subtitulo}>
         {t('itinerarios.subtitulo')}
       </Text>
+
+      {avisoGuardado ? (
+        <Banner
+          etiquetaCerrar={t('comun.cerrar')}
+          mensaje={t('itinerarios.yaEstaEnLista')}
+          onCerrar={() => setAvisoGuardado(false)}
+          testID={TESTID.listaGuardado}
+          tipo={TIPO_BANNER.aviso}
+          titulo={t('itinerarios.itinerarioGuardado')}
+        />
+      ) : null}
 
       {error !== null ? (
         <Banner

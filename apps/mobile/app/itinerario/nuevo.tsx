@@ -46,7 +46,8 @@ export default function PantallaNuevoItinerario() {
     );
     const vista = await guardar.guardar(generar.resultado.propuesta, titulo);
     if (vista !== null) {
-      router.replace(`/itinerario/${vista.id}`);
+      // El diseño muestra el aviso «Itinerario guardado» en la lista (UI-01-17).
+      router.replace('/itinerario?guardado=1');
     }
   };
 

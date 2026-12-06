@@ -89,6 +89,7 @@ export const VARIANTE = {
   primario: 'primario',
   secundario: 'secundario',
   texto: 'texto',
+  danger: 'danger',
 } as const satisfies Record<string, VarianteBoton>;
 
 export const TIPO_BANNER = {

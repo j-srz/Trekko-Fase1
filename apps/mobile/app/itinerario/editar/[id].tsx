@@ -11,6 +11,7 @@ import {
   paradasEditables,
 } from '@/features/itinerarios/components/EditorItinerario';
 import { useItinerarioDetalle } from '@/features/itinerarios/hooks/useItinerarios';
+import { useSugerenciasParada } from '@/features/itinerarios/hooks/useSugerenciasParada';
 import { TIPO_BANNER } from '@/features/itinerarios/types';
 import { Banner, Cargando, EstadoVacio, Pantalla } from '@/shared/ui';
 
@@ -32,6 +33,14 @@ export default function PantallaEditarItinerario() {
     () => (itinerario === null ? [] : paradasEditables(itinerario.propuesta)),
     [itinerario],
   );
+  const excluirIds = useMemo(
+    () => paradas.map((parada) => parada.poiId),
+    [paradas],
+  );
+  const { sugerencias, cargando: cargandoSugerencias } = useSugerenciasParada({
+    municipioId: itinerario?.propuesta.parametros.municipioId ?? null,
+    excluirIds,
+  });
 
   return (
     <Pantalla conScroll>
@@ -55,9 +64,11 @@ export default function PantallaEditarItinerario() {
       ) : (
         <View style={estilos.contenido}>
           <EditorItinerario
+            cargandoSugerencias={cargandoSugerencias}
             key={itinerario.id}
             onVolver={() => router.back()}
             paradasIniciales={paradas}
+            sugerencias={sugerencias}
           />
         </View>
       )}

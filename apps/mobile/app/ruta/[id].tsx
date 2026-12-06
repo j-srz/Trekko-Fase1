@@ -71,7 +71,8 @@ export default function PantallaRuta() {
           testID={TESTID.rutaUsar}
         />
         <View style={estilos.accionesSecundarias}>
-          {/* TODO: Conectar con DeepSeek - guardar la ruta sin crear itinerario: sin endpoint en Fase 1. */}
+          {/* Guardar la ruta sin crear itinerario es Fase 2: no hay endpoint
+              de favoritos (UI-01-08). */}
           <Boton
             deshabilitado
             etiqueta={t('itinerarios.rutas.guardar')}
@@ -79,7 +80,8 @@ export default function PantallaRuta() {
             testID={TESTID.rutaGuardar}
             variante={VARIANTE.secundario}
           />
-          {/* TODO: Conectar con DeepSeek - Iniciar ruta es el viaje activo (FRONT-10, Fase 2). */}
+          {/* «Iniciar ruta» es el viaje activo (FRONT-10, Fase 2); todavía no
+              existe la pantalla ni el endpoint. */}
           <Boton
             deshabilitado
             etiqueta={t('itinerarios.rutas.iniciar')}
@@ -219,7 +221,8 @@ export default function PantallaRuta() {
             )}
           </View>
 
-          {/* TODO: Conectar con DeepSeek - mapa real de la ruta: requiere coordenadas por parada (no están en E-15). */}
+          {/* El mapa real de la ruta necesita coordenadas por parada, que
+              E-15 todavía no devuelve; la vista previa es decorativa. */}
           <Tarjeta>
             <Text allowFontScaling style={estilos.subtitulo}>
               {t('itinerarios.rutas.mapaTitulo')}

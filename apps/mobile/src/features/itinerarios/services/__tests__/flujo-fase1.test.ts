@@ -242,10 +242,14 @@ describe('flujo E2E de Fase 1 (FRONT-07)', () => {
         post: async function <T>(_ruta: string, _cuerpo?: unknown): Promise<T> {
           return respuesta as T;
         },
+        patch: async function <T>(_ruta: string, _cuerpo?: unknown): Promise<T> {
+          return respuesta.usuario as T;
+        },
       },
       guardarSesion,
       cerrarSesionLocal: jest.fn(async () => undefined),
       obtenerRefreshToken: jest.fn(async () => 'refresh'),
+      actualizarUsuario: jest.fn(async () => undefined),
       purgarDatosUsuario: jest.fn(async () => undefined),
     });
 

@@ -1306,3 +1306,31 @@
 ## Archivos afectados
 - Ver `CAMBIOS_DISENO.md` (lista completa con la imagen de Figma aplicada en cada archivo).
 - `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-12…19), `MODIFICACIONES.md`, `apps/mobile/eslint.config.mjs`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Cierre de pendientes visuales de `feat/ui-redesign` - UI-01, continuación (banner, `danger`, perfil y TODOs).**
+
+## Qué se agregó o cambió
+- **Boton `danger`:** nueva variante roja en `shared/ui/boton.tsx`; «Quitar» y «Quitar parada» de la edición la usan (UI-01-20).
+- **Banner «Itinerario guardado» (UI-01-17):** `Banner` admite `etiquetaCerrar`/`onCerrar`. `app/itinerario/nuevo.tsx` navega a `/itinerario?guardado=1`; la lista muestra el aviso y limpia el parámetro (UI-01-21).
+- **Editar perfil (E-06):** `AuthService.actualizarPerfil` hace `PATCH /perfil`; `actualizarUsuarioSesion` refresca SecureStore + Zustand; hook `useActualizarPerfil` (validación 2–80 y doble envío); pantalla `app/perfil/editar.tsx`. La pestaña Cuenta muestra «Perfil actualizado» al volver (UI-01-22).
+- **Pantallas informativas:** `app/informacion.tsx` para Guardados, Ayuda, Cuenta e información y Acerca de. «Cuenta» pinta correo, roles, modo y verificación reales; «Acerca» usa la versión de `expo-constants` y enlaza al aviso de privacidad (UI-01-23).
+- **Sugerencias reales en la edición:** `useSugerenciasParada` lee la caché local, filtra por municipio, excluye paradas existentes y exige duración; `EditorItinerario` recibe las alternativas (UI-01-24). Se eliminan los datos mock.
+- **Los 16 `TODO: Conectar con DeepSeek` se resolvieron:** se conectó lo que tiene contrato/datos (perfil, cuenta, sugerencias) y se dejó comentario de contrato pendiente donde no lo hay (PATCH de E-14, favoritos, autor del POI, mapa por parada, ritmo/entorno/transporte).
+- **`apps/mobile/expo-env.d.ts`:** restaurado a la versión versionada con la nota de CI (el CLI lo había reescrito). No se toca `docs/specs/`.
+
+## Motivo
+- Instrucción del humano: completar los pendientes visuales, revisar los 16 TODO y actualizar `CAMBIOS_DISENO.md`/`PROGRESO.md` sin tocar `docs/specs` ni el trabajo previo de UI-01.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✅
+- `corepack pnpm --filter mobile lint` ✅ (con `jbr\bin` en el `PATH`)
+- `corepack pnpm --filter mobile test` ✅ **66 suites / 328 pruebas**
+- `expo export --platform android` ✅
+- `.expo/types/router.d.ts` regenerado para las rutas nuevas (`/informacion`, `/perfil/editar`).
+
+## Archivos afectados
+- `apps/mobile/src/shared/ui/{boton,banner}.tsx`, `app/(tabs)/{itinerario,perfil}.tsx`, `app/perfil/editar.tsx`, `app/informacion.tsx`, `app/itinerario/{nuevo.tsx,editar/[id].tsx}`, `app/{poi,ruta}/[id].tsx`, `src/core/auth/sesion.store.ts`, `src/core/i18n/es.ts`, `src/features/auth/**`, `src/features/itinerarios/**`, `apps/mobile/expo-env.d.ts`, pruebas del perfil y del hook.
+- `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-20…24), `MODIFICACIONES.md`.

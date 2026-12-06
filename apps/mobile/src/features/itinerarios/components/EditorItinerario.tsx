@@ -8,7 +8,7 @@ import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Boton, Cabecera, Icono, Insignia, Tarjeta } from '@/shared/ui';
 
 import { textoLlegada } from '../formato';
-import { claveParada, ICONOS, TESTID, VARIANTE } from '../types';
+import { claveParada, ICONOS, TESTID, testIdSugerenciaParada, VARIANTE, type SugerenciaParada } from '../types';
 
 /** Parada editable del itinerario guardado (solo estado de la pantalla). */
 export interface ParadaEditable {
@@ -20,30 +20,6 @@ export interface ParadaEditable {
 }
 
 type PasoEdicion = 'lista' | 'confirmar' | 'libre' | 'sugerencias' | 'revisar';
-
-/**
- * Sugerencias de ejemplo de la maqueta (UI-01-06). TODO: Conectar con DeepSeek -
- * generar alternativas para un horario libre con `itinerario-core` (hoy no hay
- * endpoint ni función para una sola parada).
- */
-const SUGERENCIAS_MOCK = [
-  {
-    clave: 'mirador',
-    nombre: 'Mirador de la presa',
-    detalle: 'Naturaleza · 1 h aprox.',
-    descripcion: 'Una pausa al aire libre para disfrutar la vista del agua.',
-    recomendada: true,
-  },
-  {
-    clave: 'pausa',
-    nombre: 'Pausa en el centro',
-    detalle: 'Descanso · 45 min aprox.',
-    descripcion: 'Tiempo para tomar un café y pasear por el centro.',
-    recomendada: false,
-  },
-] as const;
-
-type Sugerencia = (typeof SUGERENCIAS_MOCK)[number];
 
 /** Paradas del itinerario aplanadas, con su clave estable. */
 export function paradasEditables(propuesta: ItinerarioPropuesta): ParadaEditable[] {
@@ -85,6 +61,9 @@ function agrupaPorDia(paradas: ParadaEditable[]): [number, ParadaEditable[]][] {
 
 type Props = {
   paradasIniciales: ParadaEditable[];
+  /** Alternativas reales del catálogo local para el horario libre. */
+  sugerencias: SugerenciaParada[];
+  cargandoSugerencias?: boolean;
   onVolver: () => void;
 };
 
@@ -93,12 +72,17 @@ type Props = {
  * pantalla: no hay endpoint de edición en E-14, así que «Guardar cambios» queda
  * deshabilitado.
  */
-export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
+export function EditorItinerario({
+  paradasIniciales,
+  sugerencias,
+  cargandoSugerencias = false,
+  onVolver,
+}: Props) {
   const [paso, setPaso] = useState<PasoEdicion>('lista');
   const [paradas, setParadas] = useState<ParadaEditable[]>(paradasIniciales);
   const [seleccion, setSeleccion] = useState<ParadaEditable | null>(null);
   const [hueco, setHueco] = useState<ParadaEditable | null>(null);
-  const [reemplazo, setReemplazo] = useState<Sugerencia | null>(null);
+  const [reemplazo, setReemplazo] = useState<SugerenciaParada | null>(null);
 
   const volver = () => {
     if (paso === 'lista') {
@@ -129,7 +113,7 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
     setPaso('lista');
   };
 
-  const elegir = (sugerencia: Sugerencia) => {
+  const elegir = (sugerencia: SugerenciaParada) => {
     setReemplazo(sugerencia);
     setPaso('revisar');
   };
@@ -178,7 +162,7 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
                   etiqueta={t('itinerarios.edicion.quitar')}
                   onPress={() => quitar(parada)}
                   testID={TESTID.edicionQuitar}
-                  variante={VARIANTE.secundario}
+                  variante={VARIANTE.danger}
                 />
               </View>
             ))}
@@ -238,7 +222,7 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
             etiqueta={t('itinerarios.edicion.quitarParada')}
             onPress={confirmarQuitar}
             testID={TESTID.edicionConfirmar}
-            variante={VARIANTE.texto}
+            variante={VARIANTE.danger}
           />
         </View>
       </View>
@@ -286,8 +270,18 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
           {t('itinerarios.edicion.sugerenciasDetalle')}
         </Text>
         {bloqueHueco(t('itinerarios.edicion.horarioDisponible'), hueco)}
-        {SUGERENCIAS_MOCK.map((sugerencia) => (
-          <Tarjeta key={sugerencia.clave}>
+        {cargandoSugerencias ? (
+          <Text allowFontScaling style={estilos.pie}>
+            {t('comun.cargando')}
+          </Text>
+        ) : null}
+        {!cargandoSugerencias && sugerencias.length === 0 ? (
+          <Text allowFontScaling style={estilos.detalle}>
+            {t('itinerarios.edicion.sinSugerencias')}
+          </Text>
+        ) : null}
+        {sugerencias.map((sugerencia) => (
+          <Tarjeta key={sugerencia.poiId}>
             <Insignia
               etiqueta={
                 sugerencia.recomendada
@@ -312,6 +306,7 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
                   : t('itinerarios.edicion.elegirParada')
               }
               onPress={() => elegir(sugerencia)}
+              testID={testIdSugerenciaParada(sugerencia.poiId)}
               variante={sugerencia.recomendada ? VARIANTE.primario : VARIANTE.secundario}
             />
           </Tarjeta>
@@ -351,7 +346,8 @@ export function EditorItinerario({ paradasIniciales, onVolver }: Props) {
           {t('itinerarios.edicion.guardarCambiosAviso')}
         </Text>
       </View>
-      {/* TODO: Conectar con DeepSeek - guardar la edición: E-14 no tiene PATCH /itinerarios/:id. */}
+      {/* La edición de E-14 no tiene `PATCH /itinerarios/:id`: los cambios
+          viven en esta pantalla y el guardado queda deshabilitado (UI-01-06). */}
       <Boton
         deshabilitado
         etiqueta={t('itinerarios.edicion.guardarCambios')}

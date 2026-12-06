@@ -271,7 +271,8 @@ export function FormularioItinerario({
             valor={valores.duracionHoras}
           />
 
-          {/* TODO: Conectar con DeepSeek - ritmo del viaje (E-12 no lo recibe). */}
+          {/* Ritmo: E-12 y `itinerario-core` aún no reciben este campo
+              (UI-01-07). Se muestra deshabilitado, no se envía. */}
           <View style={estilos.seccion}>
             <Text allowFontScaling style={estilos.etiqueta}>
               {t('itinerarios.wizard.viaje.ritmo')}
@@ -315,7 +316,8 @@ export function FormularioItinerario({
           </View>
         </Bloque>
 
-        {/* TODO: Conectar con DeepSeek - entorno de actividades (aire libre / bajo techo): sin campo en itinerario-core. */}
+        {/* Entorno de actividades: sin campo en el contrato de E-12
+            (UI-01-07). Se muestra deshabilitado, no se envía. */}
         <Bloque titulo={t('itinerarios.wizard.intereses.entorno')}>
           <View style={estilos.chipsEnvueltos}>
             <OpcionPendiente etiqueta={t('itinerarios.wizard.intereses.combinado')} />
@@ -337,7 +339,8 @@ export function FormularioItinerario({
     return (
       <View style={estilos.contenedor} testID={TESTID.formulario}>
         {cabecera}
-        {/* TODO: Conectar con DeepSeek - medio de transporte: E-12 no recibe este dato. */}
+        {/* Medio de transporte: E-12 no recibe este dato (UI-01-07).
+            Se muestra deshabilitado, no se envía. */}
         <Bloque titulo={t('itinerarios.wizard.logistica.mover')}>
           <FilaPendiente
             detalle={t('itinerarios.wizard.logistica.autoDetalle')}

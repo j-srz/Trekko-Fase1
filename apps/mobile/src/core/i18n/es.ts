@@ -131,6 +131,9 @@ export const cadenas = {
       sugerenciasEyebrow: 'Generador de itinerarios',
       sugerenciasTitulo: 'Elige una alternativa',
       sugerenciasDetalle: 'Opciones para ocupar el horario libre.',
+      sinSugerencias:
+        'No hay lugares disponibles para este horario. Puedes dejar el espacio libre.',
+      sinDescripcionSugerencia: 'Abre su ficha para ver más detalles.',
       recomendada: 'Recomendada',
       alternativa: 'Alternativa',
       agregarRecomendada: 'Agregar recomendada',
@@ -418,6 +421,13 @@ export const cadenas = {
   perfil: {
     miCuenta: 'Mi cuenta',
     editarPerfil: 'Editar perfil',
+    editarTitulo: 'Editar perfil',
+    nombre: 'Nombre visible',
+    nombreAyuda: 'Entre 2 y 80 caracteres',
+    guardar: 'Guardar cambios',
+    guardando: 'Guardando…',
+    actualizado: 'Perfil actualizado',
+    actualizadoDetalle: 'Tu nombre visible se actualizó.',
     guardados: 'Guardados',
     ayuda: 'Ayuda',
     cuentaInfo: 'Cuenta e información',
@@ -425,6 +435,33 @@ export const cadenas = {
     saliendo: 'Cerrando sesión…',
     cerrarSesion: 'Cerrar sesión',
     cerrarSesionDetalle: 'Se borrarán tus itinerarios y pendientes guardados en este dispositivo.',
+    informacion: {
+      volver: 'Volver',
+      temaDesconocido: 'Sección no disponible',
+      temaDesconocidoDetalle: 'Vuelve a Cuenta y elige una de las opciones del menú.',
+      sinDato: 'No disponible',
+      cuentaTitulo: 'Tu cuenta',
+      correoTitulo: 'Correo',
+      rolesTitulo: 'Roles',
+      modoTitulo: 'Modo activo',
+      verificacionTitulo: 'Verificación',
+      verificado: 'Perfil verificado',
+      sinVerificar: 'Perfil sin verificar',
+      ayudaTitulo: 'Ayuda',
+      ayudaDetalle:
+        'Si tienes un problema con una cuenta, un itinerario o un lugar, escríbenos desde el correo de soporte de Trekko. La app funciona sin conexión con los datos que ya descargaste.',
+      ayudaOffline:
+        'Para actualizar el directorio, abre la app con conexión: la caché local conserva los lugares y tus itinerarios.',
+      cuentaInfoDetalle:
+        'Desde Cuenta puedes cerrar sesión, editar tu nombre y consultar tu información. Al cerrar sesión se borran de este dispositivo tus itinerarios y pendientes; el catálogo de lugares se conserva.',
+      acercaDetalle:
+        'Trekko te ayuda a descubrir Aguascalientes, armar itinerarios y guardar rutas curadas por el equipo.',
+      version: 'Versión',
+      avisoPrivacidad: 'Leer el aviso de privacidad',
+      guardadosTitulo: 'Guardados',
+      guardadosDetalle:
+        'Todavía no puedes guardar lugares ni rutas desde la app. Mientras tanto, crea itinerarios para conservar tus paradas en este dispositivo.',
+    },
   },
   auth: {
     comun: {
@@ -497,6 +534,7 @@ export const cadenas = {
   },
   comun: {
     volver: 'Volver',
+    cerrar: 'Cerrar',
     paso: 'Paso',
     de: 'de',
     cargando: 'Cargando…',

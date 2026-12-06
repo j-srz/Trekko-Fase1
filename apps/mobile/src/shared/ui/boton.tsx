@@ -2,7 +2,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { colores, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
 
-export type VarianteBoton = 'primario' | 'secundario' | 'texto';
+/**
+ * Variantes del botón. `danger` es la acción destructiva (rojo): se usa en
+ * «Quitar» de la edición de paradas (UI-01, Edición 01–02).
+ */
+export type VarianteBoton = 'primario' | 'secundario' | 'texto' | 'danger';
 
 type Props = {
   etiqueta: string;
@@ -18,6 +22,7 @@ const COLOR_TEXTO: Record<VarianteBoton, string> = {
   primario: colores.textoInverso,
   secundario: colores.azulProfundo,
   texto: colores.verdeAventuraTexto,
+  danger: colores.textoInverso,
 };
 
 export function Boton({
@@ -81,6 +86,9 @@ const estilos = StyleSheet.create({
   },
   texto: {
     backgroundColor: 'transparent',
+  },
+  danger: {
+    backgroundColor: colores.errorTexto,
   },
   presionado: {
     opacity: 0.85,

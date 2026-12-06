@@ -80,6 +80,15 @@ export interface ParadaRutaVista {
   costoPromedio: number;
 }
 
+/** Alternativa real del catálogo local para un horario libre (Edición 03–04). */
+export interface SugerenciaParada {
+  poiId: string;
+  nombre: string;
+  detalle: string;
+  descripcion: string;
+  recomendada: boolean;
+}
+
 export interface RutaResumen {
   id: string;
   tipo: 'original' | 'comunitaria';
@@ -130,6 +139,7 @@ export const VARIANTE = {
   primario: 'primario',
   secundario: 'secundario',
   texto: 'texto',
+  danger: 'danger',
 } as const satisfies Record<string, VarianteBoton>;
 
 export const TIPO_BANNER = {
@@ -172,6 +182,7 @@ export const TESTID = {
   avisoLocal: 'itinerario-aviso-local',
   lista: 'itinerarios-lista',
   listaVacia: 'itinerarios-lista-vacia',
+  listaGuardado: 'itinerarios-lista-guardado',
   crear: 'itinerarios-crear',
   sincronizacion: 'itinerario-sincronizacion',
   eliminar: 'itinerario-eliminar',
@@ -196,6 +207,11 @@ export function testIdCategoria(slug: string): string {
 
 export function testIdSugerencia(tipo: string): string {
   return `itinerario-sugerencia-${tipo}`;
+}
+
+/** Alternativa real del catálogo en la edición de paradas (Edición 04). */
+export function testIdSugerenciaParada(poiId: string): string {
+  return `${TESTID.edicionSugerencia}-${poiId}`;
 }
 
 export function testIdMunicipio(id: number): string {

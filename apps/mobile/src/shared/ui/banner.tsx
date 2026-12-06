@@ -14,6 +14,9 @@ type Props = {
   mensaje: string;
   etiquetaReintentar?: string;
   onReintentar?: () => void;
+  /** Acción de cierre para avisos informativos (p. ej. «Itinerario guardado»). */
+  etiquetaCerrar?: string;
+  onCerrar?: () => void;
   testID?: string;
 };
 
@@ -47,6 +50,8 @@ export function Banner({
   mensaje,
   etiquetaReintentar,
   onReintentar,
+  etiquetaCerrar,
+  onCerrar,
   testID,
 }: Props) {
   const paleta = PALETA[tipo];
@@ -78,6 +83,14 @@ export function Banner({
       </View>
       {onReintentar !== undefined && etiquetaReintentar !== undefined ? (
         <Boton etiqueta={etiquetaReintentar} onPress={onReintentar} variante="texto" />
+      ) : null}
+      {onCerrar !== undefined && etiquetaCerrar !== undefined ? (
+        <Boton
+          etiqueta={etiquetaCerrar}
+          onPress={onCerrar}
+          testID={testID === undefined ? undefined : `${testID}-cerrar`}
+          variante="texto"
+        />
       ) : null}
     </View>
   );
