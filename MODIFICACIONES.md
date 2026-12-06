@@ -1259,3 +1259,19 @@
 - `apps/mobile/app/(tabs)/{inicio,mapa,perfil}.tsx`
 - `apps/mobile/src/features/{catalogo, inicio, itinerarios, mapa, auth}/**` (componentes y tipos indicados arriba; sin tocar servicios/hooks/repositorios)
 - `MODIFICACIONES.md`, `docs/DECISIONES.md` (estado de UI01)
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 — Rediseño Figma Fase 1 (rama `feat/ui-redesign`) — UI-01, paso 1: registro.**
+
+## Qué se agregó o cambió
+- **Registro del paso `UI-01`** en `docs/PROGRESO.md` (🟨, en curso) con las decisiones `UI-01-01…11` en `docs/DECISIONES.md`.
+- **Nota en `docs/DESIGN.md`** (sin reescribir el documento): la navegación de §6.10 y UI01-08 queda superada por UI-01.
+- Sin cambios de código en este paso.
+
+## Motivo
+- Instrucción del humano: aplicar el diseño de las 17 pantallas de `Downloads/Trekko-Fase1-Android` por bloques, con registro propio y `DESIGN.md` como referencia que no se reescribe.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `docs/DESIGN.md` (solo nota), `MODIFICACIONES.md`

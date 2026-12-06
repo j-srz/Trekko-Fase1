@@ -1,5 +1,7 @@
 # Trekko — Sistema de Diseño (rediseño visual, 2026-11)
 
+> **Nota (2026-12-06):** la navegación de esta referencia (pestañas Inicio→Grupos→Mapa→Perfil, UI01-08 y §6.10) queda superada por **UI-01**: pestañas Inicio · Directorio · Itinerario + Cuenta, con Mapa accesible desde Inicio. Ver `docs/DECISIONES.md`, sección UI-01.
+>
 > **Referencia permanente del proyecto.** Define la dirección visual del rediseño de Fase 1,
 > los tokens (color, tipografía, sombras, radios, espaciado), la anatomía de los componentes
 > y las reglas de adaptación aplicadas. Cualquier pantalla nueva o ajuste visual debe partir

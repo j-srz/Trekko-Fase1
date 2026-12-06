@@ -388,6 +388,26 @@ Fuente visual: mockups de Google Stitch en `docs/specs/FRONT/stitch_mobile_app_v
 
 **Estado:** Etapa 1 (análisis + `docs/DESIGN.md`) y **Etapa 2 (aplicación por bloques) completadas** el 2026-11-25 en la rama `feat/ui-redesign`, con aprobación humana para aplicar los 4 bloques. Validación: baseline **61 suites / 298 pruebas** en verde antes de tocar código, y **62 suites / 308 pruebas** en verde tras cada bloque (298 previas + 2 de `SinFoto` + 8 filas nuevas de contraste; snapshot de `PoiTarjeta` regenerado con intención), más `typecheck`/`lint` en verde y `expo export --platform android` ✔ (1 734 módulos). Intocables respetados: `@trekko/contracts`, `core/{db,sync,api}`, `services/`, repositorios, hooks, `testID`s y etiquetas de accesibilidad. **Pendiente de ratificación humana:** el token `colores.fondo #FAF8F5` (UI01-03), la vista en device/emulador del rediseño y la revisión de esta rama antes de llevarla a `main`.
 
+## Rediseño UI-01 — pantallas Figma Fase1-Android (2026-12-06)
+
+Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (Inicio, Directorio, Detalle POI, Detalle Ruta, Cuenta e itinerario: estado vacío, 4 pasos, revisión, guardado, detalle y edición 01–05). Aplica `docs/DESIGN.md` sin copiar sus datos. Los prefijos `UI01-` son del rediseño Stitch (cerrado); esta sección usa `UI-01-`.
+
+| ID | Decisión | Motivo | Estado |
+|---|---|---|---|
+| UI-01-01 | **Nuevo paso `UI-01`** con registro propio en `PROGRESO.md`, sin reabrir `UI01-01…11` | Es un rediseño distinto (Figma) sobre el sistema ya aplicado | Decisión del humano |
+| UI-01-02 | **Pestañas Inicio · Directorio · Itinerario + Cuenta** (perfil circular). **Mapa** deja de ser pestaña y se abre desde Inicio. **Grupos** sale de la barra (placeholder de Fase 2). Sustituye `UI01-08` y el orden de FRONT-01 §6 | El diseño no muestra Mapa ni Grupos; el humano eligió el diseño literal | Decisión del humano (2026-12-06) |
+| UI-01-03 | **Directorio** es una pestaña nueva con la lista completa y filtros. **Inicio** pasa a carruseles («Lugares para descubrir», «Rutas recomendadas», «Dónde hospedarte») | El diseño separa ambas pantallas; hoy la lista vive dentro de `inicio.tsx` | Decisión técnica |
+| UI-01-04 | **Solo datos reales**: `puntuacionVisible`, `numResenas`, `formatearCosto`, autor y usos de la ruta. Lo que el mockup inventa (★4.5 fija, «/ grupo», «/noche», `@usuario`) no se copia | `docs/DESIGN.md` §8 y la decisión del humano | Decisión del humano |
+| UI-01-05 | **Fotos del mockup no se usan** como contenido: no son lugares de Trekko. Sin foto real → `SinFoto` (regla UI01-09) | Las imágenes del diseño son ilustrativas | Decisión técnica |
+| UI-01-06 | **Edición de itinerario (Edición 01–05) maquetada con datos de ejemplo** y `// TODO: Conectar con DeepSeek`. No se crea ningún endpoint `PATCH` | E-14 solo define `GET`, `POST` y `DELETE` sobre `/itinerarios` | Decisión del humano (2026-12-06) |
+| UI-01-07 | **Asistente de 4 pasos** sobre los campos reales de `FormularioItinerario` (destino, fecha, duración, presupuesto MXN, intereses, hospedaje, dividir días). Los campos sin contrato («Ritmo», «Entorno», medio de transporte, presupuesto categórico) se maquetan con TODO y **no** se envían | Evita inventar parámetros que `itinerario-core` no consume | Decisión técnica |
+| UI-01-08 | **Acciones sin contrato en F1** (Guardar POI, Guardados, Editar perfil, Ayuda, Cuenta e información, Acerca de, Ver mapa de ruta, Iniciar ruta) se muestran **deshabilitadas** con TODO; no navegan a pantallas inexistentes | «Iniciar ruta» es viaje activo (FRONT-10, F2) | Decisión técnica |
+| UI-01-09 | **«Usar esta ruta» conserva el campo de fecha**: E-19 exige `fecha` | El diseño no lo muestra, pero quitarlo rompe el contrato | Decisión técnica |
+| UI-01-10 | **`docs/DESIGN.md` queda intacto**, con una nota que apunta a UI-01 en lugar de reescribirlo. Su §6.10 y UI01-08 quedan superados en la navegación | Pedido del humano | Decisión del humano |
+| UI-01-11 | **`testID`s, `PESTANAS`-consumidores de contrato y etiquetas accesibles se conservan**; las pruebas de la barra se actualizan al nuevo orden | Regla de accesibilidad y pruebas existentes | Regla del proyecto |
+
+**Estado:** paso 1 (registro) completado el 2026-12-06. Bloques 2–6 pendientes; la validación de cada bloque (`typecheck → lint → test`) se anotará en `MODIFICACIONES.md`.
+
 ## Pendientes
 
 - **BACK-06 / E-20**: una carrera entre `POST /itinerarios` y `POST /sync` con el **mismo `opId`** puede devolver `ERROR_INTERNO` en el lado de sync (la transacción aborta por el `23505` de `uq_itinerario_usuario_op`). La idempotencia normal (mismo canal o REST después de sync) está probada; si el cruce REST/sync se vuelve real, evaluar `INSERT … ON CONFLICT` en `ItinerarioRepository.insertar` y ajustar el flag `creado`.
