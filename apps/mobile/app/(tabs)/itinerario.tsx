@@ -13,6 +13,7 @@ import {
   tituloItinerario,
 } from '@/features/itinerarios/formato';
 import { useItinerarios } from '@/features/itinerarios/hooks/useItinerarios';
+import { TONO_SIN_FOTO_VERDE } from '@/features/catalogo/types';
 import {
   ICONOS,
   ROLES,
@@ -22,7 +23,7 @@ import {
   VARIANTE,
   type ItinerarioVista,
 } from '@/features/itinerarios/types';
-import { Banner, Boton, Cargando, EstadoVacio, Icono, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cargando, Icono, Insignia, Pantalla, SinFoto } from '@/shared/ui';
 
 function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
   if (itinerario.estadoSync === 'ok') {
@@ -49,20 +50,40 @@ function EstadoSync({ itinerario }: { itinerario: ItinerarioVista }) {
   );
 }
 
-/** Lista local de itinerarios con estado de sincronización (FRONT-06 tarea 5). */
+/** Texto «N paradas» del itinerario. */
+function textoParadas(itinerario: ItinerarioVista): string {
+  return `${contarParadas(itinerario)} ${t('itinerarios.lista.paradas')}`;
+}
+
+/** Número de paradas del itinerario, sumando todos sus días. */
+function contarParadas(itinerario: ItinerarioVista): number {
+  return itinerario.propuesta.dias.reduce((suma, dia) => suma + dia.paradas.length, 0);
+}
+
+/**
+ * Pestaña Itinerario (UI-01): lista de itinerarios guardados con estado de
+ * sincronización. Sin itinerarios muestra el estado vacío con el CTA del diseño.
+ */
 export default function PantallaItinerarios() {
   const router = useRouter();
   const { conectado } = useConectividad();
   const { itinerarios, cargando, error, eliminandoId, eliminar, recargar } =
     useItinerarios({ conectado });
 
+  const botonCrear = (variante: typeof VARIANTE.primario | typeof VARIANTE.secundario, etiqueta: string) => (
+    <Boton
+      etiqueta={etiqueta}
+      onPress={() => router.push('/itinerario/nuevo')}
+      testID={TESTID.crear}
+      variante={variante}
+    />
+  );
+
   return (
-    <Pantalla conScroll testID={TESTID.lista} titulo={t('itinerarios.misItinerarios')}>
-      <Boton
-        etiqueta={t('itinerarios.volver')}
-        onPress={() => router.back()}
-        variante={VARIANTE.texto}
-      />
+    <Pantalla conScroll testID={TESTID.lista} titulo={t('pestanas.itinerario')}>
+      <Text allowFontScaling style={estilos.subtitulo}>
+        {t('itinerarios.subtitulo')}
+      </Text>
 
       {error !== null ? (
         <Banner
@@ -74,21 +95,30 @@ export default function PantallaItinerarios() {
         />
       ) : null}
 
-      <Boton
-        etiqueta={t('itinerarios.crear')}
-        onPress={() => router.push('/itinerario/nuevo')}
-        testID={TESTID.crear}
-        variante={VARIANTE.primario}
-      />
-
       {cargando ? <Cargando mensaje={t('itinerarios.lista.cargando')} /> : null}
 
       {!cargando && itinerarios.length === 0 ? (
-        <EstadoVacio
-          mensaje={t('itinerarios.lista.vacioDetalle')}
-          testID={TESTID.listaVacia}
-          titulo={t('itinerarios.lista.vacioTitulo')}
-        />
+        <View style={estilos.vacio} testID={TESTID.listaVacia}>
+          <View style={estilos.vacioIcono}>
+            <Icono color={colores.verdeAventuraTexto} name={ICONOS.lista} size={36} />
+          </View>
+          <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.vacioTitulo}>
+            {t('itinerarios.lista.vacioTitulo')}
+          </Text>
+          <Text allowFontScaling style={estilos.vacioDetalle}>
+            {t('itinerarios.lista.vacioDetalle')}
+          </Text>
+          {botonCrear(VARIANTE.primario, t('itinerarios.lista.crearPrimero'))}
+        </View>
+      ) : null}
+
+      {itinerarios.length > 0 ? (
+        <View style={estilos.encabezadoLista}>
+          <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.tituloLista}>
+            {t('itinerarios.misItinerarios')}
+          </Text>
+          <Insignia etiqueta={String(itinerarios.length)} />
+        </View>
       ) : null}
 
       {itinerarios.map((itinerario) => {
@@ -96,6 +126,7 @@ export default function PantallaItinerarios() {
         const etiqueta = `${titulo}, ${textoResumenItinerario(itinerario)}`;
         return (
           <View key={itinerario.id} style={estilos.tarjeta}>
+            <SinFoto alto={120} etiqueta={titulo} icono={ICONOS.ruta} tono={TONO_SIN_FOTO_VERDE} />
             <Pressable
               accessibilityHint={t('itinerarios.lista.verDetalle')}
               accessibilityLabel={etiqueta}
@@ -103,14 +134,14 @@ export default function PantallaItinerarios() {
               onPress={() => router.push(`/itinerario/${itinerario.id}`)}
               style={({ pressed }) => [estilos.contenido, pressed ? estilos.presionado : null]}
             >
+              <Text allowFontScaling style={estilos.eyebrow}>
+                {textoCreado(itinerario.creadoEn)}
+              </Text>
               <Text allowFontScaling style={estilos.tituloTarjeta}>
                 {titulo}
               </Text>
               <Text allowFontScaling style={estilos.meta}>
-                {textoResumenItinerario(itinerario)}
-              </Text>
-              <Text allowFontScaling style={estilos.meta}>
-                {textoCreado(itinerario.creadoEn)}
+                {textoParadas(itinerario)}
               </Text>
               <EstadoSync itinerario={itinerario} />
               {itinerario.motivoRechazo !== null ? (
@@ -120,6 +151,10 @@ export default function PantallaItinerarios() {
               ) : null}
             </Pressable>
 
+            <Boton
+              etiqueta={t('itinerarios.verItinerario')}
+              onPress={() => router.push(`/itinerario/${itinerario.id}`)}
+            />
             <Boton
               cargando={eliminandoId === itinerario.id}
               deshabilitado={eliminandoId !== null && eliminandoId !== itinerario.id}
@@ -131,13 +166,58 @@ export default function PantallaItinerarios() {
           </View>
         );
       })}
+
+      {itinerarios.length > 0
+        ? botonCrear(VARIANTE.secundario, t('itinerarios.agregar'))
+        : null}
     </Pantalla>
   );
 }
 
 const estilos = StyleSheet.create({
+  subtitulo: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+  },
+  vacio: {
+    alignItems: 'center',
+    gap: espacio.md,
+    padding: espacio.lg,
+    borderRadius: radio.tarjeta,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  vacioIcono: {
+    width: 88,
+    height: 88,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
+  },
+  vacioTitulo: {
+    ...tipografia.titulo,
+    color: colores.textoPrimario,
+    textAlign: 'center',
+  },
+  vacioDetalle: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+    textAlign: 'center',
+  },
+  encabezadoLista: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tituloLista: {
+    ...tipografia.subtitulo,
+    color: colores.textoPrimario,
+  },
   tarjeta: {
-    gap: espacio.xs,
+    gap: espacio.sm,
     padding: espacio.md,
     borderRadius: radio.tarjeta,
     borderWidth: 1,
@@ -150,6 +230,11 @@ const estilos = StyleSheet.create({
   },
   presionado: {
     opacity: 0.85,
+  },
+  /** Micro-etiqueta con la fecha de creación (DESIGN.md §3). */
+  eyebrow: {
+    ...tipografia.etiqueta,
+    color: colores.verdeAventuraTexto,
   },
   tituloTarjeta: {
     ...tipografia.subtitulo,

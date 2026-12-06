@@ -65,6 +65,7 @@ export function ResultadoItinerario({
     propuesta.origen === 'local'
       ? textoAvisoLocal(propuesta.datosActualizadosA, candidatos, omitidos)
       : null;
+  const totalParadas = propuesta.dias.reduce((suma, dia) => suma + dia.paradas.length, 0);
 
   return (
     <View
@@ -111,6 +112,24 @@ export function ResultadoItinerario({
           </Text>
           <Text allowFontScaling style={estilos.valor} testID={TESTID.resultadoDuracion}>
             {duracion}
+          </Text>
+        </View>
+
+        <View accessible style={estilos.bloqueResumen}>
+          <Text allowFontScaling style={estilos.valor}>
+            {String(propuesta.dias.length)}
+          </Text>
+          <Text allowFontScaling style={estilos.etiqueta}>
+            {t('itinerarios.resultado.dias')}
+          </Text>
+        </View>
+
+        <View accessible style={estilos.bloqueResumen}>
+          <Text allowFontScaling style={estilos.valor}>
+            {String(totalParadas)}
+          </Text>
+          <Text allowFontScaling style={estilos.etiqueta}>
+            {t('itinerarios.resultado.destinos')}
           </Text>
         </View>
       </View>
@@ -185,17 +204,22 @@ export function ResultadoItinerario({
       />
 
       {!soloLectura && onGuardar !== undefined ? (
-        <Boton
-          cargando={guardando}
-          etiqueta={
-            guardando
-              ? t('itinerarios.resultado.guardando')
-              : t('itinerarios.resultado.guardar')
-          }
-          onPress={onGuardar}
-          testID={TESTID.guardar}
-          variante={VARIANTE.primario}
-        />
+        <View style={estilos.guardar}>
+          <Boton
+            cargando={guardando}
+            etiqueta={
+              guardando
+                ? t('itinerarios.resultado.guardando')
+                : t('itinerarios.resultado.guardar')
+            }
+            onPress={onGuardar}
+            testID={TESTID.guardar}
+            variante={VARIANTE.primario}
+          />
+          <Text allowFontScaling style={estilos.ayuda}>
+            {t('itinerarios.resultado.guardarAyuda')}
+          </Text>
+        </View>
       ) : null}
 
       {!soloLectura && onEditar !== undefined ? (
@@ -293,5 +317,13 @@ const estilos = StyleSheet.create({
     ...tipografia.secundario,
     color: colores.verdeAventuraTexto,
     fontWeight: '600',
+  },
+  guardar: {
+    gap: espacio.xs,
+  },
+  ayuda: {
+    ...tipografia.pie,
+    color: colores.textoSecundario,
+    textAlign: 'center',
   },
 });

@@ -137,6 +137,7 @@ export const ICONOS = {
 
 /** Tono del placeholder «sin foto» en tarjetas de ubicación (DESIGN.md §6.7). */
 export const TONO_SIN_FOTO = 'neutro' as const;
+export const TONO_SIN_FOTO_VERDE = 'verde' as const;
 
 /**
  * Icono por categoría para tarjetas y placeholders sin foto (DESIGN.md §6.7).

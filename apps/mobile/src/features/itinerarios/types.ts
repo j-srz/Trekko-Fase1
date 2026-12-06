@@ -45,6 +45,24 @@ export type CampoFormulario =
 
 export type ErroresFormulario = Partial<Record<CampoFormulario, string>>;
 
+/** Pasos del asistente «Crear itinerario» (UI-01). El paso 4 es el resumen. */
+export const PASO = {
+  viaje: 1,
+  intereses: 2,
+  logistica: 3,
+  resumen: 4,
+} as const;
+
+export const TOTAL_PASOS = 4;
+
+/** Campos que se revisan en cada paso, para mostrar sus errores en el resumen. */
+export const CAMPOS_POR_PASO: Record<number, CampoFormulario[]> = {
+  [PASO.viaje]: ['municipioId', 'fecha', 'duracionHoras'],
+  [PASO.intereses]: [],
+  [PASO.logistica]: ['presupuestoMxn'],
+  [PASO.resumen]: [],
+};
+
 export interface ResultadoGeneracion {
   propuesta: ItinerarioPropuesta;
   /** Número de candidatos usados por el generador local (0 si fue el servidor). */
@@ -132,6 +150,9 @@ export const ICONOS = {
   alternativas: 'swap-horizontal-outline',
   dividir: 'calendar-outline',
   eliminar: 'trash-outline',
+  /** Lista de paradas del estado vacío (DESIGN.md §6.11). */
+  lista: 'list-outline',
+  editar: 'create-outline',
 } as const;
 
 /** Identificadores estables para pruebas de pantalla y componente. */
@@ -142,6 +163,7 @@ export const TESTID = {
   duracion: 'itinerario-duracion',
   presupuesto: 'itinerario-presupuesto',
   generar: 'itinerario-generar',
+  continuar: 'itinerario-continuar',
   resultado: 'itinerario-resultado',
   resultadoTotal: 'itinerario-resultado-total',
   resultadoDuracion: 'itinerario-resultado-duracion',
@@ -153,6 +175,11 @@ export const TESTID = {
   crear: 'itinerarios-crear',
   sincronizacion: 'itinerario-sincronizacion',
   eliminar: 'itinerario-eliminar',
+  editarParadas: 'itinerario-editar-paradas',
+  edicionQuitar: 'itinerario-edicion-quitar',
+  edicionConfirmar: 'itinerario-edicion-confirmar',
+  edicionSugerencia: 'itinerario-edicion-sugerencia',
+  edicionGuardar: 'itinerario-edicion-guardar',
   rutas: 'itinerarios-rutas',
   rutaTarjeta: 'itinerarios-ruta',
   rutaDetalle: 'ruta-detalle',
