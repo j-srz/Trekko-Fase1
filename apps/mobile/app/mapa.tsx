@@ -12,7 +12,7 @@ import { MapaPois } from '@/features/mapa/components/MapaPois';
 import { usePoisCercanos } from '@/features/mapa/hooks/usePoisCercanos';
 import { useUbicacion } from '@/features/mapa/hooks/useUbicacion';
 import { TESTID, ESTADO_UBICACION, ROLES, TIPO_BANNER, VARIANTE } from '@/features/mapa/types';
-import { Banner, Boton, Cargando, Pantalla, Tarjeta } from '@/shared/ui';
+import { Banner, Boton, Cabecera, Cargando, Pantalla, Tarjeta } from '@/shared/ui';
 
 /**
  * Mapa (FRONT-05): pines desde la caché local, refresco E-08 con red,
@@ -78,7 +78,8 @@ export default function PantallaMapa() {
         }`;
 
   return (
-    <Pantalla testID={TESTID.pantalla} titulo={t('pestanas.mapa')}>
+    <Pantalla testID={TESTID.pantalla}>
+      <Cabecera onVolver={() => router.back()} titulo={t('pestanas.mapa')} />
       {mapa.conectado === false ? (
         <Banner
           mensaje={t('mapa.bannerOfflineMensaje')}
