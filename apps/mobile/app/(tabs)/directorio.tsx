@@ -71,11 +71,6 @@ export default function PantallaDirectorio() {
         <Text allowFontScaling style={estilos.conteo}>
           {textoConteo}
         </Text>
-        <Boton
-          etiqueta={t('directorio.verMapa')}
-          onPress={() => router.push('/mapa')}
-          variante={VARIANTE.secundario}
-        />
       </View>
 
       <FiltrosPoi

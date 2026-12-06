@@ -183,12 +183,6 @@ export default function PantallaInicio() {
         </View>
       ) : null}
 
-      <Boton
-        etiqueta={t('directorio.verMapa')}
-        onPress={() => router.push('/mapa')}
-        variante={VARIANTE.secundario}
-      />
-
       {/* Ocupa el hueco de la barra flotante (DESIGN.md §6.10). */}
       <View style={estilos.espaciador} />
     </Pantalla>

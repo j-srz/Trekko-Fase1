@@ -1,6 +1,6 @@
 # CAMBIOS_DISENO.md — Relevo para DeepSeek (UI-01, diseño Figma Fase 1)
 
-**Estado:** diseño aplicado por bloques en `feat/ui-redesign` (commits `614260c` a `0c976b6`) y **pendientes visuales cerrados** el 2026-12-06: variante `danger`, banner «Itinerario guardado» (UI-01-17), edición de perfil con `PATCH /perfil`, pantallas informativas de Cuenta y sugerencias reales en la edición. Los 16 `// TODO: Conectar con DeepSeek` están resueltos. Validado con `typecheck`, `lint`, 66 suites / 328 pruebas y `expo export` Android. Falta la revisión visual en device. Contexto y decisiones: `docs/DECISIONES.md` (UI-01-01…24) y `docs/DESIGN.md` (nota de UI-01).
+**Estado:** diseño aplicado por bloques en `feat/ui-redesign` (commits `614260c` a `0c976b6`), cierre de pendientes visuales el 2026-12-06 (UI-01-17/20…25) y **catálogo ampliado CAT-01…05**: 100 lugares por municipio (500 en total), sin etiquetas demo y con fotos públicas. Inicio y Directorio ya no duplican accesos a Itinerario ni al mapa. Validado con `typecheck`, `lint`, 66 suites / 330 pruebas del móvil, 261 pruebas del API + 18 del núcleo y `expo export` Android. Falta la revisión visual en device. Contexto y decisiones: `docs/DECISIONES.md` (UI-01-01…25 y CAT-01…05) y `docs/DESIGN.md` (nota de UI-01).
 
 Las 17 imágenes de Figma (`Downloads/Trekko-Fase1-Android`) se aplicaron con datos reales. Donde el mockup mostraba datos ficticios (★4.5 fija, «/grupo», «/noche», `@usuario`, fotos de lugares), no se copiaron.
 
@@ -65,13 +65,17 @@ Cada ruta indica la imagen de Figma aplicada. Todas las rutas son relativas a `a
 | `src/features/itinerarios/hooks/useSugerenciasParada.ts` | **nuevo** | Alternativas reales para un horario libre desde el catálogo local |
 | `app/itinerario/editar/[id].tsx` | usa el hook | Sustituye las sugerencias de ejemplo por datos locales |
 | `expo-env.d.ts` | restaurado | Se conserva versionado para `tsc --noEmit` en CI |
+| `apps/api/src/database/seeds/pois/**` | **nuevo** | 100 lugares por municipio con fotos, sin demo (CAT-01…05) |
+| `app/(tabs)/inicio.tsx` y `directorio.tsx` | limpieza | Sin accesos duplicados a Itinerario ni al mapa (UI-01-25) |
+| `src/features/inicio/components/RutasDestacadas.tsx` | limpieza | Solo muestra rutas; sin CTAs de itinerario |
+| `src/features/itinerarios/services/generador-local.service.ts` | corrección | Filtra POIs por municipio antes de generar (CAT-05) |
 
 ---
 
 **Lo que se agregó:**
 
-- **Navegación:** pestaña **Directorio** (lista completa), pestaña **Itinerario** (estado vacío + tarjetas), pestaña **Cuenta** (menú). El **Mapa** sale de la barra y se abre con «Ver en el mapa» desde Inicio y Directorio.
-- **Inicio:** buscador, chips de categoría (`Todos` + categorías reales), carrusel **«Lugares para descubrir»** con «Ver todos», bloque **Trekko Originals** (`RutasDestacadas`), carrusel **«Dónde hospedarte»** (solo si hay hospedajes).
+- **Navegación:** pestaña **Directorio** (lista completa), pestaña **Itinerario** (estado vacío + tarjetas) y pestaña **Cuenta** (menú). Inicio no duplica accesos a Itinerario y no hay botón de mapa: la creación/gestión vive solo en Itinerario (UI-01-25); el mapa queda como ruta profunda.
+- **Inicio:** buscador, chips de categoría (`Todos` + categorías reales), carrusel **«Lugares para descubrir»** con «Ver todos», bloque **Trekko Originals** (`RutasDestacadas`, solo lectura) y carrusel **«Dónde hospedarte»** (solo si hay hospedajes). Sin botones de «Mis itinerarios», «Crear itinerario» ni «Ver en el mapa».
 - **Directorio:** subtítulo, conteo «N opciones para explorar», filas con miniatura de categoría, nombre, costo, estado abierto y puntuación real (`PoiFila`).
 - **Ficha de POI:** insignia de categoría con icono, dirección bajo el título, tarjeta «Ubicación en el mapa» (lleva a «Cómo llegar»), barra inferior con **Guardar** (deshabilitado) y WhatsApp/Llamar.
 - **Detalle de ruta:** insignia de tipo (Trekko Originals / Ruta comunitaria), placeholder de foto, bloque de estadísticas (destinos, duración, costo), tarjeta «Mapa de la ruta» en espera, barra con **Usar esta ruta** (fecha conservada), **Guardar** e **Iniciar ruta** deshabilitados.
@@ -87,7 +91,7 @@ Cada ruta indica la imagen de Figma aplicada. Todas las rutas son relativas a `a
 **Lo que se rompió o desconectó temporalmente:**
 
 1. **Pestañas:** `PESTANAS` ahora es Inicio · Directorio · Itinerario · Perfil (antes Inicio · Grupos · Mapa · Perfil). Las pruebas de FRONT-01 se actualizaron por la decisión UI-01-02.
-2. **Mapa:** ya no es pestaña. Se abre con `router.push('/mapa')`. El componente y su lógica no cambiaron.
+2. **Mapa:** ya no es pestaña y **tampoco tiene botón en Inicio ni Directorio** (UI-01-25). La ruta `/mapa` sigue existiendo para deep links, pero la navegación principal no la expone.
 3. **Botón «Volver» de la pestaña Itinerario:** se eliminó (la pestaña es raíz).
 4. **«Cómo llegar»:** ya no es un botón; es la tarjeta de ubicación (misma acción `abrirMapa`, mismo `testID` `poi-ficha-como-llegar`).
 5. **Botones de contacto del POI:** se movieron a la barra inferior (mismo componente `BotonesContacto`).
@@ -98,6 +102,17 @@ Cada ruta indica la imagen de Figma aplicada. Todas las rutas son relativas a `a
 10. **Banner «Itinerario guardado»:** resuelto con el parámetro `?guardado=1` y cierre manual.
 11. **Acciones sin función en Fase 1, deshabilitadas (no rotas):** Guardar POI, Guardar ruta, Iniciar ruta, Mapa de la ruta, Guardados (favoritos), Ritmo, Entorno, Medio de transporte y Guardar/Guardar cambios en la edición. Editar perfil, Ayuda, Cuenta e información y Acerca de ya navegan.
 12. **Presupuesto:** se mantiene el campo numérico en MXN (dato real). El mockup mostraba «Económico / Moderado / Flexible», que no existe en el contrato.
+13. **Catálogo:** los 12 POIs `[DEMO]` se sustituyen por 100 lugares por municipio (500) con fotos públicas. En bases ya sembradas, los 12 registros viejos se renombran/sanean; no se borran para no romper rutas o itinerarios existentes.
+
+---
+
+**Catálogo ampliado (CAT-01…05):**
+
+- **500 lugares** (100 por municipio: Aguascalientes, Calvillo, Real de Asientos, San José de Gracia y Pabellón de Hidalgo), sin etiquetas `[DEMO]`.
+- **Dónde vive:** `apps/api/src/database/seeds/pois/` (`perfiles.ts` con datos locales curados, `generador.ts` determinista e `index.ts` que inserta). El seed `seed:dev` los carga en Postgres; la app los recibe por el pull de E-10 y los cachea en WatermelonDB (`pois`).
+- **Contenido por lugar:** nombre real o verosímil, municipio, categoría, descripción, coordenadas aproximadas (espiral ≤0.03° del centroide), costo, duración, horario, puntuación/reseñas y **dos fotos públicas de Picsum** (`https://picsum.photos/seed/trekko-<clave>-<n>/800/600`).
+- **Idempotencia:** por `(nombre, municipio_id)`. Los 12 `[DEMO]` de bases existentes se sanean (prefijo, contacto falso y descripción ficticia) sin borrar filas referenciadas.
+- **Rutas Originals** usan ahora nombres del catálogo real (Catedral, Mercado Terán, Jardín de San Marcos; Parroquia de Calvillo, Museo de la Guayaba, Presa de Malpaso).
 
 ---
 
@@ -122,6 +137,9 @@ Ordenado por prioridad para que los elementos del diseño funcionen con datos re
 
 Los 16 `TODO: Conectar con DeepSeek` están resueltos. Lo que sigue es revisión visual en device o contrato de backend, no código pendiente de conectar.
 
+- [x] **Inicio:** sin «Mis itinerarios», «Crear itinerario» ni «Ver en el mapa»; solo la pestaña Itinerario gestiona la creación (UI-01-25).
+- [x] **Catálogo:** 100 lugares por municipio (500), sin `[DEMO]`, con fotos públicas y seed en `apps/api/src/database/seeds/pois/`.
+- [x] **Generador:** filtro por municipio corregido en `generarLocal` y prueba con 100 candidatos sin duplicar paradas.
 - [x] **Boton `danger`:** variante roja usada en «Quitar» y «Quitar parada» de la Edición 01–02.
 - [x] **Banner «Itinerario guardado» (UI-01-17):** `app/itinerario/nuevo.tsx` navega a `/itinerario?guardado=1`; la lista lo muestra con botón «Cerrar» y limpia el parámetro.
 - [x] **Cuenta:** «Editar perfil» abre `app/perfil/editar.tsx` y guarda con `PATCH /perfil`; Guardados, Ayuda, Cuenta e información y Acerca de abren `app/informacion.tsx`.

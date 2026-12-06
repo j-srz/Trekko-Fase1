@@ -175,6 +175,35 @@ describe('itinerario-core — generador', () => {
     );
   });
 
+  it('planifica con 100 candidatos sin duplicar paradas ni fallar', () => {
+    const candidatos = Array.from({ length: 100 }, (_, indice) =>
+      poi({
+        id: `poi-${indice}`,
+        nombre: `Lugar ${indice}`,
+        categoriaSlug: indice % 3 === 0 ? 'restaurante' : 'atractivo',
+        tipoGasto: indice % 3 === 0 ? 'comida' : 'acceso',
+        lat: 21.88 + (indice % 10) * 0.001,
+        lng: -102.3 + Math.floor(indice / 10) * 0.001,
+        costo: indice % 4 === 0 ? 120 : 0,
+        duracionVisitaMin: 45,
+        puntuacionVisible: Number((4.9 - (indice % 10) * 0.1).toFixed(1)),
+      }),
+    );
+
+    const resultado = generarItinerario({
+      prefs: prefs({ duracionMin: 600, presupuestoMxn: 5000 }),
+      candidatos,
+      config: CONFIG,
+    });
+
+    const ids = resultado.dias.flatMap((dia) =>
+      dia.paradas.map((parada) => parada.poiId),
+    );
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(resultado.dias).toHaveLength(1);
+  });
+
   it('sustituye una parada por otra más barata de la misma categoría', () => {
     const cercanos: PoiCandidato[] = [
       poi({

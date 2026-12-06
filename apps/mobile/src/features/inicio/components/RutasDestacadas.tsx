@@ -5,8 +5,7 @@ import { useRouter } from 'expo-router';
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
 import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
-import { Banner, Boton, Cargando, Icono } from '@/shared/ui';
-
+import { Banner, Cargando, Icono } from '@/shared/ui';
 import {
   formatearDuracion,
   formatearMxn,
@@ -20,13 +19,12 @@ import {
   TESTID,
   testIdRuta,
   TIPO_BANNER,
-  VARIANTE,
 } from '@/features/itinerarios/types';
 
 /**
  * Sección "Trekko Originals" de Inicio (FRONT-06 tarea 6). Las rutas vienen
- * del pull de E-15 a la caché local; los botones llevan a Mis itinerarios y al
- * formulario de generación.
+ * del pull de E-15 a la caché local. Solo muestra rutas: la creación y la
+ * gestión de itinerarios viven en la pestaña Itinerario (UI-01-25).
  *
  * FRONT-07 separa cargando / vacío / error: antes la sección decía "no hay
  * rutas" durante la primera lectura de la caché.
@@ -101,19 +99,8 @@ export function RutasDestacadas() {
         </ScrollView>
       )}
 
-      <View style={estilos.acciones}>
-        <Boton
-          etiqueta={t('itinerarios.misItinerarios')}
-          onPress={() => router.push('/itinerario')}
-          variante={VARIANTE.secundario}
-        />
-        <Boton
-          etiqueta={t('itinerarios.crear')}
-          onPress={() => router.push('/itinerario/nuevo')}
-          testID={TESTID.crear}
-          variante={VARIANTE.texto}
-        />
-      </View>
+      {/* Sin accesos a «Mis itinerarios» ni «Crear itinerario»: esa gestión
+          queda solo en la pestaña Itinerario (UI-01-25). */}
     </View>
   );
 }
@@ -175,9 +162,5 @@ const estilos = StyleSheet.create({
   meta: {
     ...tipografia.secundario,
     color: colores.textoSecundario,
-  },
-  acciones: {
-    gap: espacio.xs,
-    paddingTop: espacio.xs,
   },
 });

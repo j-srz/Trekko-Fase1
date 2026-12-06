@@ -39,6 +39,7 @@ export interface PoiLocalCandidato {
   id: string;
   nombre: string;
   categoriaSlug: string;
+  municipioId: number;
   ubicacionLat: number;
   ubicacionLng: number;
   costoPromedio: number;
@@ -178,8 +179,13 @@ function aPropuestaLocal(
 export function generarLocal(
   entrada: EntradaGeneracionLocal,
 ): SalidaGeneracionLocal {
+  // La caché local guarda TODOS los municipios; el itinerario solo debe usar
+  // los POIs del municipio elegido (con el catálogo ampliado esto es crítico).
+  const delMunicipio = entrada.pois.filter(
+    (poi) => poi.municipioId === entrada.parametros.municipioId,
+  );
   const { candidatos, omitidos } = construirCandidatos(
-    entrada.pois,
+    delMunicipio,
     entrada.categorias,
   );
   const nucleo = generarItinerario({

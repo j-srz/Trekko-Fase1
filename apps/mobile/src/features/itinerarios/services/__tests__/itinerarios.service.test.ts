@@ -41,6 +41,7 @@ const POIS: PoiLocalCandidato[] = [
     id: 'poi-1',
     nombre: 'Plaza',
     categoriaSlug: 'atractivo',
+    municipioId: 1,
     ubicacionLat: 21.88,
     ubicacionLng: -102.3,
     costoPromedio: 100,

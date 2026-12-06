@@ -20,7 +20,6 @@ export const cadenas = {
   directorio: {
     subtitulo: 'Lugares, rutas y hospedajes para tu viaje',
     opciones: 'opciones para explorar',
-    verMapa: 'Ver en el mapa',
   },
   inicio: {
     buscadorEtiqueta: 'Buscar lugares',

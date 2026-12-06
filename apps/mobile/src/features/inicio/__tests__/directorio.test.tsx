@@ -80,11 +80,11 @@ describe('pestaña Directorio (UI-01)', () => {
     expect(mockPush).toHaveBeenCalledWith('/poi/fonda');
   });
 
-  it('lleva al mapa desde el propio directorio', async () => {
+  it('no muestra un acceso al mapa (la navegación queda en las pestañas)', async () => {
     await render(<PantallaDirectorio />);
 
-    await fireEvent.press(screen.getByRole('button', { name: cadenas.directorio.verMapa }));
-    expect(mockPush).toHaveBeenCalledWith('/mapa');
+    expect(screen.queryByRole('button', { name: 'Ver en el mapa' })).toBeNull();
+    expect(mockPush).not.toHaveBeenCalledWith('/mapa');
   });
 
   it('renderiza 300 POIs con la configuración de lotes de la lista', async () => {

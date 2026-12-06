@@ -3,14 +3,18 @@ import { dataSource } from '../src/database/data-source';
 import { ejecutarSeed, type ResumenSeed } from '../src/database/seeds';
 import { CATEGORIAS_F1 } from '../src/database/seeds/categorias';
 import { leerMunicipiosCsv, MUNICIPIOS_F1 } from '../src/database/seeds/municipios';
-import { POIS_DEMO } from '../src/database/seeds/pois-demo';
+import {
+  construirPoisF1,
+  TOTAL_POIS_POR_MUNICIPIO,
+} from '../src/database/seeds/pois';
 import { CORREO_SISTEMA } from '../src/database/seeds/usuarios';
 
 /**
- * DB-03 — seeds base de Fase 1 (§5.3).
+ * DB-03 — seeds base de Fase 1 con catálogo ampliado (CAT-01).
  * Ejecuta el seed DOS veces sobre `trekko_test` y verifica que la carga sea
  * idempotente: 5 municipios, 6 categorías, 1 admin, 1 usuario de sistema y
- * 12 POIs `[DEMO]`, sin duplicados. También comprueba el bloqueo en producción.
+ * ~500 POIs (100 por municipio), sin duplicados ni etiquetas `[DEMO]`.
+ * También comprueba el bloqueo en producción.
  */
 
 const CORREO_ADMIN = 'admin-seed-prueba@trekko.local';
@@ -41,14 +45,16 @@ interface FilaUsuario {
   acepto_aviso: boolean;
 }
 
-interface FilaPoiDemo {
+interface FilaPoi {
   nombre: string;
   municipio: string;
   verificado_en_campo: boolean;
   costo_promedio: string;
   duracion_visita_min: number;
-  contacto: { telefono?: string; whatsapp?: string };
+  contacto: Record<string, unknown>;
   horario: Record<string, [string, string][]>;
+  fotos: string[];
+  destacado: boolean;
   lat: number;
   lng: number;
   centro_lat: number;
@@ -60,6 +66,8 @@ let resumenSegunda: ResumenSeed;
 let hashAdminPrimera = '';
 let hashAdminSegunda = '';
 let hashSistema = '';
+const MUNICIPIOS_SEED = leerMunicipiosCsv();
+const POIS_SEED = construirPoisF1(MUNICIPIOS_SEED);
 
 async function contar(sql: string, parametros: unknown[] = []): Promise<number> {
   const filas = await dataSource.query<Array<{ total: number }>>(sql, parametros);
@@ -77,15 +85,18 @@ describe('DB-03 — seeds base de Fase 1', () => {
 
     // Arranque limpio de los datos que este seed crea. El resto de la BD de
     // pruebas no se toca: los municipios y categorías se validan por clave.
-    // DB-04: `ruta_poi` referencia los POIs demo con ON DELETE RESTRICT y
-    // `ruta.autor_id` referencia al usuario de sistema sin cascada, así que las
-    // rutas se limpian antes de borrar POIs y usuarios.
+    // DB-04: `ruta_poi` referencia POIs con ON DELETE RESTRICT y `ruta.autor_id`
+    // referencia al usuario de sistema sin cascada, así que se limpian antes.
+    await dataSource.query('DELETE FROM itinerario');
     await dataSource.query('DELETE FROM ruta');
     await dataSource.query('DELETE FROM usuario WHERE correo IN ($1, $2)', [
       CORREO_ADMIN,
       CORREO_SISTEMA,
     ]);
-    await dataSource.query("DELETE FROM poi WHERE nombre LIKE '[DEMO]%'");
+    await dataSource.query(
+      'DELETE FROM poi WHERE municipio_id IN (SELECT id FROM municipio WHERE clave = ANY($1))',
+      [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+    );
 
     resumenPrimera = await ejecutarSeed(dataSource);
 
@@ -112,7 +123,22 @@ describe('DB-03 — seeds base de Fase 1', () => {
 
   afterAll(async () => {
     if (dataSource.isInitialized) {
-      await dataSource.destroy();
+      try {
+        // Deja `trekko_test` como estaba: el catálogo de 500 POIs no debe
+        // contaminar otras suites (p. ej. catálogo/radio).
+        await dataSource.query('DELETE FROM itinerario');
+        await dataSource.query('DELETE FROM ruta');
+        await dataSource.query(
+          'DELETE FROM poi WHERE municipio_id IN (SELECT id FROM municipio WHERE clave = ANY($1))',
+          [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+        );
+        await dataSource.query('DELETE FROM usuario WHERE correo IN ($1, $2)', [
+          CORREO_ADMIN,
+          CORREO_SISTEMA,
+        ]);
+      } finally {
+        await dataSource.destroy();
+      }
     }
   });
 
@@ -224,14 +250,14 @@ describe('DB-03 — seeds base de Fase 1', () => {
   it('es idempotente: la segunda corrida no duplica ni reescribe contraseñas', async () => {
     expect(resumenPrimera.admin).toBe('creado');
     expect(resumenPrimera.sistema).toBe('creado');
-    expect(resumenPrimera.poisDemo.insertados).toBe(12);
-    expect(resumenPrimera.poisDemo.total).toBe(12);
+    expect(resumenPrimera.pois.insertados).toBe(POIS_SEED.length);
+    expect(resumenPrimera.pois.total).toBe(POIS_SEED.length);
 
     expect(resumenSegunda.admin).toBe('existente');
     expect(resumenSegunda.sistema).toBe('existente');
-    expect(resumenSegunda.poisDemo.insertados).toBe(0);
-    expect(resumenSegunda.poisDemo.existentes).toBe(12);
-    expect(resumenSegunda.poisDemo.total).toBe(12);
+    expect(resumenSegunda.pois.insertados).toBe(0);
+    expect(resumenSegunda.pois.existentes).toBe(POIS_SEED.length);
+    expect(resumenSegunda.pois.total).toBe(POIS_SEED.length);
 
     expect(hashAdminSegunda).toBe(hashAdminPrimera);
     expect(hashAdminSegunda).not.toBe('');
@@ -254,73 +280,86 @@ describe('DB-03 — seeds base de Fase 1', () => {
     ).toBe(2);
   });
 
-  it('siembra 12 POIs demo, marcados y distribuidos 2–3 por municipio', async () => {
-    const filas = await dataSource.query<FilaPoiDemo[]>(`
-      SELECT
-        p.nombre,
-        m.clave AS municipio,
-        p.verificado_en_campo,
-        p.costo_promedio::text,
-        p.duracion_visita_min,
-        p.contacto,
-        p.horario,
-        ST_Y(p.ubicacion) AS lat,
-        ST_X(p.ubicacion) AS lng,
-        ST_Y(m.centroide) AS centro_lat,
-        ST_X(m.centroide) AS centro_lng
-      FROM poi p
-      JOIN municipio m ON m.id = p.municipio_id
-      WHERE p.nombre LIKE '[DEMO]%'
-      ORDER BY p.nombre
-    `);
+  it('siembra 100 POIs por municipio, sin datos demo y con fotos públicas', async () => {
+    const filas = await dataSource.query<FilaPoi[]>(
+      `
+        SELECT
+          p.nombre,
+          m.clave AS municipio,
+          p.verificado_en_campo,
+          p.costo_promedio::text,
+          p.duracion_visita_min,
+          p.contacto,
+          p.horario,
+          p.fotos,
+          p.destacado,
+          ST_Y(p.ubicacion) AS lat,
+          ST_X(p.ubicacion) AS lng,
+          ST_Y(m.centroide) AS centro_lat,
+          ST_X(m.centroide) AS centro_lng
+        FROM poi p
+        JOIN municipio m ON m.id = p.municipio_id
+        WHERE m.clave = ANY($1)
+        ORDER BY m.clave, p.nombre
+      `,
+      [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+    );
 
-    expect(filas).toHaveLength(POIS_DEMO.length);
-    expect(filas).toHaveLength(12);
+    expect(filas).toHaveLength(POIS_SEED.length);
+    expect(filas).toHaveLength(TOTAL_POIS_POR_MUNICIPIO * MUNICIPIOS_F1.length);
 
-    // Nombres y distribución esperados por la spec, sin depender del orden.
+    // Exactamente 100 por municipio y nombres únicos dentro del municipio.
     const porMunicipio = new Map<string, number>();
+    const nombres = new Set<string>();
     for (const fila of filas) {
-      expect(fila.nombre.startsWith('[DEMO]')).toBe(true);
-      expect(fila.verificado_en_campo).toBe(false);
       porMunicipio.set(fila.municipio, (porMunicipio.get(fila.municipio) ?? 0) + 1);
+      nombres.add(`${fila.municipio}|${fila.nombre}`);
     }
     expect([...porMunicipio.keys()].sort()).toEqual(
       MUNICIPIOS_F1.map((municipio) => municipio.clave).sort(),
     );
     for (const cantidad of porMunicipio.values()) {
-      expect(cantidad).toBeGreaterThanOrEqual(2);
-      expect(cantidad).toBeLessThanOrEqual(3);
+      expect(cantidad).toBe(TOTAL_POIS_POR_MUNICIPIO);
     }
+    expect(nombres.size).toBe(filas.length);
 
-    // Costos 0–400 MXN y contacto de prueba.
     for (const fila of filas) {
+      // Sin prefijos ni marcas de demostración.
+      expect(fila.nombre.startsWith('[DEMO]')).toBe(false);
+      expect(fila.nombre.toLowerCase()).not.toContain('[demo]');
+      expect(fila.verificado_en_campo).toBe(false);
+      expect(fila.contacto).toEqual({});
+
+      // Fotos públicas válidas (Lorem Picsum, imágenes libres).
+      expect(fila.fotos.length).toBeGreaterThanOrEqual(2);
+      for (const foto of fila.fotos) {
+        expect(foto).toMatch(/^https:\/\//);
+      }
+
       const costo = Number(fila.costo_promedio);
       expect(costo).toBeGreaterThanOrEqual(0);
-      expect(costo).toBeLessThanOrEqual(400);
-      expect(fila.duracion_visita_min).toBeGreaterThan(0);
-      expect(fila.contacto.telefono).toBe('+520000000000');
-      expect(fila.contacto.whatsapp).toBe('+520000000000');
-    }
+      expect(costo).toBeLessThanOrEqual(3000);
+      expect(fila.duracion_visita_min).toBeGreaterThanOrEqual(15);
+      expect(fila.duracion_visita_min).toBeLessThanOrEqual(240);
 
-    // Horarios variados: al menos uno cierra domingo y al menos uno abre 24 h.
-    expect(
-      filas.some((fila) => (fila.horario.dom ?? []).length === 0),
-    ).toBe(true);
-    expect(
-      filas.some(
-        (fila) => fila.horario.dom?.[0]?.[0] === '00:00' && fila.horario.dom?.[0]?.[1] === '24:00',
-      ),
-    ).toBe(true);
-
-    // Las coordenadas son desplazamientos sintéticos del centroide de INEGI:
-    // cercanas (≤ 0.01°) pero nunca iguales al centroide.
-    for (const fila of filas) {
+      // Coordenadas aproximadas dentro del municipio (espiral alrededor del
+      // centroide oficial), nunca exactamente el centroide.
       const dLat = Math.abs(fila.lat - fila.centro_lat);
       const dLng = Math.abs(fila.lng - fila.centro_lng);
       expect(dLat).toBeGreaterThan(0);
       expect(dLng).toBeGreaterThan(0);
-      expect(dLat).toBeLessThanOrEqual(0.0100001);
-      expect(dLng).toBeLessThanOrEqual(0.0100001);
+      expect(dLat).toBeLessThanOrEqual(0.0300001);
+      expect(dLng).toBeLessThanOrEqual(0.0300001);
     }
+
+    // Horarios variados: al menos uno cierra domingo y al menos uno abre 24 h.
+    expect(filas.some((fila) => (fila.horario.dom ?? []).length === 0)).toBe(true);
+    expect(
+      filas.some(
+        (fila) =>
+          fila.horario.dom?.[0]?.[0] === '00:00' && fila.horario.dom?.[0]?.[1] === '24:00',
+      ),
+    ).toBe(true);
+    expect(filas.some((fila) => fila.destacado)).toBe(true);
   });
 });

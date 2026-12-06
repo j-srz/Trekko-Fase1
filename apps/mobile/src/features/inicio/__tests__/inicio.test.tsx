@@ -118,6 +118,20 @@ describe('pantalla Inicio (UI-01)', () => {
     expect(mockPush).toHaveBeenCalledWith('/directorio');
   });
 
+  it('no duplica accesos a itinerarios ni al mapa (UI-01-25)', async () => {
+    mockEstado = estadoBase({ pois: [FONDA], todos: [FONDA] });
+    await render(<PantallaInicio />);
+
+    expect(
+      screen.queryByRole('button', { name: cadenas.itinerarios.misItinerarios }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: cadenas.itinerarios.crear })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ver en el mapa' })).toBeNull();
+    expect(mockPush).not.toHaveBeenCalledWith('/itinerario');
+    expect(mockPush).not.toHaveBeenCalledWith('/itinerario/nuevo');
+    expect(mockPush).not.toHaveBeenCalledWith('/mapa');
+  });
+
   it('distingue el vacío por filtros y ofrece limpiarlos', async () => {
     const limpiarFiltros = jest.fn();
     mockEstado = estadoBase({ hayFiltrosActivos: true, limpiarFiltros });

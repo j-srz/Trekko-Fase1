@@ -5,16 +5,16 @@ import { dataSource } from '../data-source';
 import { leerMunicipiosCsv, sembrarMunicipios } from './municipios';
 import { CATEGORIAS_F1, sembrarCategorias } from './categorias';
 import { leerCredencialesAdmin, sembrarUsuarios } from './usuarios';
-import { POIS_DEMO, sembrarPoisDemo, type ResultadoPoisDemo } from './pois-demo';
+import { sembrarPois, type ResultadoPois } from './pois';
 import {
   sembrarRutasOriginals,
   type ResultadoRutasOriginals,
 } from './rutas-originals';
 
 /**
- * DB-03 — Semillas base de Fase 1.
+ * DB-03 — Semillas base de Fase 1 (catálogo ampliado, CAT-01).
  *
- * Orden: municipios (CSV de INEGI) → categorías → usuarios → POIs demo.
+ * Orden: municipios (CSV de INEGI) → categorías → usuarios → POIs → rutas.
  * Todo corre en una transacción: si algo falla no queda una carga a medias.
  *
  * Uso: `corepack pnpm --filter api seed:dev`
@@ -26,8 +26,8 @@ export interface ResumenSeed {
   categorias: number;
   admin: 'creado' | 'existente';
   sistema: 'creado' | 'existente';
-  poisDemo: ResultadoPoisDemo;
-  /** DB-04: rutas Trekko Originals sembradas sobre los POIs demo. */
+  pois: ResultadoPois;
+  /** DB-04: rutas Trekko Originals sembradas sobre el catálogo. */
   rutasOriginals: ResultadoRutasOriginals;
 }
 
@@ -46,17 +46,17 @@ export async function ejecutarSeed(ds: DataSource): Promise<ResumenSeed> {
   const credenciales = leerCredencialesAdmin();
   const municipios = leerMunicipiosCsv();
 
-  const { usuarios, poisDemo, rutasOriginals } = await ds.transaction(async (manager) => {
+  const { usuarios, pois, rutasOriginals } = await ds.transaction(async (manager) => {
     await sembrarMunicipios(manager, municipios);
     await sembrarCategorias(manager, CATEGORIAS_F1);
     const usuariosSembrados = await sembrarUsuarios(manager, credenciales);
-    const poisSembrados = await sembrarPoisDemo(manager, municipios, POIS_DEMO);
-    // DB-04: depende de los POIs demo y del usuario sistema.
+    const poisSembrados = await sembrarPois(manager, municipios);
+    // DB-04: depende del catálogo y del usuario sistema.
     const rutasSembradas = await sembrarRutasOriginals(manager);
 
     return {
       usuarios: usuariosSembrados,
-      poisDemo: poisSembrados,
+      pois: poisSembrados,
       rutasOriginals: rutasSembradas,
     };
   });
@@ -66,7 +66,7 @@ export async function ejecutarSeed(ds: DataSource): Promise<ResumenSeed> {
     categorias: CATEGORIAS_F1.length,
     admin: usuarios.admin,
     sistema: usuarios.sistema,
-    poisDemo,
+    pois,
     rutasOriginals,
   };
 }
@@ -82,8 +82,8 @@ async function principal(): Promise<void> {
         `  categorias: ${resumen.categorias}`,
         `  admin: ${resumen.admin}`,
         `  sistema: ${resumen.sistema}`,
-        `  POIs demo: ${resumen.poisDemo.total} ` +
-          `(insertados: ${resumen.poisDemo.insertados}, existentes: ${resumen.poisDemo.existentes})`,
+        `  POIs: ${resumen.pois.total} ` +
+          `(insertados: ${resumen.pois.insertados}, existentes: ${resumen.pois.existentes})`,
         `  Rutas Originals: ${resumen.rutasOriginals.total} ` +
           `(insertadas: ${resumen.rutasOriginals.insertadas}, existentes: ${resumen.rutasOriginals.existentes})`,
         '',

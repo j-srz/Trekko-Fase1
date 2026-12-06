@@ -46,7 +46,7 @@ export class PoiResumenDto implements PoiResumen {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ example: '[DEMO] Restaurante La Plaza' })
+  @ApiProperty({ example: 'Jardín de San Marcos' })
   nombre!: string;
 
   @ApiProperty({ type: CategoriaRefDto })

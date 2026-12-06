@@ -5,16 +5,16 @@ import { crearConfiguracion } from '../../config/configuration';
 import { CORREO_SISTEMA } from './usuarios';
 
 /**
- * DB-04 — Trekko Originals (§5 tarea 2).
+ * DB-04 — Trekko Originals (§5 tarea 2) con el catálogo ampliado (CAT-01).
  *
  * Dos rutas `tipo='original'`, `estado='publicada'`, autoría del usuario
- * `sistema`, 3 paradas cada una sobre POIs `[DEMO]` del MISMO municipio.
+ * `sistema`, 3 paradas cada una sobre lugares del MISMO municipio.
  * `costo_estimado` y `duracion_min` se calculan con la regla de BACK-04:
  * suma de costos de las paradas + traslados entre paradas consecutivas
  * (el traslado de ida desde el punto de partida no se cuenta).
  *
  * Idempotente: si ya existe una ruta del sistema con el mismo título, no se
- * toca (ni se recalculan sus paradas).
+ * tocan sus paradas; solo se actualiza la descripción.
  */
 
 /**
@@ -33,7 +33,7 @@ export interface RutaOriginalSeed {
   descripcion: string;
   /** Clave de `municipio` (DB-03: `aguascalientes`, `calvillo`, …). */
   municipioClave: string;
-  /** Nombres exactos de POIs `[DEMO]` del mismo municipio, en orden. */
+  /** Nombres exactos de POIs del mismo municipio, en orden. */
   paradas: readonly string[];
 }
 
@@ -44,31 +44,30 @@ export interface ResultadoRutasOriginals {
 }
 
 /**
- * Solo Aguascalientes y Calvillo tienen 3 POIs `[DEMO]` en el mismo municipio
- * (decisión DB04-02): la spec pide 2–3 rutas de 3–4 paradas, así que se
- * siembran dos rutas de tres paradas en lugar de inventar POIs.
+ * Rutas curadas con tres paradas reales del catálogo de cada municipio
+ * (Aguascalientes y Calvillo).
  */
 export const RUTAS_ORIGINALS: readonly RutaOriginalSeed[] = [
   {
     titulo: 'Trekko Originals: Centro de Aguascalientes',
     descripcion:
-      'Ruta curada para conocer el centro: comida regional, artesanías y descanso en el mismo barrio.',
+      'Ruta curada para conocer el centro: la Catedral, el Mercado Terán y el Jardín de San Marcos.',
     municipioClave: 'aguascalientes',
     paradas: [
-      '[DEMO] Restaurante La Plaza',
-      '[DEMO] Taller de Artesanías',
-      '[DEMO] Hotel Centro',
+      'Catedral de Aguascalientes',
+      'Mercado Terán',
+      'Jardín de San Marcos',
     ],
   },
   {
     titulo: 'Trekko Originals: Sabores de Calvillo',
     descripcion:
-      'Mirador, dulces típicos de guayaba y recorrido por una destilería ficticia, todo en Calvillo.',
+      'Parroquia, Museo de la Guayaba y la Presa de Malpaso: historia, dulces típicos y paisaje en Calvillo.',
     municipioClave: 'calvillo',
     paradas: [
-      '[DEMO] Mirador del Cristo',
-      '[DEMO] Dulcería La Guayaba',
-      '[DEMO] Ruta del Mezcal',
+      'Parroquia de Nuestra Señora de Guadalupe',
+      'Museo de la Guayaba',
+      'Presa de Malpaso',
     ],
   },
 ];
@@ -209,6 +208,15 @@ export async function sembrarRutasOriginals(
     );
 
     if (yaExiste.length > 0) {
+      // Las rutas ya sembradas conservan sus paradas, pero la descripción se
+      // actualiza para no dejar textos de la etapa demo.
+      const existenteId = yaExiste[0]?.id;
+      if (existenteId) {
+        await manager.query('UPDATE ruta SET descripcion = $2 WHERE id = $1', [
+          existenteId,
+          ruta.descripcion,
+        ]);
+      }
       existentes += 1;
       continue;
     }

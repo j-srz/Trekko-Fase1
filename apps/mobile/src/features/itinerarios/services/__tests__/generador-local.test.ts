@@ -58,6 +58,7 @@ function aPoiLocal(candidato: PoiCandidato): PoiLocalCandidato {
     id: candidato.id,
     nombre: candidato.nombre,
     categoriaSlug: candidato.categoriaSlug,
+    municipioId: fixture.prefs.municipioId,
     ubicacionLat: candidato.lat,
     ubicacionLng: candidato.lng,
     costoPromedio: candidato.costo,
@@ -164,6 +165,7 @@ describe('generador-local (FRONT-06)', () => {
         id: 'sin-horario',
         nombre: 'Sin horario',
         categoriaSlug: 'atractivo',
+        municipioId: 1,
         ubicacionLat: 21.88,
         ubicacionLng: -102.3,
         costoPromedio: 50,
@@ -175,6 +177,7 @@ describe('generador-local (FRONT-06)', () => {
         id: 'sin-duracion',
         nombre: 'Sin duración',
         categoriaSlug: 'atractivo',
+        municipioId: 1,
         ubicacionLat: 21.89,
         ubicacionLng: -102.31,
         costoPromedio: 50,
@@ -198,6 +201,48 @@ describe('generador-local (FRONT-06)', () => {
     expect(
       salida.propuesta.advertencias.map((item) => item.codigo),
     ).toContain('SIN_CANDIDATOS');
+  });
+
+  it('con 100 lugares por municipio solo usa el municipio elegido y no duplica paradas', () => {
+    const crearPoi = (municipioId: number, indice: number): PoiLocalCandidato => ({
+      id: `m${municipioId}-${indice}`,
+      nombre: `Lugar ${municipioId}-${indice}`,
+      categoriaSlug: 'atractivo',
+      municipioId,
+      ubicacionLat: 21.88 + (indice % 10) * 0.001,
+      ubicacionLng: -102.3 + Math.floor(indice / 10) * 0.001,
+      costoPromedio: indice % 5 === 0 ? 100 : 0,
+      puntuacionVisible: Number((4.9 - (indice % 10) * 0.1).toFixed(1)),
+      horarioJson: fixture.candidatos[0]?.horario ?? null,
+      duracionVisitaMin: 60,
+    });
+
+    const todos = [
+      ...Array.from({ length: 100 }, (_, indice) => crearPoi(1, indice)),
+      ...Array.from({ length: 100 }, (_, indice) => crearPoi(2, indice)),
+    ];
+
+    const salida = generarLocal({
+      parametros: parametros({
+        municipioId: 1,
+        duracionHoras: 10,
+        presupuestoMxn: 5000,
+      }),
+      pois: todos,
+      categorias: CATEGORIAS,
+      datosActualizadosA: null,
+      config: { ...fixture.config, factorRuta: 1 },
+    });
+
+    const ids = salida.propuesta.dias.flatMap((dia) =>
+      dia.paradas.map((parada) => parada.poiId),
+    );
+    expect(salida.candidatos).toBe(100);
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) {
+      expect(id.startsWith('m1-')).toBe(true);
+    }
   });
 
   it('usa la ruta como secuencia fija al generar desde E-19 offline', () => {

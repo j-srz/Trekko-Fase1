@@ -1334,3 +1334,31 @@
 ## Archivos afectados
 - `apps/mobile/src/shared/ui/{boton,banner}.tsx`, `app/(tabs)/{itinerario,perfil}.tsx`, `app/perfil/editar.tsx`, `app/informacion.tsx`, `app/itinerario/{nuevo.tsx,editar/[id].tsx}`, `app/{poi,ruta}/[id].tsx`, `src/core/auth/sesion.store.ts`, `src/core/i18n/es.ts`, `src/features/auth/**`, `src/features/itinerarios/**`, `apps/mobile/expo-env.d.ts`, pruebas del perfil y del hook.
 - `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-20…24), `MODIFICACIONES.md`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Limpieza de Inicio + catálogo ampliado + auditoría del generador (CAT-01…05).**
+
+## Qué se agregó o cambió
+- **Inicio/Directorio (UI-01-25):** se retiran «Mis itinerarios», «Crear itinerario» y «Ver en el mapa». La creación/gestión queda solo en la pestaña Itinerario; el mapa deja de tener entrada en la navegación principal. Se actualizaron `inicio.test.tsx` y `directorio.test.tsx` sin tocar los `testID` de Itinerario.
+- **Catálogo (CAT-01…04):** se elimina `pois-demo.ts` y se crea `apps/api/src/database/seeds/pois/` con `perfiles.ts` (datos locales por municipio), `generador.ts` (100 lugares deterministas por municipio) e `index.ts` (inserción idempotente por `nombre + municipio_id`, limpieza de legado `[DEMO]`). Total: **500 lugares** (Aguascalientes, Calvillo, Real de Asientos, San José de Gracia y Pabellón de Hidalgo), con fotos públicas de Picsum, coordenadas aproximadas, costos/duraciones/horarios y sin etiquetas demo.
+- **Rutas Originals:** ahora usan lugares del catálogo real (Catedral, Mercado Terán, Jardín de San Marcos; Parroquia de Calvillo, Museo de la Guayaba, Presa de Malpaso) y actualizan la descripción de rutas ya existentes.
+- **Generador (CAT-05):** se corrigió `generarLocal` para filtrar los POIs por `municipioId`; con el catálogo ampliado, un itinerario de un municipio podía mezclar lugares de otro. Se añadieron pruebas con 100 candidatos en el núcleo y 100+100 en el móvil, verificando que no se duplican paradas.
+- **Seed de desarrollo:** `seed:dev` aplicado sobre `trekko_dev` (497 nuevos + 3 existentes; 509 filas, 0 con `[DEMO]`, 0 sin fotos). La diferencia son los 12 registros legado saneados (no se borran por FKs de rutas/itinerarios).
+- **Pruebas:** `seeds-f1.e2e-spec.ts` ahora exige 100 por municipio, sin demo, con fotos y coordenadas ≤0.03°; limpia el catálogo en `afterAll` para no contaminar catálogo/radio.
+
+## Motivo
+- Instrucción del humano: limpiar la navegación de Inicio, sustituir el catálogo demo por ~100 lugares por municipio con fotos y auditar el generador con el catálogo ampliado.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✅ / `lint` ✅ / `test` ✅ **28 suites / 261 pruebas** + núcleo **3 suites / 18 pruebas**
+- `corepack pnpm --filter mobile typecheck` ✅ / `lint` ✅ / `test` ✅ **66 suites / 330 pruebas**
+- `seed:dev` sobre `trekko_dev`: 500 del catálogo + 12 legado saneados; `[DEMO]` = 0.
+- Fotos verificadas con `GET https://picsum.photos/seed/trekko-aguascalientes-0/800/600` → 200 `image/jpeg`.
+
+## Archivos afectados
+- `apps/api/src/database/seeds/pois/**` (nuevo), `seeds/index.ts`, `seeds/rutas-originals.ts`, `seeds/pois-demo.ts` (eliminado), `modules/catalogo/dto/poi-resumen.dto.ts`, `test/seeds-f1.e2e-spec.ts`.
+- `apps/mobile/app/(tabs)/{inicio,directorio}.tsx`, `src/features/inicio/components/RutasDestacadas.tsx`, `src/core/i18n/es.ts`, `src/features/itinerarios/services/generador-local.service.ts` y sus pruebas.
+- `packages/itinerario-core/__tests__/generar-itinerario.spec.ts`.
+- `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-25, CAT-01…05), `MODIFICACIONES.md`.
