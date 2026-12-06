@@ -2,7 +2,13 @@ import { cadenas, t, type ClaveCadena } from '../es';
 
 describe('i18n es', () => {
   it('ordena las pestañas como exige la spec', () => {
-    expect(Object.keys(cadenas.pestanas)).toEqual(['inicio', 'grupos', 'mapa', 'perfil']);
+    expect(Object.keys(cadenas.pestanas)).toEqual([
+      'inicio',
+      'directorio',
+      'itinerario',
+      'perfil',
+      'mapa',
+    ]);
   });
 
   it('resuelve claves anidadas', () => {

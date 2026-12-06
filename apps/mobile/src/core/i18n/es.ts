@@ -12,9 +12,15 @@ export const cadenas = {
   },
   pestanas: {
     inicio: 'Inicio',
-    grupos: 'Grupos',
+    directorio: 'Directorio',
+    itinerario: 'Itinerario',
+    perfil: 'Cuenta',
     mapa: 'Mapa',
-    perfil: 'Perfil',
+  },
+  directorio: {
+    subtitulo: 'Lugares, rutas y hospedajes para tu viaje',
+    opciones: 'opciones para explorar',
+    verMapa: 'Ver en el mapa',
   },
   inicio: {
     buscadorEtiqueta: 'Buscar lugares',
@@ -237,9 +243,6 @@ export const cadenas = {
         'Solo se muestran los lugares con duración conocida. Abre su ficha una vez con conexión.',
     },
   },
-  grupos: {
-    mensaje: 'Organiza viajes con otras personas y comparte el itinerario.',
-  },
   mapa: {
     mensaje: 'Explora el mapa y descubre qué hay a tu alrededor.',
     cargando: 'Cargando lugares…',
@@ -375,6 +378,9 @@ export const cadenas = {
     },
   },
   comun: {
+    volver: 'Volver',
+    paso: 'Paso',
+    de: 'de',
     cargando: 'Cargando…',
     reintentar: 'Reintentar',
     sinConexion: 'Sin conexión',

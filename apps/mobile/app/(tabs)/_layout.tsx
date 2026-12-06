@@ -11,13 +11,14 @@ export const unstable_settings = {
 };
 
 /**
- * Pestañas en el orden obligatorio (FRONT-01 §6): Inicio, Grupos, Mapa, Perfil.
- * Se exporta para poder verificar el orden en las pruebas sin montar el router.
+ * Pestañas del diseño UI-01 (Figma): Inicio, Directorio, Itinerario en la
+ * píldora y Cuenta (perfil) circular. El Mapa ya no es pestaña: se abre desde
+ * Inicio y Directorio (decisión UI-01-02). Se exporta para las pruebas.
  */
 export const PESTANAS = [
   { nombre: 'inicio', etiqueta: cadenas.pestanas.inicio, icono: 'home-outline' },
-  { nombre: 'grupos', etiqueta: cadenas.pestanas.grupos, icono: 'people-outline' },
-  { nombre: 'mapa', etiqueta: cadenas.pestanas.mapa, icono: 'map-outline' },
+  { nombre: 'directorio', etiqueta: cadenas.pestanas.directorio, icono: 'book-outline' },
+  { nombre: 'itinerario', etiqueta: cadenas.pestanas.itinerario, icono: 'map-outline' },
   { nombre: 'perfil', etiqueta: cadenas.pestanas.perfil, icono: 'person-outline' },
 ] as const;
 

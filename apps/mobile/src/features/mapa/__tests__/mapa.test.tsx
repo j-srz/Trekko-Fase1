@@ -76,7 +76,7 @@ jest.mock('@/features/mapa/hooks/usePoisCercanos', () => ({
   usePoisCercanos: () => mockMapa,
 }));
 
-import PantallaMapa from '../../../../app/(tabs)/mapa';
+import PantallaMapa from '../../../../app/mapa';
 
 describe('pantalla Mapa (FRONT-05)', () => {
   beforeEach(() => {
