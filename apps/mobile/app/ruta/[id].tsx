@@ -17,13 +17,15 @@ import {
 import { useRuta } from '@/features/itinerarios/hooks/useRutas';
 import {
   claveParadaRuta,
+  ICONOS,
   ROLES,
   TESTID,
   TIPO_BANNER,
   VARIANTE,
 } from '@/features/itinerarios/types';
+import { TONO_SIN_FOTO } from '@/features/catalogo/types';
 import { esFechaCalendario, fechaLocalHoy } from '@/features/itinerarios/validacion';
-import { Banner, Boton, Campo, Cargando, EstadoVacio, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Campo, Cargando, EstadoVacio, Pantalla, SinFoto, Tarjeta } from '@/shared/ui';
 
 /** Detalle de una ruta publicada y "Usar esta ruta" (FRONT-06 tarea 6). */
 export default function PantallaRuta() {
@@ -55,18 +57,11 @@ export default function PantallaRuta() {
     }
   };
 
-  // Barra de acción inferior (DESIGN.md §6.9): costo/duración + CTA fijo.
+  // Barra de acción fija (DESIGN.md §6.9, UI-01): «Usar esta ruta» y dos
+  // acciones sin contrato en Fase 1, deshabilitadas.
   const pie =
     ruta === null ? undefined : (
-      <View style={estilos.barra}>
-        <View style={estilos.barraDatos}>
-          <Text allowFontScaling style={estilos.costoTexto}>
-            {textoCostoRuta(ruta.costoEstimado)}
-          </Text>
-          <Text allowFontScaling style={estilos.duracionTexto}>
-            {textoDuracionRuta(ruta.duracionMin)}
-          </Text>
-        </View>
+      <View style={estilos.pie}>
         <Boton
           cargando={usando}
           etiqueta={
@@ -75,8 +70,29 @@ export default function PantallaRuta() {
           onPress={() => void onUsar()}
           testID={TESTID.rutaUsar}
         />
+        <View style={estilos.accionesSecundarias}>
+          {/* TODO: Conectar con DeepSeek - guardar la ruta sin crear itinerario: sin endpoint en Fase 1. */}
+          <Boton
+            deshabilitado
+            etiqueta={t('itinerarios.rutas.guardar')}
+            onPress={() => undefined}
+            testID={TESTID.rutaGuardar}
+            variante={VARIANTE.secundario}
+          />
+          {/* TODO: Conectar con DeepSeek - Iniciar ruta es el viaje activo (FRONT-10, Fase 2). */}
+          <Boton
+            deshabilitado
+            etiqueta={t('itinerarios.rutas.iniciar')}
+            onPress={() => undefined}
+            testID={TESTID.rutaIniciar}
+            variante={VARIANTE.secundario}
+          />
+        </View>
       </View>
     );
+
+  const etiquetaTipo =
+    ruta?.tipo === 'original' ? t('itinerarios.originalsTitulo') : t('itinerarios.rutas.comunitaria');
 
   return (
     <Pantalla conScroll pie={pie} titulo={t('itinerarios.rutas.titulo')}>
@@ -106,6 +122,7 @@ export default function PantallaRuta() {
         />
       ) : (
         <View style={estilos.contenido} testID={TESTID.rutaDetalle}>
+          <SinFoto alto={200} etiqueta={etiquetaTipo} icono={ICONOS.ruta} />
           <Text
             accessibilityRole={ROLES.encabezado}
             allowFontScaling
@@ -124,6 +141,33 @@ export default function PantallaRuta() {
               {textoAutorRuta(ruta.autor.nombre)}
             </Text>
           ) : null}
+
+          <View style={estilos.estadisticas}>
+            <View style={estilos.estadistica}>
+              <Text allowFontScaling style={estilos.estadisticaValor}>
+                {String(ruta.paradas.length)}
+              </Text>
+              <Text allowFontScaling style={estilos.meta}>
+                {t('itinerarios.rutas.destinos')}
+              </Text>
+            </View>
+            <View style={estilos.estadistica}>
+              <Text allowFontScaling style={estilos.estadisticaValor}>
+                {textoDuracionRuta(ruta.duracionMin)}
+              </Text>
+              <Text allowFontScaling style={estilos.meta}>
+                {t('itinerarios.rutas.enTotal')}
+              </Text>
+            </View>
+            <View style={estilos.estadistica}>
+              <Text allowFontScaling style={estilos.estadisticaValor}>
+                {textoCostoRuta(ruta.costoEstimado)}
+              </Text>
+              <Text allowFontScaling style={estilos.meta}>
+                {t('itinerarios.rutas.costo')}
+              </Text>
+            </View>
+          </View>
 
           <Text allowFontScaling style={estilos.meta}>
             {textoUsos(ruta.usos)}
@@ -174,6 +218,20 @@ export default function PantallaRuta() {
               </View>
             )}
           </View>
+
+          {/* TODO: Conectar con DeepSeek - mapa real de la ruta: requiere coordenadas por parada (no están en E-15). */}
+          <Tarjeta>
+            <Text allowFontScaling style={estilos.subtitulo}>
+              {t('itinerarios.rutas.mapaTitulo')}
+            </Text>
+            <SinFoto
+              alto={120}
+              etiqueta={t('itinerarios.rutas.mapaProximamente')}
+              icono={ICONOS.ruta}
+              redondeado={radio.tarjeta}
+              tono={TONO_SIN_FOTO}
+            />
+          </Tarjeta>
 
           {conectado === false ? (
             <Banner
@@ -266,23 +324,28 @@ const estilos = StyleSheet.create({
     color: colores.textoPrimario,
   },
   /** Barra de acción inferior fija (fuera del scroll). */
-  barra: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: espacio.md,
+  pie: {
+    gap: espacio.sm,
   },
-  barraDatos: {
-    flexShrink: 1,
+  accionesSecundarias: {
+    flexDirection: 'row',
+    gap: espacio.sm,
+  },
+  /** Estadísticas de la ruta: destinos, duración y costo (DESIGN.md §6.9). */
+  estadisticas: {
+    flexDirection: 'row',
+    gap: espacio.sm,
+    padding: espacio.md,
+    borderRadius: radio.tarjeta,
+    backgroundColor: colores.superficieSuave,
+  },
+  estadistica: {
+    flex: 1,
     gap: espacio.xs,
   },
-  costoTexto: {
+  estadisticaValor: {
     ...tipografia.subtitulo,
     fontWeight: '700',
-    color: colores.verdeAventuraTexto,
-  },
-  duracionTexto: {
-    ...tipografia.pie,
-    color: colores.textoSecundario,
+    color: colores.textoPrimario,
   },
 });

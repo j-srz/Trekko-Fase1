@@ -37,11 +37,12 @@ import {
   ROLES,
   TESTID,
   TIPO_BANNER,
+  TONO_SIN_FOTO,
   VARIANTE,
   iconoDeCategoria,
   type PoiVista,
 } from '@/features/catalogo/types';
-import { Banner, Boton, Cargando, EstadoVacio, Icono, Pantalla, SinFoto } from '@/shared/ui';
+import { Banner, Boton, Cargando, EstadoVacio, Icono, Insignia, Pantalla, SinFoto } from '@/shared/ui';
 
 function Seccion({ titulo, children }: PropsWithChildren<{ titulo: string }>) {
   return (
@@ -136,12 +137,18 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
       </View>
 
       <View style={estilos.cabecera}>
+        <Insignia etiqueta={poi.categoria.nombre} icono={iconoDeCategoria(poi.categoria.slug)} />
         <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.nombre}>
           {poi.nombre}
         </Text>
-        <Text allowFontScaling style={estilos.categoria}>
-          {poi.categoria.nombre}
-        </Text>
+        {direccion.length > 0 ? (
+          <View style={estilos.ubicacion}>
+            <Icono color={colores.textoSecundario} name={ICONOS.ubicacion} size={16} />
+            <Text allowFontScaling style={estilos.ubicacionTexto}>
+              {direccion}
+            </Text>
+          </View>
+        ) : null}
         <EstadoAbierto estado={estado} />
         <Text allowFontScaling style={estilos.resenas}>
           {textoResenas(poi.puntuacionVisible, poi.numResenas)}
@@ -217,11 +224,14 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         </Text>
       </Seccion>
 
-      <Seccion titulo={t('catalogo.direccion')}>
-        <Text allowFontScaling style={estilos.parrafo}>
-          {direccion.length > 0 ? direccion : t('catalogo.sinDireccion')}
-        </Text>
-      </Seccion>
+      {/* La dirección con datos ya aparece bajo el título (UI-01). */}
+      {direccion.length === 0 ? (
+        <Seccion titulo={t('catalogo.direccion')}>
+          <Text allowFontScaling style={estilos.parrafo}>
+            {t('catalogo.sinDireccion')}
+          </Text>
+        </Seccion>
+      ) : null}
 
       {poi.duracionVisitaMin !== null ? (
         <FilaDato
@@ -251,14 +261,36 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         </View>
       ) : null}
 
-      <BotonesContacto contacto={poi.contacto} enlaces={poi.enlaces} />
+      {/* TODO: Conectar con DeepSeek - «Agregado por» (autor del lugar): el contrato de E-10 y E-09 no expone el autor. */}
 
-      <Boton
-        etiqueta={t('catalogo.comoLlegar')}
+      {/* Tarjeta de ubicación (UI-01). La vista previa del mapa es decorativa:
+          un mapa estático de la ficha queda pendiente. */}
+      <Pressable
+        accessibilityHint={t('catalogo.comoLlegar')}
+        accessibilityLabel={t('catalogo.ubicacionMapa')}
+        accessibilityRole={ROLES.boton}
         onPress={() => void abrirMapa()}
+        style={({ pressed }) => [estilos.mapaTarjeta, pressed ? estilos.presionado : null]}
         testID={TESTID.fichaComoLlegar}
-        variante={VARIANTE.secundario}
-      />
+      >
+        {/* TODO: Conectar con DeepSeek - mapa estático del lugar (requiere snapshot o tiles). */}
+        <SinFoto
+          alto={120}
+          etiqueta={t('catalogo.mapaVistaPrevia')}
+          icono={ICONOS.mapa}
+          redondeado={radio.tarjeta}
+          tono={TONO_SIN_FOTO}
+        />
+        <View style={estilos.mapaTexto}>
+          <Text allowFontScaling style={estilos.seccionMapa}>
+            {t('catalogo.ubicacionMapa')}
+          </Text>
+          <Text allowFontScaling style={estilos.ubicacionTexto}>
+            {t('catalogo.comoLlegar')}
+          </Text>
+        </View>
+        <Icono color={colores.textoPrimario} name={ICONOS.siguiente} size={20} />
+      </Pressable>
 
       {errorMapa !== null ? (
         <Text allowFontScaling style={estilos.error} testID={TESTID.fichaErrorEnlace}>
@@ -282,8 +314,24 @@ export default function PantallaPoi() {
     ? t('comun.sinConexionDetalle')
     : t('catalogo.fichaNoEncontradaDetalle');
 
+  // Barra de acción fija (DESIGN.md §6.9): guardar y contacto directo (UI-01).
+  const pie =
+    poi === null ? undefined : (
+      <View style={estilos.pie}>
+        {/* TODO: Conectar con DeepSeek - guardar lugar en «Guardados»: sin endpoint en Fase 1. */}
+        <Boton
+          deshabilitado
+          etiqueta={t('catalogo.guardar')}
+          onPress={() => undefined}
+          testID={TESTID.fichaGuardar}
+          variante={VARIANTE.secundario}
+        />
+        <BotonesContacto contacto={poi.contacto} enlaces={poi.enlaces} />
+      </View>
+    );
+
   return (
-    <Pantalla conScroll>
+    <Pantalla conScroll pie={pie}>
       {poi === null ? (
         // Sin héroe que lo contenga, el "volver" se queda como botón de texto.
         <Boton
@@ -381,10 +429,37 @@ const estilos = StyleSheet.create({
     ...tipografia.titulo,
     color: colores.textoPrimario,
   },
-  /** *Eyebrow* de categoría en versalitas verdes (DESIGN.md §6.1). */
-  categoria: {
-    ...tipografia.etiqueta,
-    color: colores.verdeAventuraTexto,
+  ubicacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs,
+  },
+  ubicacionTexto: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+    flexShrink: 1,
+  },
+  seccionMapa: {
+    ...tipografia.cuerpo,
+    fontWeight: '700',
+    color: colores.textoPrimario,
+  },
+  /** Tarjeta de ubicación: vista previa, dirección y acción «Cómo llegar». */
+  mapaTarjeta: {
+    gap: espacio.sm,
+    padding: espacio.sm,
+    borderRadius: radio.tarjeta,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  mapaTexto: {
+    flex: 1,
+    gap: espacio.xs,
+  },
+  pie: {
+    gap: espacio.sm,
   },
   resenas: {
     ...tipografia.secundario,

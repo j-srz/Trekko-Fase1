@@ -130,7 +130,13 @@ export const ICONOS = {
   buscador: 'search-outline',
   /** Botón "volver" circular de la ficha (DESIGN.md §6.2). */
   volver: 'arrow-back-outline',
+  ubicacion: 'location-outline',
+  mapa: 'map-outline',
+  siguiente: 'chevron-forward',
 } as const;
+
+/** Tono del placeholder «sin foto» en tarjetas de ubicación (DESIGN.md §6.7). */
+export const TONO_SIN_FOTO = 'neutro' as const;
 
 /**
  * Icono por categoría para tarjetas y placeholders sin foto (DESIGN.md §6.7).
@@ -177,6 +183,7 @@ export const TESTID = {
   fichaErrorEnlace: 'poi-ficha-error-enlace',
   fichaCargando: 'poi-ficha-cargando',
   fichaVacia: 'poi-ficha-vacia',
+  fichaGuardar: 'poi-ficha-guardar',
 } as const;
 
 export function testIdCategoria(slug: string): string {
