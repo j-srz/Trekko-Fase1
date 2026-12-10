@@ -1735,3 +1735,45 @@
 - `docs/DECISIONES.md`, `MODIFICACIONES.md`
 ## Archivos adicionales justificados (fuera del listado literal del bloque)
 - `apps/api/test/anfitriones.e2e-spec.ts` y `apps/api/test/db-esquema-f1.e2e-spec.ts`: sus pruebas de reversibilidad invocan directamente el `down` de B1/B2 de forma aislada. Las FKs nuevas de B3 (`servicio.prestador_id`, subtipos → `ficha`) y el trigger de ciclos sobre `poi.lugar_padre_id` hacen que ese `down` falle si B3 sigue aplicada. Se añadió **solo** la reversión de B3 antes de la prueba y su reaplicación después; ninguna aserción cambió. Sin este ajuste las dos suites quedaban en rojo aunque el `down` real de TypeORM (que revierte B3 primero) sí es correcto.
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B4 (reputación, aportes y autoría de rutas).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796882000000-ReputacionYAportes.ts` (no se editó ninguna aplicada; la anterior es `1796881300000-ServiciosActividadesTarifas`):
+  - `criterio` (`id smallserial`, `slug` único, `nombre`, `activo`) sembrada con `precio`, `servicio`, `accesibilidad` y `facilidad_llegada` (D-08); `categoria_criterio` (PK `(categoria_id, criterio_id)`, `orden`) queda vacía hasta que las categorías sean jerárquicas.
+  - `check_in`: `id`, `usuario_id`, `ficha_id`, `ubicacion geometry(Point,4326)` nullable, `precision_m smallint`, `distancia_m integer`, `metodo text`, `op_id uuid UNIQUE`, `fecha timestamptz DEFAULT now()`, `sincronizado boolean`, `duracion_min smallint`; índices por usuario/fecha y ficha.
+  - `resena`: `id`, `usuario_id`, `ficha_id`, `check_in_id` UNIQUE (`ON DELETE CASCADE`), `calificacion` 1–5, `texto`, `origen` (`verificada`/`semilla`), `oculta`, `creado_en`, CHECK `origen='semilla' OR check_in_id IS NOT NULL`; `resena_criterio` (PK, valor 1–5) y `ficha_criterio_resumen` (promedio, n).
+  - `favorito` con PK `(usuario_id, ficha_id)` e índice por ficha.
+  - `duracion_observada` con PK `(ficha_id, fuente)`, CHECK de fuentes y p90 ≥ p50.
+  - `aporte`: `id`, `ficha_id`, `usuario_id`, `tipo text`, `texto`, `duracion_min`, `fotos text[]`, `estado` (`pendiente`/`aprobado`/`rechazado`, default `pendiente`), `creado_en`; índices por ficha, usuario y estado.
+  - `ruta`: `ruta_origen_id` (FK a `ruta`, `ON DELETE SET NULL`), `version integer DEFAULT 1` (CHECK ≥ 1), `es_derivada boolean DEFAULT false`, `atribucion text`, CHECK `es_derivada = false OR ruta_origen_id IS NOT NULL`; backfill explícito de las rutas existentes.
+  - Función `recalcular_calificacion(p_ficha_id uuid, p_c numeric DEFAULT NULL)`: `(v·R + 10·C) / (v + 10)` con redondeo a 2 decimales; `R`/`v` excluyen ocultas y semilla; `C` = promedio global de calificaciones visibles o 4.0. Única vía de `calificacion_ponderada`.
+  - Función `recalcular_duracion_observada(p_ficha_id uuid)` (p50/p90/n por fuente `aporte` y `check_in`), función de trigger compartida y triggers `trg_aporte_duracion` / `trg_check_in_duracion` (`AFTER INSERT OR UPDATE OR DELETE`).
+- Autoría de rutas en `modules/rutas`: `RutaRepository.derivar` (transacción: copia la ruta y sus paradas, sin tocar la original) y `RutasService.derivar` (visibilidad, atribución y `version_origen + 1`). Tipo `RutaDerivada` exportado por `modules/rutas/index.ts`. Sin endpoint (B5).
+- `modules/gamificacion`: función pura `puntuacionVisible` (Tabla 43), `redondear2`, `index.ts` y prueba unitaria; sin endpoints ni registro en `AppModule`.
+- Prueba nueva `apps/api/test/reputacion.e2e-spec.ts` (8 casos): origen de reseña (sin check-in, semilla, origen inválido), idempotencia de `op_id`, fórmula 4.17/4.40/3.54 con C = 4.0, favorito duplicado, duración observada (n/p50 al insertar, actualizar, rechazar y borrar aportes, más la fuente `check_in`) y derivación de ruta con atribución y estadísticas intactas.
+- No se tocaron seeds, móvil, admin, contratos, `poi`, `media`, `ruta_poi` ni `itinerario_parada`.
+
+## Motivo
+- Ejecutar solo OLA-2-B4 (esquema, fórmula, duración observada y autoría) sin adelantar la API/móvil/admin de B5 ni la Ola 3.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** (`db:migrate` no se ejecutó). Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` y las tablas de B4 **no existen** ahí. Sus migraciones aplicadas terminan en `PrestadorContacto`.
+- `trekko_test`: migración aplicada y probada. El ciclo completo `up → down → up` lo ejercitan `db-base.e2e-spec.ts` y `db-esquema-f1.e2e-spec.ts`; las pruebas de reversibilidad aislada revierten B4 antes de B2/B1 y lo reaplican después.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796882000000-ReputacionYAportes.ts` (nuevo)
+- `apps/api/src/modules/rutas/repositories/ruta.repository.ts`
+- `apps/api/src/modules/rutas/services/rutas.service.ts`
+- `apps/api/src/modules/rutas/index.ts`
+- `apps/api/src/modules/gamificacion/index.ts` (nuevo)
+- `apps/api/src/modules/gamificacion/services/calculador-reputacion.ts` (nuevo)
+- `apps/api/src/modules/gamificacion/services/__tests__/calculador-reputacion.spec.ts` (nuevo)
+- `apps/api/test/reputacion.e2e-spec.ts` (nuevo)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/test/db-esquema-f1.e2e-spec.ts`: su prueba de reversibilidad invoca el `down` de B2 de forma aislada. `check_in`, `resena`, `favorito`, `aporte`, `duracion_observada` y `criterio` dependen de `ficha`, así que ese `down` falla si B4 sigue aplicada. Se añadió **solo** `ReputacionYAportes.down` antes de B3/B2 y `ReputacionYAportes.up` después; ninguna aserción cambió.
+- `apps/api/test/anfitriones.e2e-spec.ts`: mismo patrón autorizado alrededor del `down` aislado de B1, para mantener ambas suites con el mismo encadenamiento de migraciones. Ninguna aserción cambió.

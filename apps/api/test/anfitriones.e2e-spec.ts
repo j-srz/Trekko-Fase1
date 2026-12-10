@@ -12,6 +12,7 @@ import {
 import { DataSource } from 'typeorm';
 import { ejecutarImportacion } from '../src/cli/import-pois.command';
 import { PrestadorContacto1796878184507 } from '../src/database/migrations/1796878184507-PrestadorContacto';
+import { ReputacionYAportes1796882000000 } from '../src/database/migrations/1796882000000-ReputacionYAportes';
 import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
 import {
   AnfitrionesService,
@@ -1157,10 +1158,14 @@ describe('BACK-05 — anfitriones', () => {
       // OLA-2-B3: `servicio.prestador_id` referencia `prestador`; se revierte
       // B3 primero para poder probar el `down` de B1 de forma aislada.
       const migracionB3 = new ServiciosActividadesTarifas1796881300000();
+      // OLA-2-B4: sus tablas dependen de `ficha`; se revierte antes y se
+      // reaplica al terminar para dejar el esquema completo.
+      const migracionB4 = new ReputacionYAportes1796882000000();
       const queryRunner = dataSource.createQueryRunner();
       await queryRunner.connect();
 
       try {
+        await migracionB4.down(queryRunner);
         await migracionB3.down(queryRunner);
         await migracion.down(queryRunner);
 
@@ -1180,6 +1185,7 @@ describe('BACK-05 — anfitriones', () => {
 
         await migracion.up(queryRunner);
         await migracionB3.up(queryRunner);
+        await migracionB4.up(queryRunner);
 
         const tablaRestaurada = await dataSource.query<
           Array<{ reg: string | null }>

@@ -1,6 +1,7 @@
 import { dataSource } from '../src/database/data-source';
 import { FichaYLugar1796880177477 } from '../src/database/migrations/1796880177477-FichaYLugar';
 import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
+import { ReputacionYAportes1796882000000 } from '../src/database/migrations/1796882000000-ReputacionYAportes';
 
 /**
  * DB-02 — esquema de Fase 1 (usuarios, catálogo, negocios y POIs).
@@ -782,10 +783,14 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
     // de `ficha` y `poi.lugar_padre_id`; se revierte B3 primero para probar el
     // `down` de B2 de forma aislada.
     const migracionB3 = new ServiciosActividadesTarifas1796881300000();
+    // OLA-2-B4: check-in, reseñas, favoritos, aportes y duración observada
+    // dependen de `ficha`; se revierte B4 antes de B2 y se reaplica al final.
+    const migracionB4 = new ReputacionYAportes1796882000000();
     const queryRunner = dataSource.createQueryRunner();
     await queryRunner.connect();
 
     try {
+      await migracionB4.down(queryRunner);
       await migracionB3.down(queryRunner);
       await migracion.down(queryRunner);
 
@@ -860,6 +865,7 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
 
       await migracion.up(queryRunner);
       await migracionB3.up(queryRunner);
+      await migracionB4.up(queryRunner);
 
       const fichaRestaurada = await dataSource.query<
         Array<{ id: string; tipo: string; estado: string }>

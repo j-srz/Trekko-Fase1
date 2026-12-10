@@ -4,7 +4,7 @@
  * eventos; nunca repositories, entities ni dto internos.
  */
 export { RutasModule } from './rutas.module';
-export { RutasService } from './services/rutas.service';
+export { RutasService, type RutaDerivada } from './services/rutas.service';
 export { ItinerariosService } from './services/itinerarios.service';
 export {
   ItinerarioSyncHandler,

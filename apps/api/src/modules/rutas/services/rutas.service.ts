@@ -70,6 +70,17 @@ function esUuid(valor: string): boolean {
   );
 }
 
+/** Resultado de una derivación (OLA-2-B4). El contrato HTTP llega en B5. */
+export interface RutaDerivada {
+  id: string;
+  rutaOrigenId: string;
+  version: number;
+  esDerivada: boolean;
+  atribucion: string;
+  titulo: string;
+  paradas: Array<{ poiId: string; orden: number; duracionVisitaMin: number }>;
+}
+
 /**
  * Ciclo de vida de rutas (E-16…E-19 y E-15). `estado_ruta` solo cambia aquí,
  * siempre en transacción (BACK-04 §7).
@@ -261,6 +272,54 @@ export class RutasService {
       );
     }
     return itinerario;
+  }
+
+  /**
+   * OLA-2-B4: deriva una ruta visible (publicada o del propio usuario) a una
+   * nueva ruta comunitaria en borrador, con `ruta_origen_id`, `version + 1`,
+   * `es_derivada` y atribución al autor original. Sin endpoint: B5 expone
+   * `POST /rutas/:id/derivar`.
+   */
+  async derivar(
+    id: string,
+    usuario: UsuarioAutenticado,
+    titulo?: string,
+  ): Promise<RutaDerivada> {
+    if (!esUuid(id)) {
+      throw noEncontrado();
+    }
+    const fila = await this.rutas.buscarPorId(id);
+    if (
+      !fila ||
+      (fila.estado !== EstadoRuta.Publicada && !esDueno(fila, usuario))
+    ) {
+      throw noEncontrado();
+    }
+
+    const atribucion = `Basada en la ruta "${fila.titulo}" de ${fila.autor_nombre}`;
+    const nueva = await this.rutas.derivar({
+      origenId: id,
+      autorId: usuario.id,
+      titulo: titulo?.trim() || fila.titulo,
+      atribucion,
+    });
+    if (!nueva) {
+      throw noEncontrado();
+    }
+
+    return {
+      id: nueva.id,
+      rutaOrigenId: id,
+      version: nueva.version,
+      esDerivada: nueva.es_derivada,
+      atribucion: nueva.atribucion ?? atribucion,
+      titulo: nueva.titulo,
+      paradas: nueva.paradas.map(({ poiId, orden, duracionVisitaMin }) => ({
+        poiId,
+        orden,
+        duracionVisitaMin,
+      })),
+    };
   }
 
   /** API pública para BACK-06/otros módulos. */

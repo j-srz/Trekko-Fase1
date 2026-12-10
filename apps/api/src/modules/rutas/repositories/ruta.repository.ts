@@ -26,6 +26,11 @@ export interface FilaRuta {
   publicada_en: Date | null;
   created_at: Date;
   updated_at: Date;
+  /** Autoría (OLA-2-B4): rutas existentes = versión 1, no derivadas. */
+  ruta_origen_id: string | null;
+  version: number;
+  es_derivada: boolean;
+  atribucion: string | null;
   paradas: FilaRutaParada[];
 }
 
@@ -53,6 +58,14 @@ export interface CambiosRuta {
   costoEstimado?: number;
   duracionMin?: number;
   paradas?: ParadaRutaDatos[];
+}
+
+/** OLA-2-B4: datos para crear una ruta derivada de otra. */
+export interface DatosDerivacion {
+  origenId: string;
+  autorId: string;
+  titulo: string;
+  atribucion: string;
 }
 
 export interface FiltrosRutas {
@@ -83,6 +96,10 @@ const SELECT_RUTA = `
     r.publicada_en,
     r.created_at,
     r.updated_at,
+    r.ruta_origen_id,
+    r.version,
+    r.es_derivada,
+    r.atribucion,
     COALESCE(
       json_agg(
         json_build_object(
@@ -162,6 +179,54 @@ export class RutaRepository {
       throw new Error('La ruta recién creada no se pudo releer.');
     }
     return fila;
+  }
+
+  /**
+   * OLA-2-B4: crea una ruta derivada con el mismo conjunto de paradas.
+   * No modifica la original: solo lee su versión y copia sus datos; `usos` y
+   * `guardados` de la nueva empiezan en cero. La original conserva los suyos.
+   */
+  async derivar(datos: DatosDerivacion): Promise<FilaRuta | null> {
+    const id = await this.dataSource.transaction(async (manager) => {
+      const creadas = await manager.query<Array<{ id: string }>>(
+        `
+          INSERT INTO ruta (
+            autor_id, tipo, estado, titulo, descripcion, municipio_id,
+            costo_estimado, duracion_min, usos, guardados,
+            ruta_origen_id, version, es_derivada, atribucion
+          )
+          SELECT
+            $1::uuid, 'comunitaria', 'borrador', $3, o.descripcion,
+            o.municipio_id, o.costo_estimado, o.duracion_min, 0, 0,
+            o.id, o.version + 1, true, $4
+          FROM ruta o
+          WHERE o.id = $2::uuid
+          RETURNING id
+        `,
+        [datos.autorId, datos.origenId, datos.titulo, datos.atribucion],
+      );
+      const nuevaId = creadas[0]?.id;
+      if (!nuevaId) {
+        return null;
+      }
+
+      await manager.query(
+        `
+          INSERT INTO ruta_poi (ruta_id, poi_id, ficha_id, orden, duracion_visita_min)
+          SELECT $1::uuid, rp.poi_id, rp.ficha_id, rp.orden, rp.duracion_visita_min
+          FROM ruta_poi rp
+          WHERE rp.ruta_id = $2::uuid
+        `,
+        [nuevaId, datos.origenId],
+      );
+
+      return nuevaId;
+    });
+
+    if (!id) {
+      return null;
+    }
+    return this.buscarPorId(id);
   }
 
   /** Ruta por id en cualquier estado (la visibilidad la decide el servicio). */
