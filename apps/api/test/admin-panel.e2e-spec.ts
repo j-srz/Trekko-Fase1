@@ -227,6 +227,23 @@ describe('WEB-01 — endpoints administrativos disponibles', () => {
       .send({ activo: true });
     expect(reactivar.status).toBe(200);
     expect(reactivar.body.activo).toBe(true);
+
+    const reales = await servidor
+      .get(`/admin/pois?esEjemplo=false&q=${encodeURIComponent(prefijo)}`)
+      .set('Authorization', admin.autorizacion);
+    expect(reales.status).toBe(200);
+    expect(reales.body.meta.total).toBe(1);
+    expect(reales.body.data[0]).toMatchObject({
+      id: poiId,
+      esEjemplo: false,
+    });
+    expect(typeof reales.body.data[0].destinoId).toBe('number');
+
+    const ejemplos = await servidor
+      .get(`/admin/pois?esEjemplo=true&q=${encodeURIComponent(prefijo)}`)
+      .set('Authorization', admin.autorizacion);
+    expect(ejemplos.status).toBe(200);
+    expect(ejemplos.body.meta.total).toBe(0);
   });
 
   it('lista solo itinerarios no eliminados con datos mínimos del propietario', async () => {

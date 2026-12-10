@@ -38,6 +38,8 @@ export interface FilaPoiResumen {
   categoria_slug: string;
   categoria_nombre: string;
   municipio_id: number;
+  destino_id: number;
+  es_ejemplo: boolean;
   lat: number;
   lng: number;
   costo_promedio: string;
@@ -45,7 +47,11 @@ export interface FilaPoiResumen {
   puntuacion_visible: string | null;
   num_resenas: number;
   imagen_url: string | null;
+  telefono: string | null;
+  whatsapp: string | null;
+  sitio_web: string | null;
   contacto: ContactoPoi;
+  negocio_contacto: ContactoPoi | null;
   horario: Horario;
   distancia_m?: number;
 }
@@ -102,6 +108,8 @@ export interface FilaPoiAdmin {
   categoria_slug: string;
   categoria_nombre: string;
   municipio_id: number;
+  destino_id: number;
+  es_ejemplo: boolean;
   lat: number;
   lng: number;
   costo_promedio: string;
@@ -119,6 +127,8 @@ export interface FiltrosPoiAdmin {
   page: number;
   limit: number;
   activo?: boolean;
+  esEjemplo?: boolean;
+  destinoId?: number;
   q?: string;
 }
 
@@ -133,6 +143,7 @@ export interface DatosPoiAdmin {
   descripcion: string | null;
   categoriaId: number;
   municipioId: number;
+  destinoId?: number;
   lat: number;
   lng: number;
   costoPromedio: number;
@@ -172,6 +183,8 @@ const COLUMNAS_RESUMEN = `
   p.id,
   p.nombre,
   p.municipio_id,
+  p.destino_id,
+  p.es_ejemplo,
   ST_Y(p.ubicacion) AS lat,
   ST_X(p.ubicacion) AS lng,
   p.costo_promedio,
@@ -179,7 +192,11 @@ const COLUMNAS_RESUMEN = `
   p.puntuacion_visible,
   p.num_resenas,
   p.fotos[1] AS imagen_url,
+  p.telefono,
+  p.whatsapp,
+  p.sitio_web,
   p.contacto,
+  n.contacto AS negocio_contacto,
   p.horario,
   c.id AS categoria_id,
   c.slug AS categoria_slug,
@@ -221,6 +238,7 @@ export class PoiRepository {
           ) AS distancia_m
         FROM poi p
         JOIN categoria c ON c.id = p.categoria_id
+        LEFT JOIN negocio n ON n.id = p.negocio_id
         WHERE p.activo = true
           AND ST_DWithin(
             p.ubicacion::geography,
@@ -311,6 +329,7 @@ export class PoiRepository {
           p.duracion_visita_min
         FROM poi p
         JOIN categoria c ON c.id = p.categoria_id
+        LEFT JOIN negocio n ON n.id = p.negocio_id
         ${where}
         ${orden}
         LIMIT $${parametrosPagina.length - 1} OFFSET $${parametrosPagina.length}
@@ -480,6 +499,7 @@ export class PoiRepository {
           ) AS distancia_m
         FROM poi p
         JOIN categoria c ON c.id = p.categoria_id
+        LEFT JOIN negocio n ON n.id = p.negocio_id
         WHERE p.activo = true
           AND p.id <> $1::uuid
           AND ST_DWithin(
@@ -546,12 +566,15 @@ export class PoiRepository {
       `
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion,
+          destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
           direccion, costo_promedio, duracion_visita_min, horario, contacto,
           negocio_id, activo
         )
         VALUES (
           $1, $2, $3::smallint, $4::smallint,
           ST_SetSRID(ST_MakePoint($6, $5), 4326),
+          COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+          false, $14, $15, $16,
           $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
         )
         RETURNING id
@@ -569,6 +592,10 @@ export class PoiRepository {
         JSON.stringify(datos.horario),
         JSON.stringify(datos.contacto),
         datos.negocioId,
+        datos.destinoId ?? null,
+        datos.contacto.telefono ?? null,
+        datos.contacto.whatsapp ?? null,
+        datos.contacto.sitioWeb ?? null,
       ],
     );
 
@@ -576,7 +603,12 @@ export class PoiRepository {
   }
 
   async listarAdmin(filtros: FiltrosPoiAdmin): Promise<ResultadoPoiAdmin> {
-    const parametros: unknown[] = [filtros.activo ?? null, filtros.q ?? null];
+    const parametros: unknown[] = [
+      filtros.activo ?? null,
+      filtros.q ?? null,
+      filtros.esEjemplo ?? null,
+      filtros.destinoId ?? null,
+    ];
     const where = `
       WHERE ($1::boolean IS NULL OR p.activo = $1)
         AND (
@@ -585,6 +617,8 @@ export class PoiRepository {
           OR c.nombre ILIKE '%' || $2 || '%'
           OR m.nombre ILIKE '%' || $2 || '%'
         )
+        AND ($3::boolean IS NULL OR p.es_ejemplo = $3)
+        AND ($4::smallint IS NULL OR p.destino_id = $4)
     `;
 
     const totales = await this.dataSource.query<Array<{ total: number }>>(
@@ -603,6 +637,8 @@ export class PoiRepository {
         SELECT
           p.id, p.nombre, p.descripcion,
           p.municipio_id,
+          p.destino_id,
+          p.es_ejemplo,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
           p.costo_promedio,
@@ -622,7 +658,7 @@ export class PoiRepository {
         JOIN municipio m ON m.id = p.municipio_id
         ${where}
         ORDER BY p.created_at DESC, p.id DESC
-        LIMIT $3 OFFSET $4
+        LIMIT $5 OFFSET $6
       `,
       [...parametros, filtros.limit, (filtros.page - 1) * filtros.limit],
     );
@@ -637,6 +673,8 @@ export class PoiRepository {
         SELECT
           p.id, p.nombre, p.descripcion,
           p.municipio_id,
+          p.destino_id,
+          p.es_ejemplo,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
           p.costo_promedio,
@@ -683,6 +721,9 @@ export class PoiRepository {
     if (cambios.municipioId !== undefined) {
       parametros.push(cambios.municipioId);
       asignaciones.push(`municipio_id = $${parametros.length}::smallint`);
+      asignaciones.push(
+        `destino_id = (SELECT id FROM destino WHERE municipio_id = $${parametros.length}::smallint ORDER BY id LIMIT 1)`,
+      );
     }
     if (cambios.lat !== undefined && cambios.lng !== undefined) {
       parametros.push(cambios.lat);
@@ -709,7 +750,11 @@ export class PoiRepository {
     }
     if (cambios.contacto !== undefined) {
       parametros.push(JSON.stringify(cambios.contacto));
-      asignaciones.push(`contacto = $${parametros.length}::jsonb`);
+      const indice = parametros.length;
+      asignaciones.push(`contacto = $${indice}::jsonb`);
+      asignaciones.push(`telefono = ($${indice}::jsonb)->>'telefono'`);
+      asignaciones.push(`whatsapp = ($${indice}::jsonb)->>'whatsapp'`);
+      asignaciones.push(`sitio_web = ($${indice}::jsonb)->>'sitioWeb'`);
     }
     if (cambios.direccion !== undefined) {
       parametros.push(cambios.direccion);
@@ -794,12 +839,15 @@ export class PoiRepository {
           `
             INSERT INTO poi (
               nombre, descripcion, categoria_id, municipio_id, ubicacion,
+              destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
               direccion, costo_promedio, duracion_visita_min, horario, contacto,
               negocio_id, activo
             )
             SELECT
               $1::varchar, $2::text, $3::smallint, $4::smallint,
               ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326),
+              COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+              false, $14::text, $15::text, $16::text,
               $7::text, $8::numeric, $9::smallint, $10::jsonb, $11::jsonb,
               $12::uuid, true
             WHERE NOT EXISTS (
@@ -826,6 +874,10 @@ export class PoiRepository {
             JSON.stringify(datos.horario),
             JSON.stringify(datos.contacto),
             datos.negocioId,
+            datos.destinoId ?? null,
+            datos.contacto.telefono ?? null,
+            datos.contacto.whatsapp ?? null,
+            datos.contacto.sitioWeb ?? null,
           ],
         );
 

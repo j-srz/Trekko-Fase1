@@ -139,6 +139,7 @@ export interface PoiAdmin {
   descripcion: string | null;
   categoria: { id: number; slug: string; nombre: string };
   municipioId: number;
+  destinoId: number;
   ubicacion: PuntoGeo;
   costoPromedio: number;
   duracionVisitaMin: number;
@@ -147,6 +148,8 @@ export interface PoiAdmin {
   direccion: string | null;
   negocioId: string | null;
   activo: boolean;
+  /** true = dato de demostración. */
+  esEjemplo: boolean;
   creadoEn: string;
   actualizadoEn: string;
 }

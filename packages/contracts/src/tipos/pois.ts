@@ -34,18 +34,25 @@ export interface EnlacesPoi {
   llamada?: string;
 }
 
+/** Origen del contacto mostrado en una ficha (OLA-1). */
+export type OrigenContactoPoi = 'lugar' | 'negocio';
+
 /** POI tal como aparece en listados, búsquedas y el mapa. */
 export interface PoiResumen {
   id: string;
   nombre: string;
   categoria: CategoriaRef;
   municipioId: number;
+  /** Destino turístico al que pertenece (OLA-1). */
+  destinoId: number;
   ubicacion: PuntoGeo;
   costoPromedio: number;
   /** Solo cuando la consulta se hace desde una ubicación. */
   distanciaM?: number;
   abiertoAhora: boolean | null;
   destacado: boolean;
+  /** true = dato sintético/de demostración; la UI lo marca. */
+  esEjemplo: boolean;
   puntuacionVisible: number | null;
   numResenas: number;
   /** Primera foto real; null si no hay portada. */
@@ -82,6 +89,8 @@ export interface PoiDetalle extends PoiResumen {
   direccion: string;
   horario: Horario;
   contacto: ContactoPoi;
+  /** De dónde salió el contacto mostrado; null si no hay ninguno. */
+  contactoOrigen: OrigenContactoPoi | null;
   fotos: string[];
   duracionVisitaMin: number;
   puntoSeguro: boolean;

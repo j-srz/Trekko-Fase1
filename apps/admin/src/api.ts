@@ -12,9 +12,11 @@ export interface PoiAdmin {
   nombre: string;
   categoria: { id: number; slug: string; nombre: string };
   municipioId: number;
+  destinoId: number;
   ubicacion: { lat: number; lng: number };
   costoPromedio: number;
   activo: boolean;
+  esEjemplo: boolean;
 }
 
 export interface ItinerarioAdmin {

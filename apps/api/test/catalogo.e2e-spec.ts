@@ -102,6 +102,8 @@ describe('BACK-03 — catálogo y POIs', () => {
   let poiExcepcion = '';
   let poiLejos = '';
   let poiInactivo = '';
+  let poiContactoNegocio = '';
+  let poiSinContacto = '';
 
   const baseDelta = new Date(Date.now() - 60_000).toISOString();
   const futuroDelta = new Date(Date.now() + 60 * 60_000).toISOString();
@@ -325,6 +327,34 @@ describe('BACK-03 — catálogo y POIs', () => {
       activo: false,
     });
 
+    poiContactoNegocio = await insertarPoi({
+      etiqueta: 'ContactoNegocio',
+      categoriaId,
+      dLat: 0.004,
+      dLng: -0.001,
+      costo: 500,
+      horario: TODO_EL_DIA,
+      contacto: {},
+      negocioId,
+      fotos: [],
+    });
+
+    poiSinContacto = await insertarPoi({
+      etiqueta: 'SinContacto',
+      categoriaId,
+      dLat: 0.0045,
+      dLng: 0.0005,
+      costo: 500,
+      horario: TODO_EL_DIA,
+      contacto: {},
+      fotos: [],
+    });
+
+    await dataSource.query(
+      'UPDATE negocio SET contacto = $2::jsonb WHERE id = $1::uuid',
+      [negocioId, JSON.stringify({ telefono: '+524491112233', whatsapp: '+524491112233' })],
+    );
+
     const registro = await servidor.post('/auth/register').send({
       nombre: 'Catálogo E2E',
       correo,
@@ -539,7 +569,7 @@ describe('BACK-03 — catálogo y POIs', () => {
       const cuerpo2 = segunda.body as RespuestaPaginada<PoiResumen>;
       expect(cuerpo1.data).toHaveLength(2);
       expect(cuerpo1.meta).toMatchObject({ page: 1, limit: 2 });
-      expect(cuerpo1.meta.total).toBe(5);
+      expect(cuerpo1.meta.total).toBe(7);
       expect(cuerpo1.data.map((poi) => poi.id)).not.toEqual(
         cuerpo2.data.map((poi) => poi.id),
       );
@@ -596,9 +626,13 @@ describe('BACK-03 — catálogo y POIs', () => {
         costoPromedio: 250,
         duracionVisitaMin: 90,
         puntoSeguro: true,
+        esEjemplo: false,
         negocio: { id: negocioId, nombre: `${prefijo} Negocio`, verificado: false },
         resenas: { total: 0, items: [] },
       });
+      expect(detalle.destinoId).toBeGreaterThan(0);
+      expect(detalle.puntuacionVisible).toBeNull();
+      expect(detalle.contactoOrigen).toBe('lugar');
       expect(detalle.descripcion).toContain('BACK-03');
       expect(detalle.direccion).toBe('Calle E2E Beta');
       expect(detalle.fotos).toEqual(['https://ejemplo.mx/foto.jpg']);
@@ -622,6 +656,63 @@ describe('BACK-03 — catálogo y POIs', () => {
 
       expect(respuesta.status).toBe(200);
       expect((respuesta.body as PoiDetalle).negocio).toBeNull();
+    });
+
+    it('hereda el contacto del negocio cuando el lugar no tiene (OLA-1)', async () => {
+      const respuesta = await servidor
+        .get(`/pois/${poiContactoNegocio}`)
+        .set('Authorization', autorizacion);
+
+      expect(respuesta.status).toBe(200);
+      const detalle = respuesta.body as PoiDetalle;
+      expect(detalle.contactoOrigen).toBe('negocio');
+      expect(detalle.contacto).toEqual({
+        telefono: '+524491112233',
+        whatsapp: '+524491112233',
+      });
+      expect(detalle.enlaces).toEqual({
+        whatsapp: 'https://wa.me/524491112233',
+        llamada: 'tel:+524491112233',
+      });
+    });
+
+    it('sin contacto no inventa enlaces ni origen (OLA-1)', async () => {
+      const respuesta = await servidor
+        .get(`/pois/${poiSinContacto}`)
+        .set('Authorization', autorizacion);
+
+      expect(respuesta.status).toBe(200);
+      const detalle = respuesta.body as PoiDetalle;
+      expect(detalle.contacto).toEqual({});
+      expect(detalle.contactoOrigen).toBeNull();
+      expect(detalle.enlaces).toEqual({});
+    });
+
+    it('usa las columnas de contacto antes que el JSON (OLA-1)', async () => {
+      await dataSource.query(
+        `
+          UPDATE poi
+          SET telefono = '+524495556677',
+              whatsapp = '+524495556677',
+              sitio_web = 'https://ejemplo.mx/lugar',
+              contacto = '{"telefono":"+520000000000"}'::jsonb
+          WHERE id = $1::uuid
+        `,
+        [poiAlfa],
+      );
+
+      const respuesta = await servidor
+        .get(`/pois/${poiAlfa}`)
+        .set('Authorization', autorizacion);
+      const detalle = respuesta.body as PoiDetalle;
+
+      expect(detalle.contactoOrigen).toBe('lugar');
+      expect(detalle.contacto).toEqual({
+        telefono: '+524495556677',
+        whatsapp: '+524495556677',
+        sitioWeb: 'https://ejemplo.mx/lugar',
+      });
+      expect(detalle.enlaces.llamada).toBe('tel:+524495556677');
     });
 
     it('responde 404 para inactivos, UUID válido inexistente y UUID inválido', async () => {
@@ -660,6 +751,10 @@ describe('BACK-03 — catálogo y POIs', () => {
       expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.horario).toEqual(
         LUNES_9_18,
       );
+      const alfa = cuerpo.data.find((poi) => poi.id === poiAlfa);
+      expect(alfa?.esEjemplo).toBe(false);
+      expect(alfa?.destinoId).toBeGreaterThan(0);
+      expect(alfa?.enlaces.llamada).toBe('tel:+524495556677');
     });
 
     it('con actualizadoDesde incluye inactivos y expone activo/actualizadoEn', async () => {

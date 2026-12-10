@@ -3,6 +3,7 @@ import type {
   ContactoPoi,
   Horario,
   NegocioRef,
+  OrigenContactoPoi,
   PoiDetalle,
   RangoHorario,
   ResenaPublica,
@@ -91,6 +92,13 @@ export class PoiDetalleDto extends PoiResumenDto implements PoiDetalle {
 
   @ApiProperty({ type: ContactoPoiDto })
   contacto!: ContactoPoiDto;
+
+  @ApiProperty({
+    enum: ['lugar', 'negocio'],
+    nullable: true,
+    description: 'Origen del contacto mostrado; null si no hay contacto.',
+  })
+  contactoOrigen!: OrigenContactoPoi | null;
 
   @ApiProperty({ type: [String], example: [] })
   fotos!: string[];
