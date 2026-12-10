@@ -68,11 +68,35 @@ describe('FormularioItinerario (asistente UI-01)', () => {
     expect(screen.getByTestId(testIdCategoria('atractivo'))).toBeOnTheScreen();
   });
 
+  it('paso 2: activa la preferencia de ambiente', async () => {
+    const { props } = await renderFormulario({ paso: PASO.intereses });
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: cadenas.itinerarios.wizard.intereses.aireLibre,
+      }),
+    );
+    expect(props.onCambiar).toHaveBeenCalledWith({ ambiente: 'aire_libre' });
+  });
+
   it('paso 3: muestra el presupuesto y las opciones de hospedaje', async () => {
     await renderFormulario({ paso: PASO.logistica });
 
     expect(screen.getByTestId(TESTID.presupuesto)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: cadenas.itinerarios.formulario.incluirHospedaje })).toBeOnTheScreen();
+  });
+
+  it('paso 3: permite elegir transporte público', async () => {
+    const { props } = await renderFormulario({ paso: PASO.logistica });
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: cadenas.itinerarios.wizard.logistica.transporte,
+      }),
+    );
+    expect(props.onCambiar).toHaveBeenCalledWith({
+      medioTransporte: 'publico',
+    });
   });
 
   it('paso 4: deshabilita el botón mientras genera', async () => {

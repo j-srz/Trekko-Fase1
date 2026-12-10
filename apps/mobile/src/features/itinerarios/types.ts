@@ -7,7 +7,9 @@
 import type {
   CategoriaPublica,
   DesgloseCostos,
+  AmbienteItinerario,
   ItinerarioPropuesta,
+  MedioTransporteItinerario,
   MunicipioPublico,
   ParametrosItinerario,
 } from '@trekko/contracts';
@@ -33,6 +35,8 @@ export interface ValoresFormulario {
   duracionHoras: string;
   presupuestoMxn: string;
   intereses: string[];
+  ambiente: AmbienteItinerario;
+  medioTransporte: MedioTransporteItinerario;
   incluirHospedaje: boolean;
   permitirDividirDias: boolean;
 }
@@ -54,6 +58,18 @@ export const PASO = {
 } as const;
 
 export const TOTAL_PASOS = 4;
+
+export const AMBIENTE = {
+  combinado: 'combinado',
+  aireLibre: 'aire_libre',
+  bajoTecho: 'bajo_techo',
+} as const;
+
+export const MEDIO_TRANSPORTE = {
+  auto: 'auto',
+  publico: 'publico',
+  aPie: 'a_pie',
+} as const;
 
 /** Campos que se revisan en cada paso, para mostrar sus errores en el resumen. */
 export const CAMPOS_POR_PASO: Record<number, CampoFormulario[]> = {

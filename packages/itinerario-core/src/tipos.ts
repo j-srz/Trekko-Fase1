@@ -1,6 +1,8 @@
 import type {
   Horario,
+  AmbienteItinerario,
   ItinerarioPropuesta,
+  MedioTransporteItinerario,
   ParametrosItinerario,
   TipoGastoCategoria,
 } from '@trekko/contracts';
@@ -45,6 +47,8 @@ export interface PreferenciasItinerario {
   horaInicio: string;
   incluirHospedaje: boolean;
   permitirDividirDias: boolean;
+  ambiente?: AmbienteItinerario;
+  medioTransporte?: MedioTransporteItinerario;
 }
 
 export interface PesosItinerario {

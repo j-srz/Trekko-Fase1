@@ -137,7 +137,7 @@ describe('generador-local (FRONT-06)', () => {
     );
   });
 
-  it('devuelve sugerencias cuando el presupuesto es bajo', () => {
+  it('respeta el presupuesto cuando los POIs locales son demasiado caros', () => {
     const caro: PoiLocalCandidato = {
       ...(POIS[0] as PoiLocalCandidato),
       id: 'caro',
@@ -152,11 +152,12 @@ describe('generador-local (FRONT-06)', () => {
       config: { ...fixture.config, factorRuta: 1 },
     });
 
-    expect(salida.propuesta.dentroDePresupuesto).toBe(false);
-    expect(salida.propuesta.sugerencias.length).toBeGreaterThan(0);
+    expect(salida.propuesta.dentroDePresupuesto).toBe(true);
+    expect(salida.propuesta.costoTotalMxn).toBeLessThanOrEqual(10);
+    expect(salida.propuesta.dias.flatMap((dia) => dia.paradas)).toHaveLength(0);
     expect(
       salida.propuesta.advertencias.map((item) => item.codigo),
-    ).toContain('PRESUPUESTO_EXCEDIDO');
+    ).toContain('PRESUPUESTO_LIMITADO');
   });
 
   it('descarta POIs sin horario o duración y no inventa valores', () => {

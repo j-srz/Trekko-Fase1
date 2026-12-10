@@ -415,8 +415,8 @@
         "mensaje": "2 POI(s) cerrados en la fecha se omitieron."
       },
       {
-        "codigo": "DURACION_EXCEDIDA",
-        "mensaje": "El itinerario no cabe en la duración solicitada y se recortaron paradas."
+        "codigo": "DURACION_LIMITADA",
+        "mensaje": "Se omitieron paradas para que la duración total no supere el límite."
       }
     ],
     "sugerencias": [],

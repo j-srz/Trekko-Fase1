@@ -15,6 +15,8 @@ export const VALORES_INICIALES: ValoresFormulario = {
   duracionHoras: '4',
   presupuestoMxn: '1000',
   intereses: [],
+  ambiente: 'combinado',
+  medioTransporte: 'auto',
   incluirHospedaje: false,
   permitirDividirDias: false,
 };
@@ -99,6 +101,8 @@ export function construirParametros(
     duracionHoras: duracion,
     presupuestoMxn: presupuesto,
     intereses: valores.intereses.filter((slug) => slug.length > 0),
+    ambiente: valores.ambiente,
+    medioTransporte: valores.medioTransporte,
     incluirHospedaje: valores.incluirHospedaje,
     permitirDividirDias: valores.permitirDividirDias,
     horaInicio: HORA_INICIO_POR_DEFECTO,

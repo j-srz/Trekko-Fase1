@@ -66,6 +66,9 @@ export function ResultadoItinerario({
       ? textoAvisoLocal(propuesta.datosActualizadosA, candidatos, omitidos)
       : null;
   const totalParadas = propuesta.dias.reduce((suma, dia) => suma + dia.paradas.length, 0);
+  const hayTraslados = propuesta.dias.some((dia) =>
+    dia.paradas.some((parada) => parada.traslado !== null),
+  );
 
   return (
     <View
@@ -133,6 +136,12 @@ export function ResultadoItinerario({
           </Text>
         </View>
       </View>
+
+      {hayTraslados ? (
+        <Text allowFontScaling style={estilos.ayuda}>
+          {t('itinerarios.resultado.estimacionTraslados')}
+        </Text>
+      ) : null}
 
       <View style={estilos.presupuesto}>
         <Icono

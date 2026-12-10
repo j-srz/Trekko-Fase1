@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CatalogoModule } from '../catalogo';
+import { AdminItinerariosController } from './controllers/admin-itinerarios.controller';
 import { ItinerariosController } from './controllers/itinerarios.controller';
 import { RutasController } from './controllers/rutas.controller';
 import { ItinerarioParada } from './entities/itinerario-parada.entity';
@@ -25,7 +26,11 @@ import { ItinerarioSyncHandler } from './sync/itinerario.sync-handler';
     TypeOrmModule.forFeature([Ruta, RutaPoi, Itinerario, ItinerarioParada]),
     CatalogoModule,
   ],
-  controllers: [RutasController, ItinerariosController],
+  controllers: [
+    RutasController,
+    ItinerariosController,
+    AdminItinerariosController,
+  ],
   providers: [
     RutaRepository,
     ItinerarioRepository,

@@ -55,14 +55,40 @@ function redondearDos(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 
-function duracionViajeMin(metros: number, config: ConfigItinerario): number {
-  return ((metros / 1000) / config.velocidadKmh) * 60;
+function velocidadTrasladoKmh(
+  medioTransporte: PreferenciasItinerario['medioTransporte'],
+  config: ConfigItinerario,
+): number {
+  switch (medioTransporte) {
+    case 'publico':
+      return 20;
+    case 'a_pie':
+      return 4.5;
+    case 'auto':
+    default:
+      return config.velocidadKmh;
+  }
+}
+
+function duracionViajeMin(
+  metros: number,
+  medioTransporte: PreferenciasItinerario['medioTransporte'],
+  config: ConfigItinerario,
+): number {
+  return ((metros / 1000) / velocidadTrasladoKmh(medioTransporte, config)) * 60;
 }
 
 function costoViajeCentavos(
   metros: number,
+  medioTransporte: PreferenciasItinerario['medioTransporte'],
   config: ConfigItinerario,
 ): number {
+  if (medioTransporte === 'publico') {
+    return 1200;
+  }
+  if (medioTransporte === 'a_pie') {
+    return 0;
+  }
   return Math.round((metros / 1000) * config.tarifaKm * 100);
 }
 
@@ -123,7 +149,11 @@ function construirDia(
           ) *
           1000 *
           config.factorRuta;
-        const minutos = duracionViajeMin(metros, config);
+        const minutos = duracionViajeMin(
+          metros,
+          prefs.medioTransporte,
+          config,
+        );
         const llegada = finActual + minutos;
         return {
           candidato,
@@ -176,11 +206,13 @@ function construirDiaSecuencia(
   fecha: string,
   prefs: PreferenciasItinerario,
   config: ConfigItinerario,
+  limiteDuracionMin: number,
 ): ParadaPlanificada[] {
   const inicio = minutosDeHora(prefs.horaInicio) ?? 9 * 60;
   const resultado: ParadaPlanificada[] = [];
   let anterior: ParadaPlanificada | null = null;
   let finAnterior = inicio;
+  let duracionAcumulada = 0;
 
   for (const parada of secuencia) {
     if (!abreEnFecha(parada.candidato.horario, fecha)) {
@@ -197,10 +229,19 @@ function construirDiaSecuencia(
         ) *
         1000 *
         config.factorRuta;
-      minutos = duracionViajeMin(metros, config);
+      minutos = duracionViajeMin(
+        metros,
+        prefs.medioTransporte,
+        config,
+      );
     }
 
     const llegada = finAnterior + minutos;
+    const duracionParada =
+      parada.candidato.duracionVisitaMin + minutos;
+    if (duracionAcumulada + duracionParada > limiteDuracionMin) {
+      continue;
+    }
     if (
       !cabeVisita(
         parada.candidato.horario,
@@ -221,6 +262,7 @@ function construirDiaSecuencia(
     resultado.push(nueva);
     anterior = nueva;
     finAnterior = llegada + parada.candidato.duracionVisitaMin;
+    duracionAcumulada += duracionParada;
   }
 
   return resultado;
@@ -229,6 +271,7 @@ function construirDiaSecuencia(
 function calcularTotales(
   paradas: readonly ParadaPlanificada[],
   config: ConfigItinerario,
+  medioTransporte: PreferenciasItinerario['medioTransporte'],
 ): Totales {
   const desgloseCentavos: Required<DesgloseCostos> = {
     accesos: 0,
@@ -240,7 +283,8 @@ function calcularTotales(
 
   let costoCentavos = 0;
   let duracion = 0;
-  let kmTotales = 0;
+  let kilometrosTraslado = 0;
+  let cantidadTramos = 0;
 
   for (const parada of paradas) {
     const costo = aCentavos(parada.candidato.costo);
@@ -273,11 +317,17 @@ function calcularTotales(
     }
 
     if (parada.trasladoMetros !== null) {
-      kmTotales += parada.trasladoMetros / 1000;
+      kilometrosTraslado += parada.trasladoMetros / 1000;
+      cantidadTramos += 1;
     }
   }
 
-  const trasladosCentavos = Math.round(kmTotales * config.tarifaKm * 100);
+  const trasladosCentavos =
+    medioTransporte === 'publico'
+      ? cantidadTramos * 1200
+      : medioTransporte === 'a_pie'
+        ? 0
+        : Math.round(kilometrosTraslado * config.tarifaKm * 100);
   desgloseCentavos.traslados = trasladosCentavos;
   costoCentavos += trasladosCentavos;
 
@@ -292,6 +342,7 @@ function aParadaContrato(
   parada: ParadaPlanificada,
   indice: number,
   config: ConfigItinerario,
+  medioTransporte: PreferenciasItinerario['medioTransporte'],
 ): Parada {
   const metros = parada.trasladoMetros;
   return {
@@ -308,7 +359,9 @@ function aParadaContrato(
         : {
             km: redondearDos(metros / 1000),
             min: Math.round(parada.trasladoMinExacto),
-            costoMxn: aPesos(costoViajeCentavos(metros, config)),
+            costoMxn: aPesos(
+              costoViajeCentavos(metros, medioTransporte, config),
+            ),
           },
   };
 }
@@ -344,21 +397,47 @@ function sugerencia(
   return poiId === undefined ? { tipo, mensaje } : { tipo, mensaje, poiId };
 }
 
+function coincideAmbiente(
+  categoriaSlug: string,
+  ambiente: PreferenciasItinerario['ambiente'],
+): boolean {
+  if (!ambiente || ambiente === 'combinado') {
+    return true;
+  }
+
+  const aireLibre = categoriaSlug === 'aventura';
+  const bajoTecho = ['restaurante', 'hospedaje', 'artesania'].includes(
+    categoriaSlug,
+  );
+  const ambiguo = !aireLibre && !bajoTecho;
+  return ambiguo || (ambiente === 'aire_libre' ? aireLibre : bajoTecho);
+}
+
+function parametrosDeSalida(
+  prefs: PreferenciasItinerario,
+): ItinerarioPropuestaNucleo['parametros'] {
+  return {
+    municipioId: prefs.municipioId,
+    fecha: prefs.fecha,
+    duracionHoras: prefs.duracionMin / 60,
+    presupuestoMxn: prefs.presupuestoMxn,
+    intereses: [...prefs.intereses],
+    incluirHospedaje: prefs.incluirHospedaje,
+    permitirDividirDias: prefs.permitirDividirDias,
+    horaInicio: prefs.horaInicio,
+    ...(prefs.ambiente === undefined ? {} : { ambiente: prefs.ambiente }),
+    ...(prefs.medioTransporte === undefined
+      ? {}
+      : { medioTransporte: prefs.medioTransporte }),
+  };
+}
+
 function resultadoVacio(
   prefs: PreferenciasItinerario,
   advertencias: AdvertenciaItinerario[],
 ): ItinerarioPropuestaNucleo {
   return {
-    parametros: {
-      municipioId: prefs.municipioId,
-      fecha: prefs.fecha,
-      duracionHoras: prefs.duracionMin / 60,
-      presupuestoMxn: prefs.presupuestoMxn,
-      intereses: [...prefs.intereses],
-      incluirHospedaje: prefs.incluirHospedaje,
-      permitirDividirDias: prefs.permitirDividirDias,
-      horaInicio: prefs.horaInicio,
-    },
+    parametros: parametrosDeSalida(prefs),
     dias: [],
     costoTotalMxn: 0,
     duracionTotalMin: 0,
@@ -391,6 +470,7 @@ export function generarItinerario(
       Number.isFinite(candidato.lat) &&
       Number.isFinite(candidato.lng) &&
       Number.isFinite(candidato.costo) &&
+      candidato.costo >= 0 &&
       candidato.duracionVisitaMin > 0,
   );
 
@@ -398,7 +478,8 @@ export function generarItinerario(
   const actividades = candidatos.filter(
     (candidato) =>
       candidato.tipoGasto !== 'hospedaje' &&
-      (intereses.length === 0 || intereses.includes(candidato.categoriaSlug)),
+      (intereses.length === 0 || intereses.includes(candidato.categoriaSlug)) &&
+      coincideAmbiente(candidato.categoriaSlug, prefs.ambiente),
   );
 
   const cerrados = actividades.filter(
@@ -451,12 +532,38 @@ export function generarItinerario(
 
   let paradas = construir(seleccion);
   seleccion = new Set(paradas.map((parada) => parada.candidato.id));
-  let totales = calcularTotales(paradas, config);
+  let totales = calcularTotales(
+    paradas,
+    config,
+    prefs.medioTransporte,
+  );
   const limitePresupuesto = aCentavos(prefs.presupuestoMxn);
+  let presupuestoLimitado = totales.costoCentavos > limitePresupuesto;
+  const advertencias: AdvertenciaItinerario[] = [];
+  const sugerencias: SugerenciaItinerario[] = [];
+
+  if (cerrados.length > 0) {
+    advertencias.push(
+      advertencia(
+        'POI_CERRADO_OMITIDO',
+        `${cerrados.length} POI(s) cerrados en la fecha se omitieron.`,
+      ),
+    );
+  }
+
+  if (paradas.length === 0) {
+    advertencias.push(
+      advertencia(
+        'SIN_CANDIDATOS',
+        'No hay POIs disponibles que se ajusten al ambiente, los intereses y la fecha elegidos.',
+      ),
+    );
+    return resultadoVacio(prefs, advertencias);
+  }
 
   // Paso 5: ajuste de presupuesto por sustitución o eliminación.
   let iteraciones = 0;
-  const maxIteraciones = abiertos.length + paradas.length + 10;
+  const maxIteraciones = abiertos.length * 2 + 10;
   while (
     totales.costoCentavos > limitePresupuesto &&
     paradas.length > 0 &&
@@ -492,7 +599,11 @@ export function generarItinerario(
       prueba.delete(peor.candidato.id);
       prueba.add(sustituta.id);
       const paradasPrueba = construir(prueba);
-      const totalesPrueba = calcularTotales(paradasPrueba, config);
+      const totalesPrueba = calcularTotales(
+        paradasPrueba,
+        config,
+        prefs.medioTransporte,
+      );
       if (totalesPrueba.costoCentavos < totales.costoCentavos) {
         seleccion = new Set(
           paradasPrueba.map((parada) => parada.candidato.id),
@@ -508,15 +619,15 @@ export function generarItinerario(
       continue;
     }
 
-    if (paradas.length <= 1) {
-      break;
-    }
-
     const sinPeor = new Set(seleccion);
     sinPeor.delete(peor.candidato.id);
     const paradasSinPeor = construir(sinPeor);
-    const totalesSinPeor = calcularTotales(paradasSinPeor, config);
-    if (totalesSinPeor.costoCentavos >= totales.costoCentavos) {
+    const totalesSinPeor = calcularTotales(
+      paradasSinPeor,
+      config,
+      prefs.medioTransporte,
+    );
+    if (paradasSinPeor.length === paradas.length) {
       break;
     }
     seleccion = new Set(paradasSinPeor.map((parada) => parada.candidato.id));
@@ -524,109 +635,143 @@ export function generarItinerario(
     totales = totalesSinPeor;
   }
 
-  let dias: DiaPlanificado[] = [
-    { dia: 1, fecha: prefs.fecha, paradas },
-  ];
-  const advertencias: AdvertenciaItinerario[] = [];
-  const sugerencias: SugerenciaItinerario[] = [];
-
-  if (cerrados.length > 0) {
-    advertencias.push(
-      advertencia(
-        'POI_CERRADO_OMITIDO',
-        `${cerrados.length} POI(s) cerrados en la fecha se omitieron.`,
-      ),
-    );
+  if (totales.costoCentavos > limitePresupuesto) {
+    presupuestoLimitado = true;
+    paradas = [];
+    seleccion.clear();
   }
 
-  // Paso 6: ajuste de duración o división en dos días.
-  if (totales.duracionMin > prefs.duracionMin && paradas.length > 0) {
-    if (!prefs.permitirDividirDias) {
-      let iteracionDuracion = 0;
-      while (
-        totales.duracionMin > prefs.duracionMin &&
-        paradas.length > 0 &&
-        iteracionDuracion <= abiertos.length + 2
-      ) {
-        iteracionDuracion += 1;
-        const peor = ordenarPeorPrimero(paradas)[0];
-        if (!peor) {
-          break;
-        }
-        const sinPeor = new Set(paradas.map((parada) => parada.candidato.id));
-        sinPeor.delete(peor.candidato.id);
-        const nuevas = construir(sinPeor);
-        const nuevosTotales = calcularTotales(nuevas, config);
-        if (
-          nuevas.length === paradas.length ||
-          nuevosTotales.duracionMin >= totales.duracionMin
-        ) {
-          break;
-        }
-        paradas = nuevas;
-        totales = nuevosTotales;
-      }
-      dias = [{ ...dias[0], paradas }];
-      advertencias.push(
-        advertencia(
-          'DURACION_EXCEDIDA',
-          'El itinerario no cabe en la duración solicitada y se recortaron paradas.',
-        ),
-      );
-    } else {
-      const dia1: ParadaPlanificada[] = [];
-      let restantes: ParadaPlanificada[] = [];
-      let acumulado = 0;
-      for (let indice = 0; indice < paradas.length; indice += 1) {
-        const parada = paradas[indice];
-        const aporte =
-          parada.candidato.duracionVisitaMin +
-          (indice === 0 ? 0 : parada.trasladoMinExacto);
-        if (acumulado + aporte <= prefs.duracionMin) {
-          acumulado += aporte;
-          dia1.push(parada);
-        } else {
-          restantes = paradas.slice(indice);
-          break;
-        }
-      }
+  if (paradas.length === 0) {
+    advertencias.push(
+      advertencia(
+        'PRESUPUESTO_LIMITADO',
+        'El presupuesto no alcanza para una combinación de paradas y traslados.',
+      ),
+    );
+    return resultadoVacio(prefs, advertencias);
+  }
 
-      if (restantes.length > 0) {
-        const fechaDia2 = fechaSiguiente(prefs.fecha);
-        const dia2 = construirDiaSecuencia(
-          restantes,
-          fechaDia2,
-          prefs,
-          config,
-        );
+  let dias: DiaPlanificado[];
+
+  // Paso 6: la duración limita el total de todas las jornadas.
+  const paradasConPresupuesto = paradas;
+  const limitarUnDia = (): ParadaPlanificada[] => {
+    let resultado = [...paradasConPresupuesto];
+    let total = calcularTotales(resultado, config, prefs.medioTransporte);
+    let intentosDuracion = 0;
+    while (
+      total.duracionMin > prefs.duracionMin &&
+      resultado.length > 0 &&
+      intentosDuracion < abiertos.length + 1
+    ) {
+      intentosDuracion += 1;
+      const peor = ordenarPeorPrimero(resultado)[0];
+      if (!peor) {
+        break;
+      }
+      const ids = new Set(
+        resultado.map((parada) => parada.candidato.id),
+      );
+      ids.delete(peor.candidato.id);
+      resultado = construir(ids);
+      total = calcularTotales(resultado, config, prefs.medioTransporte);
+    }
+    return resultado;
+  };
+
+  const paradasUnDia = limitarUnDia();
+  const totalesUnDia = calcularTotales(
+    paradasUnDia,
+    config,
+    prefs.medioTransporte,
+  );
+  paradas = paradasUnDia;
+  totales = totalesUnDia;
+  dias = [{ dia: 1, fecha: prefs.fecha, paradas }];
+
+  const maxDia1 = Math.floor(prefs.duracionMin / 2);
+  const maxDia2 = Math.ceil(prefs.duracionMin / 2);
+  if (
+    prefs.permitirDividirDias &&
+    calcularTotales(
+      paradasConPresupuesto,
+      config,
+      prefs.medioTransporte,
+    ).duracionMin > maxDia1
+  ) {
+    let prefijoDia1: ParadaPlanificada[] = [];
+    let restantes: ParadaPlanificada[] = [];
+    let acumuladoDia1 = 0;
+    for (let indice = 0; indice < paradasConPresupuesto.length; indice += 1) {
+      const parada = paradasConPresupuesto[indice];
+      const aporte =
+        parada.candidato.duracionVisitaMin +
+        (indice === 0 ? 0 : parada.trasladoMinExacto);
+      if (acumuladoDia1 + aporte > maxDia1) {
+        restantes = paradasConPresupuesto.slice(indice);
+        break;
+      }
+      acumuladoDia1 += aporte;
+      prefijoDia1.push(parada);
+    }
+
+    if (restantes.length > 0) {
+      const fechaDia2 = fechaSiguiente(prefs.fecha);
+      prefijoDia1 = construirDiaSecuencia(
+        prefijoDia1,
+        prefs.fecha,
+        prefs,
+        config,
+        maxDia1,
+      );
+      const dia2 = construirDiaSecuencia(
+        restantes,
+        fechaDia2,
+        prefs,
+        config,
+        maxDia2,
+      );
+      const paradasDosDias = [...prefijoDia1, ...dia2];
+      const totalesDosDias = calcularTotales(
+        paradasDosDias,
+        config,
+        prefs.medioTransporte,
+      );
+      if (
+        prefijoDia1.length > 0 &&
+        dia2.length > 0 &&
+        totalesDosDias.duracionMin <= prefs.duracionMin &&
+        paradasDosDias.length >= paradasUnDia.length
+      ) {
         dias = [
-          { dia: 1, fecha: prefs.fecha, paradas: dia1 },
+          { dia: 1, fecha: prefs.fecha, paradas: prefijoDia1 },
           { dia: 2, fecha: fechaDia2, paradas: dia2 },
         ];
-        paradas = [...dia1, ...dia2];
-        totales = calcularTotales(paradas, config);
-        if (dia2.length > 0) {
-          sugerencias.push(
-            sugerencia(
-              'DIVIDIR_DOS_DIAS',
-              'El itinerario se dividió en dos días para respetar la duración solicitada.',
-            ),
-          );
-        }
-        if (dia2.length < restantes.length) {
-          advertencias.push(
-            advertencia(
-              'DURACION_EXCEDIDA',
-              'Algunas paradas no caben en el segundo día y se omitieron.',
-            ),
-          );
-        }
+        paradas = paradasDosDias;
+        totales = totalesDosDias;
+        sugerencias.push(
+          sugerencia(
+            'DIVIDIR_DOS_DIAS',
+            'El itinerario se repartió en dos jornadas equilibradas dentro de la duración total.',
+          ),
+        );
       }
     }
   }
 
+  if (paradas.length < paradasConPresupuesto.length) {
+    advertencias.push(
+      advertencia(
+        'DURACION_LIMITADA',
+        'Se omitieron paradas para que la duración total no supere el límite.',
+      ),
+    );
+  }
+
   // Paso 7: hospedaje (máximo un POI, una noche).
   const necesitaHospedaje = prefs.incluirHospedaje || dias.length > 1;
+  let hospedajeOmitidoPorPresupuesto = false;
+  let hospedajeAgregado = false;
   if (necesitaHospedaje && dias[0] && dias[0].paradas.length > 0) {
     const fechaHospedaje = dias[0].fecha;
     const hospedajes = candidatos
@@ -666,7 +811,11 @@ export function generarItinerario(
           ) *
           1000 *
           config.factorRuta;
-        const minutos = duracionViajeMin(metros, config);
+        const minutos = duracionViajeMin(
+          metros,
+          prefs.medioTransporte,
+          config,
+        );
         const llegada = finUltima + minutos;
         if (
           !cabeVisita(
@@ -687,11 +836,17 @@ export function generarItinerario(
           trasladoMinExacto: minutos,
         };
         const paradasConHospedaje = [...dias[0].paradas, paradaHospedaje];
+        const todasLasParadasConHospedaje = [
+          ...paradasConHospedaje,
+          ...dias.slice(1).flatMap((dia) => dia.paradas),
+        ];
         const totalesConHospedaje = calcularTotales(
-          paradasConHospedaje,
+          todasLasParadasConHospedaje,
           config,
+          prefs.medioTransporte,
         );
         if (totalesConHospedaje.costoCentavos > limitePresupuesto) {
+          hospedajeOmitidoPorPresupuesto = true;
           continue;
         }
 
@@ -699,46 +854,49 @@ export function generarItinerario(
           { ...dias[0], paradas: paradasConHospedaje },
           ...dias.slice(1),
         ];
-        paradas = [...paradasConHospedaje, ...dias.slice(1).flatMap((dia) => dia.paradas)];
-        totales = calcularTotales(paradas, config);
+        paradas = todasLasParadasConHospedaje;
+        totales = calcularTotales(
+          paradas,
+          config,
+          prefs.medioTransporte,
+        );
+        hospedajeAgregado = true;
         break;
       }
     }
   }
 
-  // Paso 8: sin paradas tras los ajustes.
-  if (paradas.length === 0) {
+  if (hospedajeOmitidoPorPresupuesto && !hospedajeAgregado) {
+    presupuestoLimitado = true;
+  }
+
+  if (presupuestoLimitado) {
     advertencias.push(
       advertencia(
-        'SIN_CANDIDATOS',
-        'No hay POIs disponibles para los intereses y la fecha elegidos.',
+        'PRESUPUESTO_LIMITADO',
+        'Se ajustaron u omitieron paradas para no superar el presupuesto.',
       ),
     );
+  }
+
+  // Paso 8: sin paradas tras los ajustes.
+  if (paradas.length === 0) {
     return resultadoVacio(prefs, advertencias);
   }
 
-  const dentroDePresupuesto = totales.costoCentavos <= limitePresupuesto;
-  if (!dentroDePresupuesto) {
+  if (
+    totales.costoCentavos > limitePresupuesto ||
+    totales.duracionMin > prefs.duracionMin
+  ) {
     advertencias.push(
       advertencia(
-        'PRESUPUESTO_EXCEDIDO',
-        'El itinerario supera el presupuesto solicitado.',
+        totales.costoCentavos > limitePresupuesto
+          ? 'PRESUPUESTO_LIMITADO'
+          : 'DURACION_LIMITADA',
+        'No fue posible ajustar el itinerario dentro de los límites solicitados.',
       ),
     );
-    const alternativa = abiertos
-      .filter(
-        (candidato) =>
-          !paradas.some((parada) => parada.candidato.id === candidato.id) &&
-          candidato.tipoGasto !== 'hospedaje',
-      )
-      .sort((a, b) => aCentavos(a.costo) - aCentavos(b.costo))[0];
-    sugerencias.push(
-      sugerencia(
-        'ALTERNATIVA_ECONOMICA',
-        'Prueba con una alternativa más económica.',
-        alternativa?.id,
-      ),
-    );
+    return resultadoVacio(prefs, advertencias);
   }
 
   const desglose: DesgloseCostos = {
@@ -750,27 +908,23 @@ export function generarItinerario(
   };
 
   return {
-    parametros: {
-      municipioId: prefs.municipioId,
-      fecha: prefs.fecha,
-      duracionHoras: prefs.duracionMin / 60,
-      presupuestoMxn: prefs.presupuestoMxn,
-      intereses: [...prefs.intereses],
-      incluirHospedaje: prefs.incluirHospedaje,
-      permitirDividirDias: prefs.permitirDividirDias,
-      horaInicio: prefs.horaInicio,
-    },
+    parametros: parametrosDeSalida(prefs),
     dias: dias.map((dia) => ({
       dia: dia.dia,
       fecha: dia.fecha,
       paradas: dia.paradas.map((parada, indice) =>
-        aParadaContrato(parada, indice, config),
+        aParadaContrato(
+          parada,
+          indice,
+          config,
+          prefs.medioTransporte,
+        ),
       ),
     })),
     costoTotalMxn: aPesos(totales.costoCentavos),
     duracionTotalMin: totales.duracionMin,
     desglose,
-    dentroDePresupuesto,
+    dentroDePresupuesto: true,
     advertencias,
     sugerencias,
   };

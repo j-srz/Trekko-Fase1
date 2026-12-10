@@ -5,11 +5,13 @@ import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { Boton, Campo, Chip, Tarjeta } from '@/shared/ui';
 
 import {
+  AMBIENTE,
   CAMPOS_POR_PASO,
+  MEDIO_TRANSPORTE,
   PASO,
   ROLES,
   REGION_VIVA,
@@ -69,8 +71,20 @@ function resumenIntereses(valores: ValoresFormulario, categorias: CategoriaPubli
 }
 
 function resumenLogistica(valores: ValoresFormulario): string {
+  const ambiente =
+    valores.ambiente === 'aire_libre'
+      ? t('itinerarios.wizard.intereses.aireLibre')
+      : valores.ambiente === 'bajo_techo'
+        ? t('itinerarios.wizard.intereses.bajoTecho')
+        : t('itinerarios.wizard.intereses.combinado');
+  const transporte =
+    valores.medioTransporte === 'publico'
+      ? t('itinerarios.wizard.logistica.transporte')
+      : valores.medioTransporte === 'a_pie'
+        ? t('itinerarios.wizard.logistica.aPie')
+        : t('itinerarios.wizard.logistica.auto');
   const hospedaje = valores.incluirHospedaje ? t('itinerarios.formulario.incluirHospedaje') : '—';
-  return `${valores.presupuestoMxn || '—'} ${t('itinerarios.unidades.pesos')} · ${hospedaje}`;
+  return `${valores.presupuestoMxn || '—'} ${t('itinerarios.unidades.pesos')} · ${ambiente} · ${transporte} · ${hospedaje}`;
 }
 
 /** Tarjeta de sección con título, opcional ayuda y contenido. */
@@ -87,30 +101,6 @@ function Bloque({ titulo, ayuda, children }: PropsWithChildren<{ titulo: string;
       ) : null}
       {children}
     </Tarjeta>
-  );
-}
-
-/**
- * Opción visual sin contrato en Fase 1 (UI-01-07): se muestra deshabilitada y
- * no envía ningún parámetro al generador.
- */
-function OpcionPendiente({ etiqueta }: { etiqueta: string }) {
-  return <Chip deshabilitado etiqueta={etiqueta} />;
-}
-
-/** Fila de una opción de movilidad pendiente de contrato (UI-01-07). */
-function FilaPendiente({ titulo, detalle }: { titulo: string; detalle: string }) {
-  return (
-    <View accessibilityState={{ disabled: true }} style={estilos.filaPendiente}>
-      <View style={estilos.filaTexto}>
-        <Text allowFontScaling style={estilos.opcionTitulo}>
-          {titulo}
-        </Text>
-        <Text allowFontScaling style={estilos.ayuda}>
-          {detalle}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -163,8 +153,8 @@ function FilaResumen({
 
 /**
  * Asistente de E-12 (UI-01): cuatro pasos sobre los mismos campos y validaciones.
- * Viaje (municipio, fecha, duración) · Intereses · Logística (presupuesto,
- * hospedaje, dividir días) · Resumen con «Generar itinerario».
+ * Viaje (municipio, fecha, duración)  * intereses · Logística (ambiente, transporte, presupuesto, hospedaje,
+ * dividir días) · Resumen con «Generar itinerario».
  */
 export function FormularioItinerario({
   valores,
@@ -181,6 +171,14 @@ export function FormularioItinerario({
   onIrAPaso,
   onGenerar,
 }: Props) {
+  const ayudaTransporte =
+    valores.medioTransporte === 'publico'
+      ? t('itinerarios.wizard.logistica.transporteDetalle')
+      : valores.medioTransporte === 'a_pie'
+        ? t('itinerarios.wizard.logistica.aPieDetalle')
+        : t('itinerarios.wizard.logistica.autoDetalle');
+  const ayudaTransporteCompleta = `${ayudaTransporte} ${t('itinerarios.wizard.logistica.ayudaTransporte')}`;
+
   useAnuncioAccesible(
     catalogosVacios
       ? t('itinerarios.validacion.catalogoVacio')
@@ -271,14 +269,6 @@ export function FormularioItinerario({
             valor={valores.duracionHoras}
           />
 
-          {/* Ritmo: E-12 y `itinerario-core` aún no reciben este campo
-              (UI-01-07). Se muestra deshabilitado, no se envía. */}
-          <View style={estilos.seccion}>
-            <Text allowFontScaling style={estilos.etiqueta}>
-              {t('itinerarios.wizard.viaje.ritmo')}
-            </Text>
-            <OpcionPendiente etiqueta={t('itinerarios.wizard.viaje.ritmoEquilibrado')} />
-          </View>
         </Bloque>
 
         <Text allowFontScaling style={estilos.ayuda}>
@@ -316,13 +306,26 @@ export function FormularioItinerario({
           </View>
         </Bloque>
 
-        {/* Entorno de actividades: sin campo en el contrato de E-12
-            (UI-01-07). Se muestra deshabilitado, no se envía. */}
-        <Bloque titulo={t('itinerarios.wizard.intereses.entorno')}>
+        <Bloque
+          ayuda={t('itinerarios.wizard.intereses.ayudaAmbiente')}
+          titulo={t('itinerarios.wizard.intereses.entorno')}
+        >
           <View style={estilos.chipsEnvueltos}>
-            <OpcionPendiente etiqueta={t('itinerarios.wizard.intereses.combinado')} />
-            <OpcionPendiente etiqueta={t('itinerarios.wizard.intereses.aireLibre')} />
-            <OpcionPendiente etiqueta={t('itinerarios.wizard.intereses.bajoTecho')} />
+            <Chip
+              etiqueta={t('itinerarios.wizard.intereses.combinado')}
+              onPress={() => onCambiar({ ambiente: AMBIENTE.combinado })}
+              seleccionado={valores.ambiente === AMBIENTE.combinado}
+            />
+            <Chip
+              etiqueta={t('itinerarios.wizard.intereses.aireLibre')}
+              onPress={() => onCambiar({ ambiente: AMBIENTE.aireLibre })}
+              seleccionado={valores.ambiente === AMBIENTE.aireLibre}
+            />
+            <Chip
+              etiqueta={t('itinerarios.wizard.intereses.bajoTecho')}
+              onPress={() => onCambiar({ ambiente: AMBIENTE.bajoTecho })}
+              seleccionado={valores.ambiente === AMBIENTE.bajoTecho}
+            />
           </View>
         </Bloque>
 
@@ -339,21 +342,27 @@ export function FormularioItinerario({
     return (
       <View style={estilos.contenedor} testID={TESTID.formulario}>
         {cabecera}
-        {/* Medio de transporte: E-12 no recibe este dato (UI-01-07).
-            Se muestra deshabilitado, no se envía. */}
-        <Bloque titulo={t('itinerarios.wizard.logistica.mover')}>
-          <FilaPendiente
-            detalle={t('itinerarios.wizard.logistica.autoDetalle')}
-            titulo={t('itinerarios.wizard.logistica.auto')}
-          />
-          <FilaPendiente
-            detalle={t('itinerarios.wizard.logistica.transporteDetalle')}
-            titulo={t('itinerarios.wizard.logistica.transporte')}
-          />
-          <FilaPendiente
-            detalle={t('itinerarios.wizard.logistica.aPieDetalle')}
-            titulo={t('itinerarios.wizard.logistica.aPie')}
-          />
+        <Bloque
+          ayuda={ayudaTransporteCompleta}
+          titulo={t('itinerarios.wizard.logistica.mover')}
+        >
+          <View style={estilos.chipsEnvueltos}>
+            <Chip
+              etiqueta={t('itinerarios.wizard.logistica.auto')}
+              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.auto })}
+              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.auto}
+            />
+            <Chip
+              etiqueta={t('itinerarios.wizard.logistica.transporte')}
+              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.publico })}
+              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.publico}
+            />
+            <Chip
+              etiqueta={t('itinerarios.wizard.logistica.aPie')}
+              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.aPie })}
+              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.aPie}
+            />
+          </View>
         </Bloque>
 
         <Bloque titulo={t('itinerarios.wizard.logistica.presupuesto')}>
@@ -485,22 +494,6 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: espacio.xs,
-  },
-  filaPendiente: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: espacio.md,
-    borderRadius: radio.boton,
-    backgroundColor: colores.superficieSuave,
-  },
-  filaTexto: {
-    flex: 1,
-    gap: espacio.xs,
-  },
-  opcionTitulo: {
-    ...tipografia.cuerpo,
-    fontWeight: '600',
-    color: colores.textoPrimario,
   },
   resumen: {
     gap: espacio.xs,

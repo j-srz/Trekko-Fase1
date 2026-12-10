@@ -16,6 +16,7 @@ import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
 import type { GestorTransaccional } from '../../../common/sync/sync-handler.interface';
 import { esFechaCalendario } from '../../../common/utils/fechas';
 import { CatalogoService } from '../../catalogo';
+import type { AdminItinerario } from '../dto/admin-itinerario.dto';
 import type { CopiarRutaDto } from '../dto/copiar-ruta.dto';
 import type { GenerarItinerarioDto } from '../dto/generar-itinerario.dto';
 import type { GuardarItinerarioDto } from '../dto/guardar-itinerario.dto';
@@ -150,6 +151,34 @@ export class ItinerariosService {
       limit,
     );
     return respuestaPaginada(filas.map(aGuardado), { page, limit, total });
+  }
+
+  async listarAdmin(
+    page: number,
+    limit: number,
+  ): Promise<RespuestaPaginada<AdminItinerario>> {
+    const { filas, total } = await this.itinerarios.listarAdmin(page, limit);
+    return respuestaPaginada(
+      filas.map((fila) => ({
+        id: fila.id,
+        titulo: fila.titulo,
+        propietario: {
+          id: fila.usuario_id,
+          nombre: fila.propietario_nombre,
+          correo: fila.propietario_correo,
+        },
+        fechaViaje: fila.fecha_viaje,
+        municipio: {
+          id: fila.municipio_id,
+          nombre: fila.municipio_nombre,
+        },
+        costoTotalMxn: Number(fila.costo_total),
+        duracionTotalMin: fila.duracion_total_min,
+        dias: fila.dias,
+        creadoEn: new Date(fila.created_at).toISOString(),
+      })),
+      { page, limit, total },
+    );
   }
 
   /** E-14: un itinerario ajeno o inexistente responde 404. */

@@ -117,6 +117,8 @@ export class ItinerarioGenerator {
         horaInicio: dto.horaInicio ?? '09:00',
         incluirHospedaje,
         permitirDividirDias,
+        ambiente: dto.ambiente,
+        medioTransporte: dto.medioTransporte,
       },
       candidatos: candidatos.map((candidato) => ({
         id: candidato.id,

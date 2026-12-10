@@ -37,6 +37,26 @@ export interface ResultadoListadoItinerarios {
   total: number;
 }
 
+export interface FilaItinerarioAdmin {
+  id: string;
+  titulo: string | null;
+  usuario_id: string;
+  propietario_nombre: string;
+  propietario_correo: string;
+  fecha_viaje: string;
+  municipio_id: number;
+  municipio_nombre: string;
+  costo_total: string;
+  duracion_total_min: number;
+  dias: number;
+  created_at: Date;
+}
+
+export interface ResultadoListadoItinerariosAdmin {
+  filas: FilaItinerarioAdmin[];
+  total: number;
+}
+
 const COLUMNAS = `
   i.id,
   i.titulo,
@@ -215,6 +235,38 @@ export class ItinerarioRepository {
       [usuarioId, limit, (page - 1) * limit],
     );
 
+    return { filas, total: totales[0]?.total ?? 0 };
+  }
+
+  async listarAdmin(
+    page: number,
+    limit: number,
+  ): Promise<ResultadoListadoItinerariosAdmin> {
+    const totales = await this.dataSource.query<Array<{ total: number }>>(
+      'SELECT count(*)::int AS total FROM itinerario WHERE deleted_at IS NULL',
+    );
+    const filas = await this.dataSource.query<FilaItinerarioAdmin[]>(
+      `
+        SELECT
+          i.id, i.titulo, i.usuario_id,
+          u.nombre AS propietario_nombre,
+          u.correo AS propietario_correo,
+          i.fecha_viaje::text AS fecha_viaje,
+          i.municipio_id,
+          m.nombre AS municipio_nombre,
+          i.costo_total,
+          i.duracion_total_min,
+          jsonb_array_length(i.parametros->'dias')::int AS dias,
+          i.created_at
+        FROM itinerario i
+        JOIN usuario u ON u.id = i.usuario_id
+        JOIN municipio m ON m.id = i.municipio_id
+        WHERE i.deleted_at IS NULL
+        ORDER BY i.created_at DESC, i.id DESC
+        LIMIT $1 OFFSET $2
+      `,
+      [limit, (page - 1) * limit],
+    );
     return { filas, total: totales[0]?.total ?? 0 };
   }
 

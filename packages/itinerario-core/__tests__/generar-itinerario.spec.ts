@@ -248,7 +248,7 @@ describe('itinerario-core — generador', () => {
     expect(resultado.costoTotalMxn).toBeLessThanOrEqual(300);
   });
 
-  it('elimina paradas por presupuesto insuficiente y avisa', () => {
+  it('no supera un presupuesto insuficiente y deja el resultado vacío', () => {
     const unico = poi({
       id: 'unico',
       costo: 100,
@@ -261,13 +261,11 @@ describe('itinerario-core — generador', () => {
       config: CONFIG,
     });
 
-    expect(resultado.dentroDePresupuesto).toBe(false);
-    expect(resultado.dias[0].paradas).toHaveLength(1);
+    expect(resultado.dentroDePresupuesto).toBe(true);
+    expect(resultado.costoTotalMxn).toBeLessThanOrEqual(10);
+    expect(resultado.dias.flatMap((dia) => dia.paradas)).toHaveLength(0);
     expect(resultado.advertencias.map((item) => item.codigo)).toContain(
-      'PRESUPUESTO_EXCEDIDO',
-    );
-    expect(resultado.sugerencias.map((item) => item.tipo)).toContain(
-      'ALTERNATIVA_ECONOMICA',
+      'PRESUPUESTO_LIMITADO',
     );
   });
 
@@ -290,12 +288,12 @@ describe('itinerario-core — generador', () => {
     const paradas = resultado.dias.flatMap((dia) => dia.paradas);
     expect(paradas).toHaveLength(2);
     expect(resultado.advertencias.map((item) => item.codigo)).toContain(
-      'DURACION_EXCEDIDA',
+      'DURACION_LIMITADA',
     );
   });
 
-  it('divide en dos días cuando se permite', () => {
-    const cercanos = [1, 2, 3].map((indice) =>
+  it('reparte equilibradamente en dos días sin duplicar la duración máxima total', () => {
+    const cercanos = [1, 2, 3, 4].map((indice) =>
       poi({
         id: `poi-${indice}`,
         duracionVisitaMin: 60,
@@ -305,7 +303,7 @@ describe('itinerario-core — generador', () => {
     );
 
     const resultado = generarItinerario({
-      prefs: prefs({ duracionMin: 60, permitirDividirDias: true }),
+      prefs: prefs({ duracionMin: 300, permitirDividirDias: true }),
       candidatos: cercanos,
       config: CONFIG,
     });
@@ -313,10 +311,81 @@ describe('itinerario-core — generador', () => {
     expect(resultado.dias).toHaveLength(2);
     expect(resultado.dias[0].fecha).toBe(DOMINGO);
     expect(resultado.dias[1].fecha).toBe('2026-11-30');
-    expect(resultado.dias.flatMap((dia) => dia.paradas)).toHaveLength(3);
+    expect(resultado.dias.map((dia) => dia.paradas.length)).toEqual([2, 2]);
+    expect(resultado.duracionTotalMin).toBeLessThanOrEqual(300);
+    expect(
+      resultado.dias.map((dia) =>
+        dia.paradas.reduce(
+          (suma, parada) =>
+            suma + parada.duracionVisitaMin + (parada.traslado?.min ?? 0),
+          0,
+        ),
+      ),
+    ).toEqual([120, 120]);
     expect(resultado.sugerencias.map((item) => item.tipo)).toContain(
       'DIVIDIR_DOS_DIAS',
     );
+  });
+
+  it('filtra por ambiente y estima tiempos/costos según el transporte', () => {
+    const candidatos = [
+      poi({ id: 'aventura', categoriaSlug: 'aventura', tipoGasto: 'actividad' }),
+      poi({
+        id: 'restaurante',
+        categoriaSlug: 'restaurante',
+        tipoGasto: 'comida',
+        lat: 21.88,
+        lng: -102.25,
+      }),
+    ];
+    const entrada = {
+      candidatos,
+      config: CONFIG,
+    };
+    const aireLibre = generarItinerario({
+      ...entrada,
+      prefs: prefs({ ambiente: 'aire_libre' }),
+    });
+    const auto = generarItinerario({
+      ...entrada,
+      prefs: prefs({
+        ambiente: 'combinado',
+        medioTransporte: 'auto',
+        duracionMin: 300,
+      }),
+    });
+    const publico = generarItinerario({
+      ...entrada,
+      prefs: prefs({
+        ambiente: 'combinado',
+        medioTransporte: 'publico',
+        duracionMin: 300,
+      }),
+    });
+    const aPie = generarItinerario({
+      ...entrada,
+      prefs: prefs({
+        ambiente: 'combinado',
+        medioTransporte: 'a_pie',
+        duracionMin: 300,
+      }),
+    });
+
+    expect(aireLibre.dias.flatMap((dia) => dia.paradas).map((parada) => parada.poiId))
+      .toContain('aventura');
+    expect(aireLibre.dias.flatMap((dia) => dia.paradas).map((parada) => parada.poiId))
+      .not.toContain('restaurante');
+    const trasladoAuto = auto.dias[0].paradas[1].traslado;
+    const trasladoPublico = publico.dias[0].paradas[1].traslado;
+    const trasladoAPie = aPie.dias[0].paradas[1].traslado;
+    expect(trasladoAuto).not.toBeNull();
+    expect(trasladoPublico).not.toBeNull();
+    expect(trasladoAPie).not.toBeNull();
+    expect(trasladoAuto!.min).toBeLessThan(trasladoPublico!.min);
+    expect(trasladoPublico!.min).toBeLessThan(trasladoAPie!.min);
+    expect(trasladoAuto!.costoMxn).toBeGreaterThan(trasladoPublico!.costoMxn);
+    expect(trasladoPublico!.costoMxn).toBe(12);
+    expect(trasladoAPie!.costoMxn).toBe(0);
   });
 
   it('añade el hospedaje de una noche si cabe en el presupuesto', () => {

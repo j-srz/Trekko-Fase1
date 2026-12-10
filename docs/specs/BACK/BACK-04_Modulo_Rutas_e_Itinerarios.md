@@ -87,3 +87,13 @@ El núcleo **no** importa nada de Node/Nest/RN; todas las constantes llegan por 
 
 ## 9. Prohibido
 Duplicar el algoritmo en el servicio · añadir estados nuevos a `estado_ruta` · optimizadores externos (heurística de la spec: vecino más cercano).
+
+## 10. Ajuste autorizado GEN-01 (2026-12-07)
+
+Esta ampliación, autorizada por el humano, reemplaza los pasos 5–6 del algoritmo §5 para E-12:
+
+- El presupuesto es un tope estricto que incluye paradas, traslados y hospedaje. Si no alcanza, el núcleo sustituye/elimina paradas; nunca devuelve `dentroDePresupuesto: false` para una propuesta nueva.
+- `duracionMin` es el máximo total entre todas las jornadas. Si se divide, se asignan límites diarios equilibrados (mitad y mitad; diferencia de 1 minuto como máximo) y la suma no rebasa `duracionMin`.
+- Al permitir la división, se prefiere un plan equilibrado si conserva al menos tantas paradas como el plan viable de un día. Cada jornada vuelve a validar horarios para su fecha.
+- E-12 recibe `ambiente` y `medioTransporte` opcionales por compatibilidad; su cálculo permanece en `itinerario-core`. El transporte se estima con coordenadas y las reglas de GEN-01, sin afirmar navegación real.
+- Los nuevos avisos son `PRESUPUESTO_LIMITADO` y `DURACION_LIMITADA`; los avisos antiguos siguen aceptándose al guardar itinerarios ya existentes.

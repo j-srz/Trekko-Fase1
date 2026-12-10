@@ -156,6 +156,8 @@ function aPreferencias(
     duracionMin: Math.round(parametros.duracionHoras * 60),
     presupuestoMxn: parametros.presupuestoMxn,
     intereses: [...parametros.intereses],
+    ambiente: parametros.ambiente,
+    medioTransporte: parametros.medioTransporte,
     horaInicio: parametros.horaInicio ?? HORA_INICIO_POR_DEFECTO,
     incluirHospedaje: parametros.incluirHospedaje ?? false,
     permitirDividirDias: parametros.permitirDividirDias ?? false,
