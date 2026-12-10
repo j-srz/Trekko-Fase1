@@ -18,7 +18,8 @@ function esDesarrollo(): boolean {
  *
  * Reglas:
  * - en desarrollo sin `EXPO_PUBLIC_API_URL` se usa `http://localhost:3000`;
- * - en producción la variable es obligatoria y debe ser HTTPS.
+ * - en producción la variable es obligatoria y debe ser HTTPS;
+ * - un build de prueba puede permitir HTTP con `EXPO_PUBLIC_PERMITIR_HTTP=true`.
  */
 export function obtenerUrlBaseApi(): string {
   const bruta = process.env.EXPO_PUBLIC_API_URL;
@@ -31,8 +32,10 @@ export function obtenerUrlBaseApi(): string {
   }
 
   const url = bruta.trim().replace(/\/+$/, '');
+  const permiteHttp =
+    esDesarrollo() || process.env.EXPO_PUBLIC_PERMITIR_HTTP === 'true';
 
-  if (!esDesarrollo() && !url.startsWith('https://')) {
+  if (!permiteHttp && !url.startsWith('https://')) {
     throw new Error('EXPO_PUBLIC_API_URL debe usar HTTPS en producción.');
   }
 
