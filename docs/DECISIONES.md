@@ -735,3 +735,16 @@ desarrollo y `http://valhalla:8002` en producción/red interna.
 | OLA3B3-M06 | La comparativa «X min en coche · Y min caminando» **no** se implementa todavía: la propuesta y `GET /rutas/:id` solo exponen el perfil elegido, no ambos. Queda como pendiente de contrato (no se inventan tiempos ni se agregan endpoints). | Mostrar el segundo modo exigiría exponer dos traslados por par o una consulta adicional; fuera del alcance móvil de este bloque. |
 | OLA3B3-M07 | `generarDesdeRuta` usa `factorSinuosidad ?? factorRuta ?? 1.35` (y la misma tarifa/velocidad del núcleo) y añade al resultado `distanciaTotalM`, `m` y `estimado: true`; no reordena las paradas. | Alinea la copia offline de una ruta con la respuesta de E-19 de Ola 3 y elimina el `possibly undefined` del alias legacy. |
 
+## OLA-4-B1 — Contratos y API finales (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B1-01 | `FichaResumen` se agrega como contrato de listados; `PoiResumen`/`PoiDetalle` quedan `@deprecated` pero **no** se retiran en B1. | La app v3 todavía consume la forma de POI; retirar el alias rompería clientes antes de que B2 publique v4. Se documenta una versión de transición. |
+| OLA4B1-02 | `Ruta` expone `rutaOrigenId`, `version`, `esDerivada` y `atribucion` (opcionales en el tipo, poblados por la API). | Cierra C5 sin cambiar la forma de las rutas existentes; una ruta original devuelve `null/1/false/null`. |
+| OLA4B1-03 | La API lee `ficha` (nombre, descripción, precio, duración, contacto), `poi_horario`/`poi_horario_excepcion` (horario) y `media` (fotos) mediante `horario_de_lugar`, `fotos_de_lugar` e `imagen_de_lugar`. No lee `poi.horario`, `poi.fotos` ni `poi.contacto`. | Cumple «no queda lectura de columnas legadas» sin un rename destructivo prematuro. |
+| OLA4B1-04 | Se mantiene temporalmente un trigger (`trg_poi_horario_media_upsert`) que copia `poi.horario`/`poi.fotos` a las tablas normalizadas. | Las seeds, el importador y las pruebas siguen escribiendo las columnas heredadas; el trigger conserva la paridad mientras B3 voltea la fuente de escritura y retira las columnas. |
+| OLA4B1-05 | La función `sincronizar_ficha_desde_lugar()` se reemplaza para completar `telefono`/`whatsapp`/`sitio_web` desde `poi.contacto` cuando las columnas están vacías. | Evita perder el respaldo de contacto que usaba la API mientras `poi` siga siendo la fuente de escritura y mantiene el orden columna > JSON. |
+| OLA4B1-06 | Errores nuevos: `SERVICIO_SIN_UBICACION` (400), `TARIFA_BASE_DUPLICADA` (409), `RUTA_DERIVADA_INVALIDA` (400) y `RESENA_SIN_CHECKIN` (400). Sustituyen códigos genéricos en los casos correspondientes. | Contratos finales explícitos y probados; no se inventan códigos para casos que ya tenían uno específico. |
+| OLA4B1-07 | `GET /pois` se documenta como alias deprecado de `GET /fichas?tipo=lugar`; no se crea `GET /fichas` en B1. | La guía permite «alias o deprecación documentada»; crear el endpoint sin contrato de paginación/delta habría inventado API. |
+| OLA4B1-08 | `RUTA_DERIVADA_INVALIDA` se reserva a rutas sin paradas; el resto de casos sigue respondiendo `NO_ENCONTRADO`/`SIN_PERMISO`. | Evita revelar la existencia de rutas ajenas y mantiene la semántica de los tests de linaje. |
+

@@ -99,10 +99,10 @@ export class ResenasService {
     dto: CrearResenaPeticion,
   ): Promise<void> {
     if (!dto.checkInId) {
-      throw datosInvalidos(
-        'checkInId',
-        'Una reseña verificada exige un check-in propio.',
-      );
+      throw new BadRequestException({
+        codigo: 'RESENA_SIN_CHECKIN',
+        mensaje: 'Una reseña verificada exige un check-in propio.',
+      });
     }
 
     const checkIn = await this.checkIns.buscarPorId(dto.checkInId);

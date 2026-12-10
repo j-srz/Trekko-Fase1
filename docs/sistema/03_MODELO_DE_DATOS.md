@@ -460,6 +460,23 @@ Cada `down` debe ser real. La migración 4 exige respaldo y ventana de mantenimi
 
 ---
 
+### Lectura del modelo final (OLA-4-B1)
+
+La migración `ApiModeloFinal` añade funciones de lectura que la API usa en
+lugar de las columnas heredadas:
+
+| Función | Devuelve |
+|---|---|
+| `horario_de_lugar(poi_id)` | `Horario` del contrato reconstruido desde `poi_horario` y `poi_horario_excepcion`; `{}` si no hay datos |
+| `fotos_de_lugar(poi_id)` | URLs de `media` ordenadas por portada y `orden`, sin duplicados |
+| `imagen_de_lugar(poi_id)` | Primera foto o `NULL` |
+
+Mientras dure la transición, un trigger (`trg_poi_horario_media_upsert`) copia
+`poi.horario` y `poi.fotos` a las tablas normalizadas en las escrituras que aún
+usan las columnas heredadas (seeds, importador y pruebas). La API de catálogo
+**no** lee esas columnas. En B3 se eliminan las columnas, el trigger y la vista
+`v_poi_api`, y las escrituras pasan a las tablas normalizadas.
+
 ## 9. Estado de la base de desarrollo
 
 - Esquema: migraciones DB-01…DB-04 + OLA-1 (`DestinosContactoYHonestidad`, `HorariosYMedia`) aplicadas.

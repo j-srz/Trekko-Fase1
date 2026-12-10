@@ -37,7 +37,36 @@ export interface EnlacesPoi {
 /** Origen del contacto mostrado en una ficha (OLA-1). */
 export type OrigenContactoPoi = 'lugar' | 'negocio';
 
-/** POI tal como aparece en listados, búsquedas y el mapa. */
+/** Tipo de una ficha publicable (modelo final de Ola 2–4). */
+export type TipoFichaPublica = 'lugar' | 'evento' | 'actividad' | 'servicio';
+
+/**
+ * Resumen de una ficha del modelo final (OLA-4-B1).
+ *
+ * Es el contrato hacia el que convergen los listados. `PoiResumen` sigue
+ * existiendo como alias compatible de un `lugar` mientras la app móvil termina
+ * su migración a v4; está deprecado.
+ */
+export interface FichaResumen {
+  id: string;
+  tipo: TipoFichaPublica;
+  nombre: string;
+  categoria: CategoriaRef;
+  destinoId: number;
+  /** true = dato sintético/de demostración; la UI lo marca. */
+  esEjemplo: boolean;
+  puntuacionVisible: number | null;
+  numResenas: number;
+  imagenUrl?: string | null;
+  enlaces: EnlacesPoi;
+}
+
+/**
+ * POI tal como aparece en listados, búsquedas y el mapa.
+ *
+ * @deprecated Usar `FichaResumen` con `tipo = 'lugar'` (OLA-4). Se mantiene
+ * una versión más por compatibilidad con la app móvil v3.
+ */
 export interface PoiResumen {
   id: string;
   nombre: string;
@@ -83,7 +112,11 @@ export interface NegocioRef {
   verificado: boolean;
 }
 
-/** GET /pois/:id */
+/**
+ * GET /pois/:id
+ *
+ * @deprecated Usar `FichaDetalle` (OLA-4-B1); se mantiene una versión más.
+ */
 export interface PoiDetalle extends PoiResumen {
   descripcion: string;
   direccion: string;

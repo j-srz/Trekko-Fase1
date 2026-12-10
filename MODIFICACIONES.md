@@ -2120,3 +2120,34 @@ Cerrar la parte móvil de Ola 3: elegir modo de transporte, mostrar tiempos/dist
 - No se tocó la API, migraciones, admin ni `trekko_dev`. No se ejecutó `seed:dev`.
 - Pendiente de contrato: comparativa con ambos modos (ver OLA3B3-M06); pendiente de device: a11y, mapa real y APK nueva.
 
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B1 (Contratos y API finales).**
+
+## Qué se agregó o cambió
+- **Contratos**: nuevo `FichaResumen` y `TipoFichaPublica`; `PoiResumen`/`PoiDetalle` marcados `@deprecated` (se mantienen una versión). `Ruta` incorpora `rutaOrigenId`, `version`, `esDerivada` y `atribucion`; `aRuta` los puebla desde la fila.
+- **Migración `ApiModeloFinal`**: funciones `horario_de_lugar`, `fotos_de_lugar` e `imagen_de_lugar`; trigger `trg_poi_horario_media_upsert` para mantener `poi_horario`/`poi_horario_excepcion`/`media` desde las columnas heredadas durante la transición; `sincronizar_ficha_desde_lugar()` completa el contacto desde `poi.contacto`. Todo con `down` real.
+- **API**: `PoiRepository` y `LugarRepository` leen nombre/descripción/precio/duración/contacto de `ficha`, horario de `poi_horario` y fotos de `media`; el contacto ya no usa `poi.contacto` JSON. Filtros de costo, texto y orden usan `ficha`.
+- **Errores**: `SERVICIO_SIN_UBICACION`, `TARIFA_BASE_DUPLICADA`, `RUTA_DERIVADA_INVALIDA`, `RESENA_SIN_CHECKIN`, con pruebas e2e actualizadas/nuevas.
+- **Pruebas**: `catalogo.e2e-spec` deja de replicar el backfill (lo hace el trigger); `db-esquema-f1` amplía la holgura del bucle de reversión; `ola2-api` y `reputacion` cubren los códigos nuevos.
+- **Documentación**: `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md` (OLA4B1-01…08).
+
+## Motivo
+Cerrar los contratos del modelo final y dejar de leer columnas heredadas sin aplicar todavía el rename/drop destructivo (reservado a B3).
+
+## Archivos afectados
+- `packages/contracts/src/tipos/{pois,rutas}.ts`
+- `apps/api/src/database/migrations/1796891000000-ApiModeloFinal.ts`
+- `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts}`
+- `apps/api/src/modules/anfitriones/{repositories/lugar.repository.ts,services/servicios.service.ts,services/tarifas.service.ts}`
+- `apps/api/src/modules/gamificacion/services/resenas.service.ts`
+- `apps/api/src/modules/rutas/services/rutas.service.ts`
+- `apps/api/test/{catalogo,ola2-api,reputacion,db-esquema-f1}.e2e-spec.ts`
+- `docs/sistema/{03_MODELO_DE_DATOS,04_API_REST}.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- `poi.horario`, `poi.fotos`, `poi.contacto`, `v_poi_api` y `itinerario_parada.traslado_km` **siguen existiendo** en B1; su retiro es B3 tras confirmar consumidores y con `trekko_test` para `up/down/up`.
+- Las escrituras de admin/importador/lugares siguen tocando las columnas heredadas; el trigger las refleja en las tablas normalizadas. B3 invertirá esa dirección.
+- No se ejecutó `seed:dev` ni se aplicó `down` en `trekko_dev`.
+

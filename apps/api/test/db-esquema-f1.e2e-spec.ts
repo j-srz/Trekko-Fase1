@@ -925,7 +925,8 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
     // Revierte DB-02 y cualquier migración aplicada después (DB-04…): la prueba
     // no debe depender de cuál fue la última. El tope evita un bucle si un
     // `down` dejara de eliminar sus tablas.
-    for (let intento = 0; intento < 10; intento += 1) {
+    // Holgura sobre el número de migraciones posteriores a DB-01 (hoy 11).
+    for (let intento = 0; intento < 25; intento += 1) {
       const tablas = await tablasPublicas();
       if (!tablas.includes('poi')) {
         break;

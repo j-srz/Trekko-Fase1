@@ -453,7 +453,7 @@ describe('OLA-2-B5 — API de prestador, servicios, tarifas y reseñas', () => {
         });
       expect(sinUbicacion.status).toBe(400);
       expect((sinUbicacion.body as { codigo: string }).codigo).toBe(
-        'DATOS_INVALIDOS',
+        'SERVICIO_SIN_UBICACION',
       );
 
       const rentaMal = await servidor
@@ -620,7 +620,7 @@ describe('OLA-2-B5 — API de prestador, servicios, tarifas y reseñas', () => {
       expect(segundaBase.status).toBe(409);
       expect(
         (segundaBase.body as { codigo: string }).codigo,
-      ).toBe('OPERACION_DUPLICADA');
+      ).toBe('TARIFA_BASE_DUPLICADA');
 
       const publico = await servidor.get(`/fichas/${lugarId}/tarifas`);
       expect(publico.status).toBe(200);
@@ -715,6 +715,20 @@ describe('OLA-2-B5 — API de prestador, servicios, tarifas y reseñas', () => {
           origen: 'semilla',
         });
       expect(semilla.status).toBe(403);
+
+      // OLA-4-B1: una reseña verificada sin check-in usa un código propio.
+      const sinCheckIn = await servidor
+        .post('/resenas')
+        .set('Authorization', auth(ajeno))
+        .send({
+          fichaId: lugarId,
+          calificacion: 4,
+          origen: 'verificada',
+        });
+      expect(sinCheckIn.status).toBe(400);
+      expect((sinCheckIn.body as { codigo: string }).codigo).toBe(
+        'RESENA_SIN_CHECKIN',
+      );
 
       const verificada = await servidor
         .post('/resenas')

@@ -581,6 +581,40 @@ describe('OLA-2-B4 — reputación, aportes y autoría de rutas', () => {
       expect(poiIds).toHaveLength(2);
     });
 
+    it('derivar una ruta sin paradas responde RUTA_DERIVADA_INVALIDA (OLA-4)', async () => {
+      const creadas = await dataSource.query<Array<{ id: string }>>(
+        `
+          INSERT INTO ruta (
+            autor_id, tipo, estado, titulo, municipio_id, costo_estimado,
+            duracion_min, publicada_en
+          )
+          VALUES (
+            $1::uuid, 'comunitaria', 'publicada', $2, $3, 0, 30, now()
+          )
+          RETURNING id
+        `,
+        [usuarioId, `${prefijo} Ruta vacía`, municipioId],
+      );
+      const vaciaId = creadas[0]?.id ?? '';
+
+      let codigo = '';
+      try {
+        await rutas.derivar(vaciaId, {
+          id: usuarioId,
+          roles: [Rol.Explorador],
+          modo: Rol.Explorador,
+        });
+      } catch (error) {
+        codigo =
+          (
+            error as {
+              getResponse?: () => { codigo?: string };
+            }
+          ).getResponse?.().codigo ?? '';
+      }
+      expect(codigo).toBe('RUTA_DERIVADA_INVALIDA');
+    });
+
     it('borrar la original conserva la derivada como linaje huérfano con atribución', async () => {
       const creadas = await dataSource.query<Array<{ id: string }>>(
         `
@@ -596,6 +630,23 @@ describe('OLA-2-B4 — reputación, aportes y autoría de rutas', () => {
         [usuarioId, `${prefijo} Ruta que se borra`, municipioId],
       );
       const originalId = creadas[0]?.id ?? '';
+
+      // OLA-4: una ruta derivable debe tener paradas.
+      const parada = await dataSource.query<Array<{ id: string }>>(
+        `
+          INSERT INTO poi (nombre, categoria_id, municipio_id, ubicacion, es_ejemplo)
+          VALUES ($1, $2, $3, ${PUNTO}, true)
+          RETURNING id
+        `,
+        [`${prefijo} parada ruta que se borra`, categoriaId, municipioId],
+      );
+      await dataSource.query(
+        `
+          INSERT INTO ruta_poi (ruta_id, poi_id, orden, duracion_visita_min)
+          VALUES ($1::uuid, $2::uuid, 1, 30)
+        `,
+        [originalId, parada[0]?.id],
+      );
 
       const derivada = await rutas.derivar(originalId, {
         id: usuarioId,

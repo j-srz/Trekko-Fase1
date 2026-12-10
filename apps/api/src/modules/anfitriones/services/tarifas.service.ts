@@ -140,9 +140,10 @@ function esViolacionUnica(error: unknown): boolean {
   return codigo === '23505';
 }
 
+/** Error de contrato final (OLA-4-B1): solo una tarifa base por ficha. */
 function operacionDuplicada(): ConflictException {
   return new ConflictException({
-    codigo: 'OPERACION_DUPLICADA',
+    codigo: 'TARIFA_BASE_DUPLICADA',
     mensaje: 'La ficha ya tiene una tarifa base.',
   });
 }

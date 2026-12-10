@@ -158,61 +158,6 @@ describe('BACK-03 — catálogo y POIs', () => {
     return servidor.get('/pois/cercanos').set('Authorization', autorizacion).query(query);
   }
 
-  /**
-   * Aplica el mismo backfill de OLA-1-B2 a un POI creado después de migrar.
-   * Así la prueba de paridad compara el JSON con las tablas normalizadas sin
-   * depender de datos sembrados.
-   */
-  async function normalizarHorario(poiId: string): Promise<void> {
-    const dias = `(VALUES ('lun',1),('mar',2),('mie',3),('jue',4),('vie',5),('sab',6),('dom',7))`;
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
-        SELECT $1::uuid, d.dia, 1, true, false
-        FROM ${dias} AS d(clave, dia), poi p
-        WHERE p.id = $1::uuid
-          AND jsonb_typeof(p.horario -> d.clave) = 'array'
-          AND jsonb_array_length(p.horario -> d.clave) = 0
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
-        SELECT $1::uuid, d.dia, 1, false, true
-        FROM ${dias} AS d(clave, dia), poi p
-        WHERE p.id = $1::uuid
-          AND (p.horario -> d.clave) = '[["00:00","24:00"]]'::jsonb
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra)
-        SELECT
-          $1::uuid, d.dia, r.orden::smallint, false, false,
-          (r.rango ->> 0)::time, (r.rango ->> 1)::time
-        FROM ${dias} AS d(clave, dia), poi p,
-             LATERAL jsonb_array_elements(p.horario -> d.clave) WITH ORDINALITY AS r(rango, orden)
-        WHERE p.id = $1::uuid
-          AND jsonb_typeof(p.horario -> d.clave) = 'array'
-          AND jsonb_array_length(p.horario -> d.clave) > 0
-          AND (p.horario -> d.clave) <> '[["00:00","24:00"]]'::jsonb
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO media (poi_id, url, orden, es_portada)
-        SELECT p.id, f.url, (f.orden - 1)::smallint, f.orden = 1
-        FROM poi p, LATERAL unnest(p.fotos) WITH ORDINALITY AS f(url, orden)
-        WHERE p.id = $1::uuid
-          AND btrim(f.url) <> ''
-      `,
-      [poiId],
-    );
-  }
-
   beforeAll(async () => {
     app = await crearAppPruebas();
     dataSource = app.get(DataSource);
@@ -853,8 +798,8 @@ describe('BACK-03 — catálogo y POIs', () => {
     });
 
     it('OLA-1-B2: paridad entre poi.horario y poi_horario en una muestra', async () => {
-      await normalizarHorario(poiAlfa);
-      await normalizarHorario(poiCerrado);
+      // OLA-4-B1: el trigger `trg_poi_horario_media_upsert` mantiene las tablas
+      // normalizadas al insertar el POI; ya no hace falta el backfill manual.
 
       const abierto24 = await dataSource.query<
         Array<{ dia_semana: number; cerrado: boolean; abierto_24h: boolean }>
