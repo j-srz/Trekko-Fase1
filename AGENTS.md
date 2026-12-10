@@ -4,6 +4,8 @@ Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a l
 
 > **Actualización 2026-12-09 — Ola 0:** el trabajo de UI-01, UI-02, GEN-01, SEC-01 y WEB-01 (tramo parcial) quedó consolidado en `step/OLA-0` y fusionado en `main` localmente. La base `trekko_dev` está vacía salvo seis perfiles (ver `docs/sistema/10_DATOS_SEEDS_OPERACION.md`). La documentación vigente es `docs/sistema/`; las guías de ejecución están en `docs/planes/guias/`. Pendiente: remoto, primera ejecución de CI, build EAS y aprobación humana de los pasos.
 
+> **Actualización 2026-12-10 — Ola 2:** `step/OLA-2` quedó **fusionada en `main` localmente** con `--no-ff` (sin push). Implementa prestador, servicios/actividades/rentas, tarifas, reseñas/aportes y autoría de rutas. La migración a `ficha` fue **aditiva** en esta ola: `poi` conserva su forma, `ficha` se enlaza por `ficha_id` con el mismo UUID, hay vista `v_poi_api` y triggers `poi → ficha`; el rename/repoint destructivo queda para Ola 4. `trekko_dev` se migró forward (con respaldo previo en `%TEMP%\trekko_dev_pre_ola2.dump`): 10 POIs → 10 fichas, 29 media y `ruta_poi` backfilleados, sin UUIDs perdidos. Verificación: API 32 suites/326 + núcleo 3/19, móvil 85/417 + `expo export`, admin 8 pruebas + build. Ola 1 y Ola 2 siguen **🟨** por validación en device y datos reales.
+
 ## Fuente de verdad y flujo de trabajo
 
 - Las specs están en `docs/specs/` (no en `/specs`). Precedencia: spec original → contratos → `01_REGLAS_GLOBALES_Y_ESTRUCTURA.md` → archivo del paso.
@@ -22,11 +24,11 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 28 suites / 261 pruebas del API + 3 suites / 17 del núcleo (requiere db:up)
+corepack pnpm --filter api test          # 32 suites / 326 pruebas del API + 3 suites / 19 del núcleo (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03/04 en trekko_dev (falla con NODE_ENV=production)
-corepack pnpm --filter @trekko/itinerario-core test   # núcleo puro: 3 suites / 17 pruebas
+corepack pnpm --filter @trekko/itinerario-core test   # núcleo puro: 3 suites / 19 pruebas
 corepack pnpm --filter @trekko/itinerario-core lint
 corepack pnpm --filter api test:db
 corepack pnpm --filter api exec jest --runInBand test/db-base.e2e-spec.ts   # un solo archivo
@@ -38,7 +40,7 @@ Comandos del móvil (`apps/mobile`, Expo SDK 58):
 ```powershell
 corepack pnpm --filter mobile lint          # ESLint 9 (flat config + fronteras)
 corepack pnpm --filter mobile typecheck     # tsc --noEmit
-corepack pnpm --filter mobile test          # Jest 30 + RNTL (229 pruebas; 46 suites)
+corepack pnpm --filter mobile test          # Jest 30 + RNTL (417 pruebas; 85 suites)
 corepack pnpm --filter mobile start         # Metro / dev client
 corepack pnpm --filter mobile exec expo prebuild --platform android --no-install
 corepack pnpm --filter mobile exec expo run:android   # build local en el AVD
@@ -70,6 +72,15 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - Las migraciones usan SQL crudo en `up/down`, nombre `<epoch-ms>-<PascalCase>.ts`, y el glob de `data-source.ts` carga `*.{ts,js}`.
 
 ## Trampas conocidas
+
+- **OLA-2 — `ficha` no destructiva:** en Ola 2 `poi` conserva su PK y todas sus columnas; `ficha` es el supertipo (mismo UUID) y `poi.ficha_id` lo enlaza. No hay `poi_legacy` ni repunte destructivo de `media`/`ruta_poi`/`itinerario_parada`: esas tablas tienen `ficha_id` **nullable** con backfill. El rename/repoint destructivo, la retirada de `v_poi_api` y de las columnas legacy quedan para Ola 4. No asumir que `poi` ya es solo el subtipo.
+- **OLA-2 — fuente canónica de lugares:** mientras dure la transición, un trigger (`trg_poi_ficha_upsert`, BEFORE INSERT/UPDATE OF columnas mapeadas) mantiene `ficha` desde `poi`, y `trg_poi_ficha_delete` la borra. `ficha.calificacion*` puede ser sobrescrita por un UPDATE de `poi`; `recalcular_calificacion` es la única vía prevista para reputación. B5/Ola 4 deben invertir la dirección.
+- **OLA-2 — `down` de B2:** `media.ficha_id`, `ck_media_origen` e `idx_media_ficha` son de Ola 1. El `down` de `FichaYLugar` solo retira la FK y deshace el backfill; nunca la columna, el CHECK ni el índice.
+- **OLA-2 — pruebas de `down` aisladas:** B1/B2 prueban su `down` revirtiendo antes B3/B4 y reaplicándolos después. Si se añade otra migración que dependa de `ficha`/`poi`, hay que extender el patrón en `anfitriones.e2e-spec.ts` y `db-esquema-f1.e2e-spec.ts`; no volver a `undoLastMigration()` global.
+- **OLA-2 — check-in idempotente:** el móvil genera el `opId` con `expo-crypto` **antes** de llamar `POST /check-ins` y reutiliza el mismo UUID al reintentar. No mover la generación después de la respuesta: un timeout duplicaría la visita.
+- **OLA-2 — panel admin:** `GET /admin/fichas` solo filtra `tipo`, `estado` y `esEjemplo` (sin `q` ni `destinoId`); la búsqueda de Ofertas es local a la página. `GET /fichas/:id/resenas` no devuelve ocultas; el panel las mantiene en memoria tras ocultarlas y no puede reconstruirlas tras recargar.
+- **OLA-2 — APK/device:** la APK vigente es anterior a `ficha`. Tras Ola 2 hace falta un build nuevo para probar el móvil; no usar la APK vieja contra `trekko_dev` migrada. La validación en device (a11y, offline, flujos nuevos) sigue pendiente.
+- **OLA-2 — `trekko_dev` migrada:** las migraciones B2–B4 se aplicaron forward con respaldo previo en `%TEMP%\trekko_dev_pre_ola2.dump`. No ejecutar `seed:dev` ni revertir en dev. `trekko_test` sigue siendo el único destino de `up/down/up`.
 
 - **NestJS está fijado en 11.2.11, NO en la 12 vigente**: Nest 12 se publica ESM-puro y **Jest 29 (fijado por la spec) no puede cargarlo**. No subir de major sin resolver primero la pila de pruebas (decisión B0101-01; reevaluar en BACK-07).
 - `apps/api/test/db-base.e2e-spec.ts` **ya no afirma que no hay tablas de negocio** (ajuste DB-02, decisión DB02-04): su `up → down → up` revierte todas las migraciones aplicadas. Al añadir tablas nuevas no hay que volver a tocarlo.
