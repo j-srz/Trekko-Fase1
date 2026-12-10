@@ -9,6 +9,7 @@ import { dataSource } from '../src/database/data-source';
 
 const TABLAS_F1 = [
   'categoria',
+  'destino',
   'municipio',
   'negocio',
   'poi',
@@ -31,6 +32,9 @@ const INDICES_F1 = [
   'idx_poi_updated',
   'idx_poi_negocio',
   'idx_poi_nombre_trgm',
+  'uq_municipio_clave_inegi',
+  'idx_destino_municipio',
+  'idx_poi_destino',
 ];
 
 const CHECKS_F1 = [
@@ -159,8 +163,68 @@ describe('DB-02 — usuarios, catálogo, negocios y POIs', () => {
     }
   });
 
-  it('crea las siete tablas de Fase 1 con los nombres del DDL', async () => {
+  it('crea las ocho tablas de Fase 1 con los nombres del DDL', async () => {
     expect(await tablasPublicas()).toEqual(expect.arrayContaining(TABLAS_F1));
+  });
+
+  it('crea destinos con clave INEGI y asigna destino a cada POI', async () => {
+    const municipios = await dataSource.query<
+      Array<{ clave: string; clave_inegi: string | null }>
+    >(
+      `
+        SELECT clave, clave_inegi
+        FROM municipio
+        WHERE clave = ANY($1::text[])
+        ORDER BY clave
+      `,
+      [[
+        'aguascalientes',
+        'calvillo',
+        'real-de-asientos',
+        'san-jose-de-gracia',
+        'pabellon-de-hidalgo',
+      ]],
+    );
+
+    // Solo aplica si los municipios de F1 ya están sembrados en la BD de test.
+    if (municipios.length > 0) {
+      expect(municipios).toEqual(
+        expect.arrayContaining([
+          { clave: 'aguascalientes', clave_inegi: '01001' },
+          { clave: 'calvillo', clave_inegi: '01003' },
+          { clave: 'real-de-asientos', clave_inegi: '01002' },
+          { clave: 'san-jose-de-gracia', clave_inegi: '01008' },
+          { clave: 'pabellon-de-hidalgo', clave_inegi: '01007' },
+        ]),
+      );
+    }
+
+    await insertarPoi(
+      'POI con destino automático',
+      'ST_SetSRID(ST_MakePoint(-102.7, 21.8), 4326)',
+    );
+
+    const filas = await dataSource.query<
+      Array<{ destino_id: number; es_ejemplo: boolean; num_resenas: number }>
+    >(
+      `
+        SELECT destino_id, es_ejemplo, num_resenas
+        FROM poi
+        WHERE municipio_id = $1
+      `,
+      [municipioId],
+    );
+
+    expect(filas.length).toBeGreaterThan(0);
+    expect(filas.every((fila) => fila.destino_id !== null)).toBe(true);
+    expect(filas.every((fila) => fila.es_ejemplo === false)).toBe(true);
+    expect(filas.every((fila) => fila.num_resenas === 0)).toBe(true);
+
+    const destinos = await dataSource.query<Array<{ total: number }>>(
+      'SELECT count(*)::int AS total FROM destino WHERE municipio_id = $1',
+      [municipioId],
+    );
+    expect(destinos[0]?.total).toBe(1);
   });
 
   it('crea los checks, índices y triggers con los nombres del DDL', async () => {
