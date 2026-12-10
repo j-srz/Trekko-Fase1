@@ -1777,3 +1777,42 @@
 ## Archivos adicionales justificados (fuera del listado literal del bloque)
 - `apps/api/test/db-esquema-f1.e2e-spec.ts`: su prueba de reversibilidad invoca el `down` de B2 de forma aislada. `check_in`, `resena`, `favorito`, `aporte`, `duracion_observada` y `criterio` dependen de `ficha`, así que ese `down` falla si B4 sigue aplicada. Se añadió **solo** `ReputacionYAportes.down` antes de B3/B2 y `ReputacionYAportes.up` después; ninguna aserción cambió.
 - `apps/api/test/anfitriones.e2e-spec.ts`: mismo patrón autorizado alrededor del `down` aislado de B1, para mantener ambas suites con el mismo encadenamiento de migraciones. Ninguna aserción cambió.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B5 (parte API/contratos: prestador, servicios, tarifas, reseñas y soporte admin).**
+
+## Qué se agregó o cambió
+- Contratos nuevos en `packages/contracts/src/tipos/`: `prestadores.ts`, `servicios.ts` y `reputacion.ts`; `rutas.ts` gana `DerivarRutaPeticion`/`RutaDerivada`. Todo se exporta desde `packages/contracts/src/index.ts`.
+- `anfitriones` gana:
+  - Controladores `PrestadoresController`, `NegociosOla2Controller`, `ServiciosOla2Controller`, `ActividadesOla2Controller`, `TarifasOla2Controller`, `MediaOla2Controller`, `FichasOla2Controller` y `AdminOla2Controller`.
+  - Servicios `PrestadoresService` (alta/mío/admin), `NegociosService.crearPropio`, `LugaresService`, `ServiciosService`, `ActividadesService`, `TarifasService`, `MediaService`, `FichasService` y helpers puros de presentación/contacto.
+  - Repositorios `FichaRepository`, `LugarRepository`, `ServicioRepository`, `ActividadRepository`, `TarifaRepository` y `MediaRepository` (todo el SQL nuevo vive en `repositories/`).
+  - `NegocioRepository` acepta `prestadorId`; `PrestadorRepository` lista para el panel; `AnfitrionesModule` registra los nuevos providers/controllers y exporta `FichasService`.
+- `gamificacion` gana el módulo Nest (`GamificacionModule`) con check-in, reseñas, aportes, favoritos, duración y moderación admin; repositorios con SQL parametrizado y DTOs Swagger. Se registra en `AppModule` (único cambio autorizado ahí).
+- `auth` gana `TokenService.verificarAccess` y `AuthService.identificarOpcional` para el Bearer opcional de los endpoints públicos que amplían lo visible al dueño/admin.
+- `rutas` expone `POST /rutas/:id/derivar` (E-53) reutilizando `RutasService.derivar` y un DTO de título opcional.
+- Prueba nueva `apps/api/test/ola2-api.e2e-spec.ts` (19 casos) con prefijo `[E2E-OLA2-<runId>]` y limpieza en `afterAll`.
+- Documentación: `docs/sistema/04_API_REST.md` (estados E-31/E-47…E-57, reglas, payloads y endpoints de soporte) y `docs/DECISIONES.md` (OLA2B5-01…17).
+
+## Motivo
+- Ejecutar solo la parte API/contratos de OLA-2-B5, sin tocar móvil ni admin y sin adelantar Ola 3/4.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** ni se ejecutó `seed:dev`/`seed:demo`. Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; no tiene `prestador` ni tablas de Ola 2 (sus migraciones aplicadas terminan en `PrestadorContacto`).
+- `trekko_test`: las suites e2e aplican/usan el esquema de B1–B4 ya migrado. `ola2-api.e2e-spec.ts` crea y elimina sus propios datos.
+
+## Archivos afectados
+- `apps/api/src/app.module.ts` (solo registro de `GamificacionModule`)
+- `apps/api/src/modules/anfitriones/**` (controladores, DTOs, servicios y repositorios nuevos; módulo e índice)
+- `apps/api/src/modules/gamificacion/**` (módulo, controladores, DTOs, servicios y repositorios nuevos; índice)
+- `apps/api/src/modules/rutas/controllers/rutas.controller.ts` y `dto/derivar-ruta.dto.ts`
+- `apps/api/src/modules/auth/services/auth.service.ts` y `token.service.ts`
+- `apps/api/test/ola2-api.e2e-spec.ts` (nuevo)
+- `packages/contracts/src/index.ts`, `tipos/rutas.ts`, `tipos/prestadores.ts`, `tipos/servicios.ts`, `tipos/reputacion.ts`
+- `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/src/modules/auth/services/{auth,token}.service.ts`: B5 necesita identificar opcionalmente al usuario en endpoints `@Publico()`; se centraliza en `AuthService` para no duplicar la verificación del JWT en cada módulo (OLA2B5-01).
+- `packages/contracts/src/tipos/rutas.ts`: el contrato de E-53 no existía y el móvil/admin lo consumirán después; es aditivo.

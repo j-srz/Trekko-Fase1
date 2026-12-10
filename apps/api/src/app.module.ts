@@ -20,6 +20,7 @@ import { SyncModule } from './common/sync';
 import { AnfitrionesModule } from './modules/anfitriones/anfitriones.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogoModule } from './modules/catalogo/catalogo.module';
+import { GamificacionModule } from './modules/gamificacion';
 import { RutasModule } from './modules/rutas/rutas.module';
 
 @Module({
@@ -102,6 +103,7 @@ import { RutasModule } from './modules/rutas/rutas.module';
     CatalogoModule,
     RutasModule,
     AnfitrionesModule,
+    GamificacionModule,
   ],
   providers: [
     // Orden de guards: limitar peticiones → autenticar → autorizar (B0101-15).

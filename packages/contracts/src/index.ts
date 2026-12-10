@@ -10,3 +10,6 @@ export * from './tipos/itinerarios';
 export * from './tipos/rutas';
 export * from './tipos/sync';
 export * from './tipos/anfitriones';
+export * from './tipos/prestadores';
+export * from './tipos/servicios';
+export * from './tipos/reputacion';

@@ -53,6 +53,20 @@ export interface CambiosPrestador {
   estado?: EstadoPrestador;
 }
 
+/** Filtros del panel interno (`GET /admin/prestadores`). */
+export interface FiltrosPrestadorAdmin {
+  page: number;
+  limit: number;
+  q?: string;
+  estado?: EstadoPrestador;
+  verificado?: boolean;
+}
+
+export interface ResultadoPrestadorAdmin {
+  filas: FilaPrestador[];
+  total: number;
+}
+
 /**
  * ÚNICO acceso a la tabla `prestador` (01 §2.2 R3). Todo el SQL es
  * parametrizado. La existencia de `usuario_id` se valida en el servicio.
@@ -113,6 +127,43 @@ export class PrestadorRepository {
       [usuarioId],
     );
     return filas[0] ?? null;
+  }
+
+  /** Listado paginado del panel interno (OLA-2-B5). */
+  async listarAdmin(
+    filtros: FiltrosPrestadorAdmin,
+  ): Promise<ResultadoPrestadorAdmin> {
+    const parametros: unknown[] = [
+      filtros.q ?? null,
+      filtros.estado ?? null,
+      filtros.verificado ?? null,
+    ];
+    const where = `
+      WHERE (
+        $1::text IS NULL
+        OR nombre ILIKE '%' || $1 || '%'
+        OR descripcion ILIKE '%' || $1 || '%'
+      )
+        AND ($2::text IS NULL OR estado = $2)
+        AND ($3::boolean IS NULL OR verificado = $3)
+    `;
+
+    const totales = await this.dataSource.query<Array<{ total: number }>>(
+      `SELECT count(*)::int AS total FROM prestador ${where}`,
+      parametros,
+    );
+
+    const filas = await this.dataSource.query<FilaPrestador[]>(
+      `
+        SELECT * FROM prestador
+        ${where}
+        ORDER BY creado_en DESC, id DESC
+        LIMIT $4 OFFSET $5
+      `,
+      [...parametros, filtros.limit, (filtros.page - 1) * filtros.limit],
+    );
+
+    return { filas, total: totales[0]?.total ?? 0 };
   }
 
   /**

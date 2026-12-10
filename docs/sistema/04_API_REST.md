@@ -72,26 +72,32 @@ Swagger: `http://localhost:3000/docs` (deshabilitado en producción salvo `SWAGG
 
 | ID | Método y ruta | Rol | Estado |
 |---|---|---|---|
-| E-31 | `POST /resenas` | Explorador | 🟡 Adelantado a F1 |
-| E-47 | `POST /prestadores`, `GET/PATCH /prestadores/mio` | Autenticado / Prestador | ⬜ |
-| E-48 | `POST /negocios`, `POST /negocios/:id/lugares` | Prestador | ⬜ |
-| E-49 | `POST /servicios`, `PATCH/DELETE /servicios/:id`, `GET /servicios` | Prestador dueño / Público | ⬜ |
-| E-50 | `POST /actividades`, `PATCH/DELETE /actividades/:id`, `GET /actividades` | Prestador / Público | ⬜ |
-| E-51 | `GET/POST /fichas/:id/tarifas`, `PATCH/DELETE /tarifas/:id` | Público / Dueño | ⬜ |
-| E-52 | `POST /aportes`, `GET /fichas/:id/aportes` | Explorador | ⬜ |
-| E-53 | `POST /rutas/:id/derivar` | Explorador | ⬜ |
-| E-54 | `POST /media` | Prestador dueño | ⬜ |
-| E-55 | `GET /fichas/:id/duracion` | Público | ⬜ |
-| E-56 | `GET /prestadores/:id` | Público | ⬜ |
-| E-57 | `GET /admin/aportes`, `POST /admin/aportes/:id/moderar` | Admin | ⬜ |
+| E-31 | `POST /resenas` | Explorador | ✅ API (B5) |
+| E-47 | `POST /prestadores`, `GET/PATCH /prestadores/mio` | Autenticado / Prestador | ✅ API (B5) |
+| E-48 | `POST /negocios`, `POST /negocios/:id/lugares`, `PATCH /lugares/:id` | Prestador | ✅ API (B5) |
+| E-49 | `POST /servicios`, `PATCH/DELETE /servicios/:id`, `GET /servicios` | Prestador dueño / Público | ✅ API (B5) |
+| E-50 | `POST /actividades`, `PATCH/DELETE /actividades/:id`, `GET /actividades` | Prestador / Público | ✅ API (B5) |
+| E-51 | `GET/POST /fichas/:id/tarifas`, `PATCH/DELETE /tarifas/:id` | Público / Dueño | ✅ API (B5) |
+| E-52 | `POST /aportes`, `GET /fichas/:id/aportes`, `POST/DELETE /fichas/:id/favorito` | Explorador | ✅ API (B5) |
+| E-53 | `POST /rutas/:id/derivar` | Explorador | ✅ API (B5) |
+| E-54 | `POST /media` | Prestador dueño | ✅ API (B5) |
+| E-55 | `GET /fichas/:id/duracion` | Público | ✅ API (B5) |
+| E-56 | `GET /prestadores/:id` | Público | ✅ API (B5) |
+| E-57 | `GET /admin/aportes`, `POST /admin/aportes/:id/moderar` | Admin | ✅ API (B5) |
 
 Reglas:
 
-- Un `servicio` debe tener `lugarId` o `puntoEncuentro`.
+- Un `servicio` debe tener `lugarId` o `puntoEncuentro`; `areaCobertura` solo con modalidad `a_domicilio`/`zona`.
 - La renta es un servicio con `clase='renta'` y `modalidad='en_sitio'`.
-- El contacto se resuelve por precedencia `ficha → negocio → prestador`.
-- Las tarifas se listan por ficha; el generador usa `esBase`.
-- Copiar y modificar una ruta crea una ruta nueva con `rutaOrigenId` y `atribucion`.
+- El contacto se resuelve por precedencia `ficha → negocio → prestador` y se devuelve `contactoOrigen`.
+- Las tarifas se listan por ficha; una sola `esBase` por ficha (`409 OPERACION_DUPLICADA`). El generador usa `esBase`.
+- Copiar y modificar una ruta crea una ruta nueva con `rutaOrigenId` y `atribucion`; la original conserva `usos`/`guardados`.
+- `GET /servicios`, `GET /actividades` y `GET /fichas/:id/aportes` son públicos, pero reconocen un Bearer opcional: el dueño/admin ve borradores y el autor ve sus aportes pendientes.
+- `GET /servicios` acepta `lugarId` (servicios de un lugar, p. ej. una renta) y `prestadorId`; `GET /actividades` acepta `lugarId`.
+- `GET /fichas/:id` devuelve `media` ordenada por portada y `orden`, y `GET /fichas/:id/resenas` devuelve reseñas visibles (incluidas semilla) con autor resumido.
+- Los servicios y actividades creados sin `estado` nacen `publicado` (OLA2B5-10). Los lugares siguen el `activo` del POI.
+- `POST /check-ins` es idempotente por `opId`: el primer envío responde 201 y el reenvío 200 con el mismo check-in. El offline seguirá por `/sync`.
+- La duración (`GET /fichas/:id/duracion`) devuelve `declaracion` (ficha) y `fuentes` (`aporte`, `check_in`, …) sin exponer datos internos.
 
 ### Payloads clave
 
@@ -246,6 +252,56 @@ Respuesta por operación: `ok`, `duplicada` o `rechazada` con `motivo`.
 { "rutaOrigenId": "uuid", "nombre": "Mi versión de la tarde en San José" }
 ```
 
+> El cuerpo real de E-53 es `{ "titulo": "Mi versión de la tarde" }`; el
+> `rutaOrigenId` viaja en la ruta (`POST /rutas/:id/derivar`).
+
+**Check-in**
+
+```json
+{
+  "opId": "uuid",
+  "fichaId": "uuid",
+  "metodo": "gps",
+  "ubicacion": { "lat": 22.1467, "lng": -102.5253 },
+  "duracionMin": 90
+}
+```
+
+**Reseña**
+
+```json
+{
+  "fichaId": "uuid",
+  "checkInId": "uuid",
+  "calificacion": 5,
+  "origen": "verificada",
+  "criterios": [{ "criterioSlug": "precio", "valor": 4 }]
+}
+```
+
+- `origen='verificada'` exige un check-in propio de la misma ficha.
+- `origen='semilla'` solo lo puede crear un `admin`; nunca entra en el promedio.
+
+### Endpoints de soporte de B5 (no listados en E-47…E-57)
+
+| Método y ruta | Rol | Uso |
+|---|---|---|
+| `GET /fichas/:id` | Público | Ficha genérica (lugar/servicio/actividad), contacto heredado, subtipo y `media` |
+| `GET /fichas/:id/aportes` | Público (Bearer opcional) | Aprobados; el autor ve los propios |
+| `GET /fichas/:id/resenas` | Público (Bearer opcional) | Reseñas visibles paginadas; incluye semilla marcada |
+| `POST /fichas/:id/favorito` | Autenticado | Marca favorito (idempotente) |
+| `DELETE /fichas/:id/favorito` | Autenticado | Quita favorito (idempotente) |
+| `GET /fichas/:id/favorito` | Autenticado | `{ esFavorito }` para pintar el botón |
+| `GET /negocios/mio` | anfitrión | Negocios del prestador con suscripción resumida (lista) |
+| `GET /negocios/:id/lugares` | dueño/admin | Fichas `tipo='lugar'` del negocio |
+| `GET /admin/prestadores`, `PATCH /admin/prestadores/:id` | Admin | Verificar/suspender prestadores |
+| `GET /admin/fichas` | Admin | Filtrar por `tipo`, `esEjemplo`, `estado` |
+| `PATCH /admin/resenas/:id` | Admin | Ocultar/mostrar reseñas |
+
+> `POST /check-ins` y los favoritos no aparecen literalmente en E-47…E-57, pero
+> son la contraparte HTTP de las tablas `check_in` y `favorito` de B4 y del
+> flujo de reputación de E-31/E-52. Se registran en `DECISIONES.md` (OLA2B5-*).
+
 ---
 
 ## 3. Endpoints administrativos
@@ -263,6 +319,12 @@ Respuesta por operación: `ok`, `duplicada` o `rechazada` con `motivo`.
 | `POST /admin/suscripciones/:id/activar` | admin | ✅ |
 | `POST /admin/suscripciones/:id/cancelar` | admin | ✅ |
 | `GET /admin/itinerarios` | admin | ✅ |
+| `GET /admin/prestadores` | admin | ✅ B5 (soporte) |
+| `PATCH /admin/prestadores/:id` | admin | ✅ B5 (soporte) |
+| `GET /admin/fichas` | admin | ✅ B5 (soporte) |
+| `GET /admin/aportes` | admin | ✅ E-57 |
+| `POST /admin/aportes/:id/moderar` | admin | ✅ E-57 |
+| `PATCH /admin/resenas/:id` | admin | ✅ B5 (soporte) |
 | `GET /admin/reportes` | admin | ⬜ BACK-11 |
 | `POST /admin/reportes/:id/validar` | admin | ⬜ BACK-11 |
 | `POST /admin/reportes/:id/descartar` | admin | ⬜ BACK-11 |

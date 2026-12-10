@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +10,8 @@ import type {
   CambiosPrestador,
   DatosNuevoPrestador,
   FilaPrestador,
+  FiltrosPrestadorAdmin,
+  ResultadoPrestadorAdmin,
 } from '../repositories/prestador.repository';
 import { PrestadorRepository } from '../repositories/prestador.repository';
 
@@ -46,6 +49,57 @@ export class PrestadoresService {
 
   async obtenerPorUsuario(usuarioId: string): Promise<FilaPrestador | null> {
     return this.prestadores.buscarPorUsuario(usuarioId);
+  }
+
+  /**
+   * POST /prestadores (E-47): un prestador por cuenta. El `usuario_id` sale
+   * del token y el rol `anfitrion` se otorga en `crear`.
+   */
+  async crearParaUsuario(
+    usuarioId: string,
+    datos: Omit<DatosNuevoPrestador, 'usuarioId'>,
+  ): Promise<FilaPrestador> {
+    const existente = await this.prestadores.buscarPorUsuario(usuarioId);
+    if (existente) {
+      throw new ConflictException({
+        codigo: 'OPERACION_DUPLICADA',
+        mensaje: 'La cuenta ya tiene un prestador registrado.',
+      });
+    }
+    return this.crear({ ...datos, usuarioId });
+  }
+
+  /** GET /prestadores/mio: 404 si la cuenta no ha registrado prestador. */
+  async obtenerMio(usuarioId: string): Promise<FilaPrestador> {
+    const fila = await this.prestadores.buscarPorUsuario(usuarioId);
+    if (!fila) {
+      throw noEncontrado();
+    }
+    return fila;
+  }
+
+  /** PATCH /prestadores/mio: sin `usuarioId`, `verificado` ni `estado`. */
+  async actualizarMio(
+    usuarioId: string,
+    cambios: CambiosPrestador,
+  ): Promise<FilaPrestador> {
+    const fila = await this.obtenerMio(usuarioId);
+    const { usuarioId: _usuario, verificado: _v, estado: _e, ...permitidos } =
+      cambios;
+    if (Object.keys(permitidos).length === 0) {
+      throw datosInvalidos(
+        'cuerpo',
+        'Debe indicar al menos un campo para actualizar.',
+      );
+    }
+    return this.actualizar(fila.id, permitidos);
+  }
+
+  /** GET /admin/prestadores (soporte del panel §8). */
+  async listarAdmin(
+    filtros: FiltrosPrestadorAdmin,
+  ): Promise<ResultadoPrestadorAdmin> {
+    return this.prestadores.listarAdmin(filtros);
   }
 
   async actualizar(

@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import type { TokensAcceso } from '@trekko/contracts';
+import type { PayloadAccessToken, TokensAcceso } from '@trekko/contracts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AppConfig } from '../../../config/configuration';
 import type { RefreshToken } from '../entities/refresh-token.entity';
@@ -44,6 +44,19 @@ export class TokenService {
   /** Busca la fila por el token en claro recibido (nunca se guarda así). */
   async buscarRefresh(token: string): Promise<RefreshToken | null> {
     return this.refreshTokens.buscarPorHash(this.hashearRefresh(token));
+  }
+
+  /**
+   * Verifica un access token sin lanzar. Lo usan los endpoints `@Publico()`
+   * que necesitan reconocer opcionalmente al dueño/admin (OLA-2-B5); un token
+   * inválido o vencido se trata como anónimo.
+   */
+  async verificarAccess(token: string): Promise<PayloadAccessToken | null> {
+    try {
+      return await this.jwt.verifyAsync<PayloadAccessToken>(token);
+    } catch {
+      return null;
+    }
   }
 
   /** Revoca la familia completa (logout o detección de robo). */

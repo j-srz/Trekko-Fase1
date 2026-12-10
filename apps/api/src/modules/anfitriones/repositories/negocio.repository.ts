@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { ContactoNegocio } from '@trekko/contracts';
+import type {
+  ContactoNegocio,
+  EstadoSuscripcion,
+  PlanSuscripcion,
+} from '@trekko/contracts';
 import { DataSource } from 'typeorm';
 
 /** Fila cruda de `negocio` (snake_case, tal como la devuelve PostgreSQL). */
@@ -16,13 +20,25 @@ export interface FilaNegocio {
   updated_at: Date;
 }
 
-/** Datos para dar de alta un negocio desde el panel interno. */
+/** Negocio del prestador con categoría y última suscripción resumida. */
+export interface FilaNegocioPropio extends FilaNegocio {
+  categoria_slug: string;
+  categoria_nombre: string;
+  susc_plan: PlanSuscripcion | null;
+  susc_estado: EstadoSuscripcion | null;
+  susc_vigencia_inicio: string | null;
+  susc_vigencia_fin: string | null;
+}
+
+/** Datos para dar de alta un negocio desde el panel interno o el prestador. */
 export interface DatosNuevoNegocio {
   nombre: string;
   categoriaId: number;
   contacto: ContactoNegocio;
   propietarioId: string | null;
   creadoPor: string;
+  /** Vínculo con el prestador del token (OLA-2-B5). */
+  prestadorId?: string | null;
 }
 
 /** Cambios posibles sobre `negocio` (A-01 y E-21). */
@@ -45,8 +61,11 @@ export class NegocioRepository {
   async crear(datos: DatosNuevoNegocio): Promise<FilaNegocio> {
     const filas = await this.dataSource.query<FilaNegocio[]>(
       `
-        INSERT INTO negocio (nombre, categoria_id, contacto, propietario_id, creado_por)
-        VALUES ($1, $2, $3::jsonb, $4::uuid, $5::uuid)
+        INSERT INTO negocio (
+          nombre, categoria_id, contacto, propietario_id, creado_por,
+          prestador_id
+        )
+        VALUES ($1, $2, $3::jsonb, $4::uuid, $5::uuid, $6::uuid)
         RETURNING *
       `,
       [
@@ -55,6 +74,7 @@ export class NegocioRepository {
         JSON.stringify(datos.contacto),
         datos.propietarioId,
         datos.creadoPor,
+        datos.prestadorId ?? null,
       ],
     );
 
@@ -67,6 +87,45 @@ export class NegocioRepository {
       [id],
     );
     return filas[0] ?? null;
+  }
+
+  /**
+   * Negocios de un prestador (`GET /negocios/mio`). Se ordena la suscripción
+   * activa primero, luego la pendiente y después la más reciente.
+   */
+  async listarPorPrestador(
+    prestadorId: string,
+  ): Promise<FilaNegocioPropio[]> {
+    return this.dataSource.query<FilaNegocioPropio[]>(
+      `
+        SELECT
+          n.*,
+          c.slug AS categoria_slug,
+          c.nombre AS categoria_nombre,
+          s.plan AS susc_plan,
+          s.estado AS susc_estado,
+          s.vigencia_inicio::text AS susc_vigencia_inicio,
+          s.vigencia_fin::text AS susc_vigencia_fin
+        FROM negocio n
+        JOIN categoria c ON c.id = n.categoria_id
+        LEFT JOIN LATERAL (
+          SELECT ss.*
+          FROM suscripcion ss
+          WHERE ss.negocio_id = n.id
+          ORDER BY
+            CASE ss.estado
+              WHEN 'activa' THEN 0
+              WHEN 'pendiente' THEN 1
+              ELSE 2
+            END,
+            ss.created_at DESC
+          LIMIT 1
+        ) s ON true
+        WHERE n.prestador_id = $1::uuid
+        ORDER BY n.nombre ASC, n.id ASC
+      `,
+      [prestadorId],
+    );
   }
 
   /**
