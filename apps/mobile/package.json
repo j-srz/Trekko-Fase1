@@ -6,6 +6,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "preparar-paquetes": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build",
+    "eas-build-post-install": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build",
     "start": "corepack pnpm --filter @trekko/contracts build && corepack pnpm --filter @trekko/itinerario-core build && expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
