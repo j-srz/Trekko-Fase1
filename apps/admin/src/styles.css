@@ -118,6 +118,26 @@ td small{display:block;color:#9ba59f;font-size:9px;margin-top:4px}
 .empty-cell>*{display:block;margin:4px auto}.empty-cell .empty-icon{font-size:22px;color:#b2beb6}.empty-cell strong{font-size:11px}.empty-cell small{font-size:9px}
 .loading-overlay{height:35px;text-align:center;color:#87938b;background:#fffffff0}
 .list-footnote{display:flex;align-items:center;gap:8px;margin:14px 0;color:#939e97;font-size:9px}
+.action-group{display:flex;align-items:center;gap:12px}
+.action-link:disabled{color:#b7c0ba;cursor:wait;text-decoration:none}
+.detail-panel{margin-top:15px;padding:18px 18px 12px}
+.detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+.detail-heading h2{margin-bottom:4px}
+.detail-notice{margin:0 0 12px}
+.detail-table{white-space:nowrap}
+.detail-empty{margin:6px 0 10px;color:#8b9790;font-size:10px}
+.detail-footnote{margin:12px 0 2px;padding-top:10px;border-top:1px solid #f0f2f0;color:#9ba49e;font-size:9px}
+.base-pill{color:#256a4c;background:#ddf1e5;font-weight:700}
+.review-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.review-list li{border:1px solid #eef1ef;border-radius:9px;padding:12px 13px}
+.review-list li.review-hidden{background:#fafbfa;border-style:dashed;opacity:.75}
+.review-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.review-score{font-size:10px;font-weight:700;color:#2c704e}
+.review-text{margin:8px 0 9px;color:#5a6a60;font-size:10px;line-height:1.65}
+.review-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.aporte-texto{max-width:320px;white-space:normal}
+.aporte-texto span{display:block;color:#4d5d53;line-height:1.5}
+.fotos-cell{display:flex;flex-direction:column;gap:3px}
 .notice{border-radius:8px;padding:10px 12px;margin:0 0 16px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .notice.error{color:#9e4f4f;background:#fff1f0;border:1px solid #f6dedb}
 .notice.success{color:#317451;background:#eef8f1;border:1px solid #dcefe2}

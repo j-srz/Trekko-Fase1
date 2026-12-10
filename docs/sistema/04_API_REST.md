@@ -329,7 +329,9 @@ Respuesta por operación: `ok`, `duplicada` o `rechazada` con `motivo`.
 | `POST /admin/reportes/:id/validar` | admin | ⬜ BACK-11 |
 | `POST /admin/reportes/:id/descartar` | admin | ⬜ BACK-11 |
 
-> El panel admin solo consume usuarios, POIs e itinerarios en su primer tramo.
+> El panel admin consume usuarios, POIs, itinerarios, prestadores, fichas,
+> tarifas, reseñas y aportes. La búsqueda de `GET /admin/fichas` es local a la
+> página porque el endpoint no acepta `q` ni `destinoId` (OLA-2-B5).
 
 ---
 

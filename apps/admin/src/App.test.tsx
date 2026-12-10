@@ -31,7 +31,12 @@ describe('panel administrativo', () => {
         }), { status: 200 });
       }
 
-      const total = url.includes('/admin/usuarios') ? 42 : url.includes('/admin/pois') ? 18 : 76;
+      const total = url.includes('/admin/usuarios') ? 42
+        : url.includes('/admin/pois') ? 18
+        : url.includes('/admin/itinerarios') ? 76
+        : url.includes('/admin/prestadores') ? 12
+        : url.includes('/admin/fichas') ? 34
+        : 9;
       return new Response(JSON.stringify({ data: [], meta: { page: 1, limit: 1, total } }), { status: 200 });
     }));
 
@@ -44,6 +49,12 @@ describe('panel administrativo', () => {
     await waitFor(() => expect(screen.getByText('42', { selector: '.metric-value' })).toBeInTheDocument());
     expect(screen.getByText('18', { selector: '.metric-value' })).toBeInTheDocument();
     expect(screen.getByText('76', { selector: '.metric-value' })).toBeInTheDocument();
+    expect(screen.getByText('12', { selector: '.metric-value' })).toBeInTheDocument();
+    expect(screen.getByText('34', { selector: '.metric-value' })).toBeInTheDocument();
+    expect(screen.getByText('9', { selector: '.metric-value' })).toBeInTheDocument();
+    expect(screen.getByText('Prestadores', { selector: '.metric-title' })).toBeInTheDocument();
+    expect(screen.getByText('Ofertas del catálogo')).toBeInTheDocument();
+    expect(screen.getByText('Aportes pendientes')).toBeInTheDocument();
     expect(screen.getByText('Reportes abiertos')).toBeInTheDocument();
     expect(screen.getByText('Se habilitará al completar BACK-11')).toBeInTheDocument();
   });

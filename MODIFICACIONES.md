@@ -1906,3 +1906,45 @@
 - Offline de check-in, reseñas y aportes (encolarlos en `cola_sync` requiere handler y decisión de Ola 3/4).
 - Validar en device con development build: flujo completo, a11y y cámara/fotos (las fotos del aporte quedan fuera).
 - Fotos de aporte: la UI no las envía en esta ola (solo texto y duración).
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-2-B5 (parte Admin) / panel administrativo de prestadores, ofertas y moderación.**
+
+## Qué se agregó o cambió
+- Nuevas secciones del panel: **Prestadores**, **Ofertas** y **Aportes** en `apps/admin/src/App.tsx` (navegación, títulos y montaje).
+- Nuevos componentes en `apps/admin/src/components/`:
+  - `prestadores.tsx`: lista paginada con búsqueda y filtros `verificado`/`estado`; acciones Verificar, Quitar verificación, Suspender y Reactivar con confirmación y reemplazo de la fila con la respuesta del `PATCH`.
+  - `ofertas.tsx`: fichas con filtros `tipo`, `estado` y `esEjemplo`; búsqueda local a la página; panel de «Tarifas» (`GET /fichas/:id/tarifas`, marca `esBase`) y de «Reseñas» (`GET /fichas/:id/resenas`, marca `origen='semilla'` como «Ejemplo», oculta/muestra con `PATCH /admin/resenas/:id`).
+  - `aportes.tsx`: cola de aportes con filtro por estado (abre en `pendiente`) y acciones Aprobar/Rechazar con `POST /admin/aportes/:id/moderar` y recarga.
+  - `comunes.tsx`: `mensajeDe`, `fechaCorta`, `moneda`, `Status`, `MetricCard` y `PieDeTabla` compartidos.
+- `apps/admin/src/api.ts`: alias `ClienteAdmin = ReturnType<typeof crearClienteAdmin>`.
+- Resumen: contadores nuevos de prestadores, fichas y aportes pendientes (misma consulta de 10 s, `limit=1`) e insignia de aportes pendientes en la navegación.
+- `apps/admin/src/styles.css`: estilos de panel de detalle, listas de reseñas, grupo de acciones y celdas de aportes.
+- Pruebas nuevas en `apps/admin/src/App.secciones.test.tsx` (4) y ampliación de la prueba de métricas en `apps/admin/src/App.test.tsx`.
+- Documentación: `docs/sistema/08_PANEL_ADMIN.md`, `docs/sistema/04_API_REST.md` y `docs/DECISIONES.md` (OLA2B5-A01…A07).
+
+## Motivo
+- Completar la parte Admin de OLA-2-B5 (panel §8 de la guía) usando solo endpoints y contratos existentes: verificar prestadores, ver ofertas/tarifas, moderar reseñas y aportes.
+
+## Archivos afectados
+- `apps/admin/src/App.tsx`, `api.ts`, `styles.css`, `App.test.tsx`
+- `apps/admin/src/App.secciones.test.tsx` (nuevo)
+- `apps/admin/src/components/{comunes,prestadores,ofertas,aportes}.tsx` (nuevos)
+- `docs/sistema/08_PANEL_ADMIN.md`, `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Estado de las bases y nativos
+- No se tocó la API, migraciones, seeds, móvil ni `trekko_dev`. No se agregaron dependencias.
+- No se inventaron endpoints: `GET /admin/fichas` no acepta `q` ni `destinoId`; la búsqueda de Ofertas es local a la página (OLA2B5-A03).
+
+## Verificación
+- `corepack pnpm --filter admin lint`: verde.
+- `corepack pnpm --filter admin typecheck`: verde.
+- `corepack pnpm --filter admin test`: 3 archivos / 8 pruebas verdes.
+- `corepack pnpm --filter admin build`: verde (Vite 8.4.1).
+
+## Pendientes
+- Listado administrativo de reseñas ocultas para poder mostrarlas después de recargar (hoy solo se conservan en la sesión del panel).
+- Búsqueda de fichas por texto/destino en la API (`GET /admin/fichas`).
+- Validación manual del panel en navegador real y a11y con lector de pantalla.
