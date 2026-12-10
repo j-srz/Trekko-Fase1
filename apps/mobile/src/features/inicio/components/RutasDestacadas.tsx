@@ -4,14 +4,11 @@ import { useRouter } from 'expo-router';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
-import { Banner, Boton, Cargando, Icono } from '@/shared/ui';
-
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { Banner, Cargando, Icono } from '@/shared/ui';
 import {
   formatearDuracion,
   formatearMxn,
-  textoMetaRuta,
-  textoUsos,
 } from '@/features/itinerarios/formato';
 import { useRutasDestacadas } from '@/features/itinerarios/hooks/useRutas';
 import {
@@ -20,13 +17,14 @@ import {
   TESTID,
   testIdRuta,
   TIPO_BANNER,
-  VARIANTE,
 } from '@/features/itinerarios/types';
 
+const TITULO_RUTAS = 'Rutas recomendadas';
+
 /**
- * Sección "Trekko Originals" de Inicio (FRONT-06 tarea 6). Las rutas vienen
- * del pull de E-15 a la caché local; los botones llevan a Mis itinerarios y al
- * formulario de generación.
+ * Sección de rutas recomendadas de Inicio (FRONT-06 tarea 6). Las rutas vienen
+ * del pull de E-15 a la caché local. Solo muestra rutas: la creación y la
+ * gestión de itinerarios viven en la pestaña Itinerario (UI-01-25).
  *
  * FRONT-07 separa cargando / vacío / error: antes la sección decía "no hay
  * rutas" durante la primera lectura de la caché.
@@ -41,10 +39,7 @@ export function RutasDestacadas() {
   return (
     <View style={estilos.contenedor} testID={TESTID.rutas}>
       <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
-        {t('itinerarios.originalsTitulo')}
-      </Text>
-      <Text allowFontScaling style={estilos.detalle}>
-        {t('itinerarios.originalsDetalle')}
+        {TITULO_RUTAS}
       </Text>
 
       {error !== null ? (
@@ -81,37 +76,28 @@ export function RutasDestacadas() {
                 style={({ pressed }) => [estilos.tarjeta, pressed ? estilos.presionado : null]}
                 testID={testIdRuta(ruta.id)}
               >
-                <View style={estilos.filaTitulo}>
-                  <Icono color={colores.verdeAventuraTexto} name={ICONOS.ruta} size={18} />
-                  <Text allowFontScaling style={estilos.nombreRuta}>
-                    {ruta.titulo}
+                <View style={estilos.fotoRuta}>
+                  <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={30} />
+                </View>
+                <Text allowFontScaling numberOfLines={2} style={estilos.nombreRuta}>
+                  {ruta.titulo}
+                </Text>
+                <View style={estilos.filaMeta}>
+                  <Text allowFontScaling style={estilos.metaCosto}>
+                    {formatearMxn(ruta.costoEstimado)}
+                  </Text>
+                  <Text allowFontScaling style={estilos.meta}>
+                    {formatearDuracion(ruta.duracionMin)}
                   </Text>
                 </View>
-                <Text allowFontScaling style={estilos.meta}>
-                  {textoMetaRuta(ruta.costoEstimado, ruta.duracionMin)}
-                </Text>
-                <Text allowFontScaling style={estilos.meta}>
-                  {textoUsos(ruta.usos)}
-                </Text>
               </Pressable>
             );
           })}
         </ScrollView>
       )}
 
-      <View style={estilos.acciones}>
-        <Boton
-          etiqueta={t('itinerarios.misItinerarios')}
-          onPress={() => router.push('/itinerario')}
-          variante={VARIANTE.secundario}
-        />
-        <Boton
-          etiqueta={t('itinerarios.crear')}
-          onPress={() => router.push('/itinerario/nuevo')}
-          testID={TESTID.crear}
-          variante={VARIANTE.texto}
-        />
-      </View>
+      {/* Sin accesos a «Mis itinerarios» ni «Crear itinerario»: esa gestión
+          queda solo en la pestaña Itinerario (UI-01-25). */}
     </View>
   );
 }
@@ -122,6 +108,7 @@ const estilos = StyleSheet.create({
   },
   titulo: {
     ...tipografia.subtitulo,
+    fontWeight: '700',
     color: colores.textoPrimario,
   },
   detalle: {
@@ -133,34 +120,46 @@ const estilos = StyleSheet.create({
     paddingVertical: espacio.xs,
   },
   tarjeta: {
-    width: 220,
-    gap: espacio.xs,
-    padding: espacio.md,
-    borderRadius: radio.tarjeta,
+    width: 172,
+    overflow: 'hidden',
+    gap: espacio.sm,
+    paddingBottom: espacio.sm,
+    borderRadius: radio.boton,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  fotoRuta: {
+    height: 86,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
   },
   presionado: {
     opacity: 0.85,
   },
-  filaTitulo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacio.xs,
-  },
   nombreRuta: {
-    ...tipografia.cuerpo,
+    ...tipografia.secundario,
     fontWeight: '700',
     color: colores.textoPrimario,
     flexShrink: 1,
+    paddingHorizontal: espacio.sm,
+  },
+  filaMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: espacio.xs,
+  },
+  metaCosto: {
+    ...tipografia.pie,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colores.textoPrimario,
   },
   meta: {
-    ...tipografia.secundario,
+    ...tipografia.pie,
     color: colores.textoSecundario,
-  },
-  acciones: {
-    gap: espacio.xs,
-    paddingTop: espacio.xs,
   },
 });

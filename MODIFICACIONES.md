@@ -1182,3 +1182,440 @@
 
 ## Archivos afectados
 - `docs/PROGRESO.md`, `docs/DECISIONES.md`, `AGENTS.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Verificación manual de Fase 1 en el emulador `Medium_Phone_API_37.0` (sin paso de implementación).**
+
+## Qué se agregó o cambió
+- **Sin cambios de código ni de specs.** Se puso a punto el worktree `C:\trekko-run` (rama `main` en `4c0dfe6`, FRONT-07 mergeado) para probar la app completa.
+- Worktree: `corepack pnpm install --frozen-lockfile` (el lockfile era posterior al último install del worktree), compilación de `@trekko/contracts` y `@trekko/itinerario-core` (`dist` no existía en este worktree) y `apps/mobile/.env` con `EXPO_PUBLIC_API_URL=http://10.0.2.2:3000`.
+- Base de datos: `trekko_dev` con 3 migraciones (DB-01/02/04), 12 POIs `[DEMO]`, 5 municipios, 6 categorías y las 2 rutas de **Trekko Originals** (`Centro de Aguascalientes` 813.33 MXN/199 min y `Sabores de Calvillo` 393.73 MXN/214 min); `db:migrate` sin pendientes y `seed:dev` idempotente (0 insertados).
+- Se reinició **Metro** (`expo start` desde el worktree) porque el proceso anterior era previo a FRONT-06 y no tenía en caché `@trekko/itinerario-core`; el bundle Android (1 883 módulos) y el esquema local **v2** de WatermelonDB se generaron sin errores.
+- **No hizo falta recompilar el APK**: las dependencias nativas no cambiaron después del build de FRONT-05/hotfix (FRONT-06/07 solo añaden JS y el paquete puro `@trekko/itinerario-core`); se recargó el bundle desde Metro. APK `com.trekko.app` 0.1.0 ya instalado en `emulator-5554`.
+- Verificación en device con `uiautomator`: login real con usuario de prueba → Inicio con 12 POIs y 2 rutas Originals; ficha de POI con descripción/horario; detalle de ruta con paradas y botón «Usar esta ruta»; pestaña Mapa con el aviso esperado por falta de clave; Perfil con cierre de sesión; generación de itinerario **online** ($150/45 min) y **sin conexión** (datos `svc data disable`, «Calculado sin conexión», 4 lugares guardados / 8 omitidos).
+- Usuario de prueba creado para esta sesión: `demo.fase1@trekko.test` / `TrekkoDemo2026` (rol `explorador`). Se creó por API (`POST /auth/register`), no por seed.
+- `git status` del worktree limpio al terminar: `expo start` regenera `apps/mobile/expo-env.d.ts` y crea `apps/mobile/.gitignore`; ambos se revirtieron/eliminaron para no ensuciar el worktree.
+
+## Motivo
+- Dejar evidencia reproducible de que la app de Fase 1 arranca y opera en el emulador sin cambios de código, y documentar las dos limitaciones que el humano debe conocer al probar.
+
+## Observaciones (no son bugs nuevos)
+- **Mapa sin teselas:** no hay `GOOGLE_MAPS_API_KEY` en `apps/mobile/.env`; desde F0505-12 la pestaña muestra «El mapa no está disponible en este build» en lugar de tumbar la app. Para ver el mapa hay que definir la clave y regenerar el bundle/APK.
+- **Itinerarios offline:** la generación local solo usa POIs con **detalle** cacheado (`GET /pois/:id`, abrir la ficha). Con solo el resumen E-08, el resultado sale vacío con «N lugares omitidos por falta de datos» (comportamiento documentado en F0404-03/FRONT-06). Para probar offline hay que abrir antes 3–4 fichas.
+
+## Archivos afectados
+- `MODIFICACIONES.md` (esta entrada)
+- Entorno (no versionado): `C:\trekko-run` (install + `dist` de contratos/núcleo), procesos de Metro/API, datos de `trekko_dev` (usuario de prueba)
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Rediseño visual (rama `feat/ui-redesign`) — Etapa 1: análisis de Stitch y creación de `docs/DESIGN.md`.**
+
+## Qué se agregó o cambió
+- **Rama aislada `feat/ui-redesign` creada desde `main`** (commit 4c0dfe6, punta de FRONT-07/QA-01); las ramas `step/*` no se tocan. Antes de empezar se comprometió aparte el registro previo sin confirmar de la verificación en emulador (commit 982eb1e, solo bitácora).
+- **`docs/DESIGN.md` (nuevo)**: referencia permanente del sistema de diseño con la dirección visual ("exploración con profundidad"), traducción de color Stitch→Trekko, tokens aditivos, escala tipográfica, sombras, radios, anatomía de tarjetas/botones/chips/badges/placeholder/barra flotante/timeline, reglas de adaptación por pantalla (Login/Registro, Inicio, Ficha de POI, Mapa, Trekko Originals, Itinerarios, Perfil), descartes explícitos e invariantes de accesibilidad/pruebas.
+- **Análisis de `docs/specs/FRONT/stitch_mobile_app_visual_redesign/`** (5 mockups: inicio, detalle de ruta, detalle de hospedaje, crear itinerario, detalle de destino), sobre sus `code.html` (CSS completo). **Los `screen.png` no se pudieron inspeccionar: el modelo de esta sesión no recibe imágenes** (limitación ya documentada en la bitácora del 2026-11-25).
+- **Decisiones registradas en `docs/DECISIONES.md` (UI01-01…UI01-11)**, destacando: navy de Stitch descartado (ancla `azulProfundo #0A3641`); token aditivo `colores.fondo #FAF8F5` sin tocar `blancoHueso #F8F9FA` (contrato FRONT-01); tokens `verdeSuave`/`superficieSuave` con AA calculado; sombras teñidas de azul en 2 niveles; rol tipográfico `etiqueta`; ficción de Stitch descartada (eventos, reservas, notificaciones, formulario ficticio); degradados aplazados (sin `expo-linear-gradient`); barra flotante con Perfil desacoplado manteniendo `PESTANAS`; placeholder elegante obligatorio para fotos ausentes.
+- **Sin cambios de código ni de pantallas en esta etapa.** La Etapa 2 (aplicación por bloques: `core/theme`+`shared/ui` → barra de pestañas y Auth → Inicio y Ficha → Mapa e Itinerarios) queda pendiente de aprobación del humano.
+
+## Motivo
+- Instrucción explícita del humano: rediseño visual en dos etapas, con `docs/DESIGN.md` como referencia permanente, rama aislada desde `main`, identidad de marca intacta, `testID`s/accesibilidad sin cambios y las 298 pruebas en verde.
+
+## Archivos afectados
+- `docs/DESIGN.md` (nuevo), `docs/DECISIONES.md` (sección UI01-01…11), `MODIFICACIONES.md` (esta entrada)
+
+---
+
+## Fecha y Paso/Spec
+**2026-11-25 — Rediseño visual (rama `feat/ui-redesign`) — Etapa 2: aplicación por bloques (aprobada por el humano).**
+
+## Qué se agregó o cambió
+- **Bloque A — Núcleo** (commit `c0d1834`): `core/theme/tokens.ts` con tokens **aditivos** (`colores.fondo #FAF8F5`, `verdeSuave #E6F7F0`, `superficieSuave #F0EDE6`, `elevacion.tarjeta/flotante`, `radio.imagen 24`, `tipografia.etiqueta`, `tema.elevacion`) sin tocar ningún valor existente; `Pantalla` con lienzo cálido y nueva prop opcional `pie` (barra de acción fija fuera del scroll, con área segura inferior); `Tarjeta` y `Banner` con sombra suave + hairline; `Campo` de fondo suave sin borde (el error sí se marca) y nueva prop `icono`; `EstadoVacio` con círculo suave; **componente nuevo `SinFoto`** (placeholder elegante: fondo suave + icono de categoría + etiqueta, DESIGN §6.7) con prueba propia; `_layout` raíz sobre `colores.fondo`; matriz de `contraste.test.ts` ampliada con 8 combinaciones nuevas (todas AA ≥ 5:1).
+- **Bloque B — Pestañas y Auth** (commit `b5c1044`): barra de navegación **flotante tipo píldora** con las tres primeras pestañas en cápsula y **Perfil circular desacoplado** (patrón Stitch, DESIGN §6.10) vía `tabBar` personalizado de expo-router (API real `navigateToTab`/`insets`; `PESTANAS`, orden y etiquetas intactos; rol `tab` + estado `selected` en cada botón; `pointerEvents box-none` para que el mapa reciba toques en el hueco); bloques de marca en Login/Registro (círculo verde suave + nombre desde i18n).
+- **Bloque C — Inicio y Ficha** (commit `b615dd5`): `PoiTarjeta` con bloque de categoría (48 dp, icono por slug) y *eyebrow* de categoría en versalitas verdes; `EstadoAbierto` como insignia suave por estado; `Buscador` con lupa; `FiltrosPoi` con panel elevado y secciones con *eyebrows*; `RutasDestacadas` (Trekko Originals) con bloque de icono y costo destacado; lista de Inicio con padding para la barra flotante; **ficha `poi/[id]` con héroe** (foto principal con radio 24 o `SinFoto` cuando no hay foto — regla del humano), botón "volver" circular sobre el héroe, insignia "Destacado" sobre la imagen, costo en verde `700` y resto de fotos como tira horizontal.
+- **Bloque D — Mapa, Itinerarios y Perfil** (commit `462fb4a`): `ParadaItem` y `ResultadoItinerario` con **timeline vertical verde** (línea guía continua + punto por parada, DESIGN §6.11); bloques de resumen elevados; `FormularioItinerario` en tarjeta elevada con secciones *eyebrow*; pantalla de ruta con **barra de acción inferior fija** (`Pantalla pie`: costo/duración + "Usar esta ruta") y timeline de paradas sobre tarjetas suaves; hoja del mapa con radio 24 y `elevacion.flotante`; marco del mapa con radio de héroe; `EstadoSync` como insignia suave; perfil con avatar y espaciador para la barra flotante.
+- **Sin cambios en:** `@trekko/contracts`, `core/{db,sync,api,auth,conectividad}`, `services/`, repositorios, hooks, `testID`s y etiquetas de accesibilidad. Cero literales nuevos en JSX: los valores técnicos nuevos son constantes (`ICONOS.buscador/volver` en catálogo, `ICONO_CATEGORIA`, `ICONOS.brujula/persona` en auth).
+- **Snapshot de `PoiTarjeta` regenerado dos veces con intención** (Bloque A: elevación de la tarjeta; Bloque C: nueva anatomía) — decisión UI01-10; los `testID`s y la etiqueta accesible de la tarjeta no cambiaron.
+- El bundle de `expo export` se generó solo para validar Metro y **no** quedó versionado (se enmendó el commit del Bloque D, que lo había capturado por accidente al resolver la ruta de salida dentro de `apps/mobile`).
+
+## Motivo
+- Etapa 2 aprobada por el humano ("Sí, aplica los 4 bloques"): aplicar `docs/DESIGN.md` en 4 bloques con validación `typecheck → lint → test` en cada uno, manteniendo `main` intacto.
+
+## Validación ejecutada
+- **Baseline previo a cualquier cambio:** `typecheck` ✔, `lint` ✔, `test` ✔ (**61 suites / 298 pruebas / 1 snapshot**).
+- **Bloque A:** ✔ ✔ ✔ — **62 suites / 308 pruebas** (298 previas + 2 de `SinFoto` + 8 filas de contraste; snapshot de `PoiTarjeta` actualizado a propósito).
+- **Bloque B:** ✔ ✔ ✔ (308).
+- **Bloque C:** ✔ ✔ ✔ (308; snapshot de `PoiTarjeta` actualizado de nuevo).
+- **Bloque D:** ✔ ✔ ✔ (308) y `expo export --platform android` ✔ (1 734 módulos, bundle 3.8 MB; salida eliminada).
+- Se usó el `PATH` con `jbr\bin` (F0101-08) para `lint`/`test`.
+
+## Archivos afectados
+- `apps/mobile/src/core/theme/tokens.ts`, `apps/mobile/src/core/a11y/__tests__/contraste.test.ts`
+- `apps/mobile/src/shared/ui/{pantalla,tarjeta,campo,banner,estado-vacio,index}.tsx`, `apps/mobile/src/shared/ui/sin-foto.tsx` (nuevo) y `__tests__/sin-foto.test.tsx` (nuevo), snapshot de `PoiTarjeta`
+- `apps/mobile/app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(auth)/{login,registro}.tsx`, `app/poi/[id].tsx`, `app/ruta/[id].tsx`, `app/itinerario/index.tsx`
+- `apps/mobile/app/(tabs)/{inicio,mapa,perfil}.tsx`
+- `apps/mobile/src/features/{catalogo, inicio, itinerarios, mapa, auth}/**` (componentes y tipos indicados arriba; sin tocar servicios/hooks/repositorios)
+- `MODIFICACIONES.md`, `docs/DECISIONES.md` (estado de UI01)
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 — Rediseño Figma Fase 1 (rama `feat/ui-redesign`) — UI-01, paso 1: registro.**
+
+## Qué se agregó o cambió
+- **Registro del paso `UI-01`** en `docs/PROGRESO.md` (🟨, en curso) con las decisiones `UI-01-01…11` en `docs/DECISIONES.md`.
+- **Nota en `docs/DESIGN.md`** (sin reescribir el documento): la navegación de §6.10 y UI01-08 queda superada por UI-01.
+- Sin cambios de código en este paso.
+
+## Motivo
+- Instrucción del humano: aplicar el diseño de las 17 pantallas de `Downloads/Trekko-Fase1-Android` por bloques, con registro propio y `DESIGN.md` como referencia que no se reescribe.
+
+## Archivos afectados
+- `docs/PROGRESO.md`, `docs/DECISIONES.md`, `docs/DESIGN.md` (solo nota), `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 — Rediseño Figma Fase 1 (rama `feat/ui-redesign`) — UI-01, bloques 1–6 (aplicación del diseño y registro).**
+
+## Qué se agregó o cambió
+- **Bloque 1 — componentes compartidos** (`614260c`): `shared/ui/cabecera.tsx` (volver circular + título), `insignia.tsx` (píldora informativa no interactiva) y `progreso-pasos.tsx` (asistente «PASO n DE N»).
+- **Bloque 2 — navegación** (`46fe796`): pestañas Inicio · Directorio · Itinerario + Cuenta. `app/(tabs)/grupos.tsx` se elimina; `app/(tabs)/mapa.tsx` pasa a `app/mapa.tsx` (ruta de pila); `app/itinerario/index.tsx` pasa a `app/(tabs)/itinerario.tsx`; nueva `app/(tabs)/directorio.tsx`. `PESTANAS` y las cadenas de pestañas se actualizan (UI-01-02).
+- **Bloque 3 — Inicio y Directorio** (`9492751`): Inicio con chips, carrusel «Lugares para descubrir», Trekko Originals y «Dónde hospedarte»; Directorio con conteo y filas (`PoiFila`, nuevo). Los `testID` `inicio-*` se conservan.
+- **Bloque 4 — Ficha de POI y detalle de ruta** (`69cc372`): ficha con insignia de categoría, dirección bajo el título, tarjeta de ubicación y barra con «Guardar» deshabilitado + contacto. Detalle de ruta con marcador de tipo, estadísticas, tarjeta de mapa en espera y barra con «Usar esta ruta» (fecha conservada) y dos acciones deshabilitadas.
+- **Bloque 5 — Itinerarios** (`ac0da06`): asistente de 4 pasos sobre `FormularioItinerario` (mismos campos y validaciones), revisión con días y destinos (`ResultadoItinerario`), pestaña con estado vacío y tarjetas, detalle guardado con «Editar paradas», y edición Edición 01–05 (`app/itinerario/editar/[id].tsx` + `EditorItinerario`, mock con TODO).
+- **Bloque 6 — Cuenta** (`0c976b6`): menú de Cuenta con avatar de iniciales, filas sin contrato deshabilitadas y «Cerrar sesión» conservado.
+- Nuevas pruebas: `shared/ui/__tests__/cabecera-insignia-pasos.test.tsx`, `catalogo/components/__tests__/PoiFila.test.tsx`, `inicio/__tests__/directorio.test.tsx`. `inicio.test.tsx` y `FormularioItinerario.test.tsx` reescritas para el nuevo comportamiento.
+
+## Motivo
+- Instrucción del humano: aplicar las 17 pantallas de `Downloads/Trekko-Fase1-Android` por bloques, con validación en cada uno y `CAMBIOS_DISENO.md` como relevo para DeepSeek.
+
+## Validación ejecutada (`corepack pnpm --filter mobile …`, con `PATH` a `jbr\bin`)
+| Bloque | typecheck | lint | jest |
+|---|---|---|---|
+| 1 | ✔ | ✔ | `src/shared/ui`: 11 suites / 28 pruebas |
+| 2 | ✔ | ✔ | 63 suites / 310 pruebas |
+| 3 | ✔ | ✔ | 65 suites / 321 pruebas (tras regenerar `.expo/types` con `expo start` breve) |
+| 4 | ✔ | ✔ | 65 suites / 321 pruebas |
+| 5 | ✔ | ✔ | 65 suites / 324 pruebas |
+| 6 | ✔ | ✔ | 65 suites / 324 pruebas; `expo export --platform android` ✔ |
+
+## Archivos afectados
+- Ver `CAMBIOS_DISENO.md` (lista completa con la imagen de Figma aplicada en cada archivo).
+- `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-12…19), `MODIFICACIONES.md`, `apps/mobile/eslint.config.mjs`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Cierre de pendientes visuales de `feat/ui-redesign` - UI-01, continuación (banner, `danger`, perfil y TODOs).**
+
+## Qué se agregó o cambió
+- **Boton `danger`:** nueva variante roja en `shared/ui/boton.tsx`; «Quitar» y «Quitar parada» de la edición la usan (UI-01-20).
+- **Banner «Itinerario guardado» (UI-01-17):** `Banner` admite `etiquetaCerrar`/`onCerrar`. `app/itinerario/nuevo.tsx` navega a `/itinerario?guardado=1`; la lista muestra el aviso y limpia el parámetro (UI-01-21).
+- **Editar perfil (E-06):** `AuthService.actualizarPerfil` hace `PATCH /perfil`; `actualizarUsuarioSesion` refresca SecureStore + Zustand; hook `useActualizarPerfil` (validación 2–80 y doble envío); pantalla `app/perfil/editar.tsx`. La pestaña Cuenta muestra «Perfil actualizado» al volver (UI-01-22).
+- **Pantallas informativas:** `app/informacion.tsx` para Guardados, Ayuda, Cuenta e información y Acerca de. «Cuenta» pinta correo, roles, modo y verificación reales; «Acerca» usa la versión de `expo-constants` y enlaza al aviso de privacidad (UI-01-23).
+- **Sugerencias reales en la edición:** `useSugerenciasParada` lee la caché local, filtra por municipio, excluye paradas existentes y exige duración; `EditorItinerario` recibe las alternativas (UI-01-24). Se eliminan los datos mock.
+- **Los 16 `TODO: Conectar con DeepSeek` se resolvieron:** se conectó lo que tiene contrato/datos (perfil, cuenta, sugerencias) y se dejó comentario de contrato pendiente donde no lo hay (PATCH de E-14, favoritos, autor del POI, mapa por parada, ritmo/entorno/transporte).
+- **`apps/mobile/expo-env.d.ts`:** restaurado a la versión versionada con la nota de CI (el CLI lo había reescrito). No se toca `docs/specs/`.
+
+## Motivo
+- Instrucción del humano: completar los pendientes visuales, revisar los 16 TODO y actualizar `CAMBIOS_DISENO.md`/`PROGRESO.md` sin tocar `docs/specs` ni el trabajo previo de UI-01.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✅
+- `corepack pnpm --filter mobile lint` ✅ (con `jbr\bin` en el `PATH`)
+- `corepack pnpm --filter mobile test` ✅ **66 suites / 328 pruebas**
+- `expo export --platform android` ✅
+- `.expo/types/router.d.ts` regenerado para las rutas nuevas (`/informacion`, `/perfil/editar`).
+
+## Archivos afectados
+- `apps/mobile/src/shared/ui/{boton,banner}.tsx`, `app/(tabs)/{itinerario,perfil}.tsx`, `app/perfil/editar.tsx`, `app/informacion.tsx`, `app/itinerario/{nuevo.tsx,editar/[id].tsx}`, `app/{poi,ruta}/[id].tsx`, `src/core/auth/sesion.store.ts`, `src/core/i18n/es.ts`, `src/features/auth/**`, `src/features/itinerarios/**`, `apps/mobile/expo-env.d.ts`, pruebas del perfil y del hook.
+- `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-20…24), `MODIFICACIONES.md`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Limpieza de Inicio + catálogo ampliado + auditoría del generador (CAT-01…05).**
+
+## Qué se agregó o cambió
+- **Inicio/Directorio (UI-01-25):** se retiran «Mis itinerarios», «Crear itinerario» y «Ver en el mapa». La creación/gestión queda solo en la pestaña Itinerario; el mapa deja de tener entrada en la navegación principal. Se actualizaron `inicio.test.tsx` y `directorio.test.tsx` sin tocar los `testID` de Itinerario.
+- **Catálogo (CAT-01…04):** se elimina `pois-demo.ts` y se crea `apps/api/src/database/seeds/pois/` con `perfiles.ts` (datos locales por municipio), `generador.ts` (100 lugares deterministas por municipio) e `index.ts` (inserción idempotente por `nombre + municipio_id`, limpieza de legado `[DEMO]`). Total: **500 lugares** (Aguascalientes, Calvillo, Real de Asientos, San José de Gracia y Pabellón de Hidalgo), con fotos públicas de Picsum, coordenadas aproximadas, costos/duraciones/horarios y sin etiquetas demo.
+- **Rutas Originals:** ahora usan lugares del catálogo real (Catedral, Mercado Terán, Jardín de San Marcos; Parroquia de Calvillo, Museo de la Guayaba, Presa de Malpaso) y actualizan la descripción de rutas ya existentes.
+- **Generador (CAT-05):** se corrigió `generarLocal` para filtrar los POIs por `municipioId`; con el catálogo ampliado, un itinerario de un municipio podía mezclar lugares de otro. Se añadieron pruebas con 100 candidatos en el núcleo y 100+100 en el móvil, verificando que no se duplican paradas.
+- **Seed de desarrollo:** `seed:dev` aplicado sobre `trekko_dev` (497 nuevos + 3 existentes; 509 filas, 0 con `[DEMO]`, 0 sin fotos). La diferencia son los 12 registros legado saneados (no se borran por FKs de rutas/itinerarios).
+- **Pruebas:** `seeds-f1.e2e-spec.ts` ahora exige 100 por municipio, sin demo, con fotos y coordenadas ≤0.03°; limpia el catálogo en `afterAll` para no contaminar catálogo/radio.
+
+## Motivo
+- Instrucción del humano: limpiar la navegación de Inicio, sustituir el catálogo demo por ~100 lugares por municipio con fotos y auditar el generador con el catálogo ampliado.
+
+## Validación ejecutada
+- `corepack pnpm --filter api typecheck` ✅ / `lint` ✅ / `test` ✅ **28 suites / 261 pruebas** + núcleo **3 suites / 18 pruebas**
+- `corepack pnpm --filter mobile typecheck` ✅ / `lint` ✅ / `test` ✅ **66 suites / 330 pruebas**
+- `seed:dev` sobre `trekko_dev`: 500 del catálogo + 12 legado saneados; `[DEMO]` = 0.
+- Fotos verificadas con `GET https://picsum.photos/seed/trekko-aguascalientes-0/800/600` → 200 `image/jpeg`.
+
+## Archivos afectados
+- `apps/api/src/database/seeds/pois/**` (nuevo), `seeds/index.ts`, `seeds/rutas-originals.ts`, `seeds/pois-demo.ts` (eliminado), `modules/catalogo/dto/poi-resumen.dto.ts`, `test/seeds-f1.e2e-spec.ts`.
+- `apps/mobile/app/(tabs)/{inicio,directorio}.tsx`, `src/features/inicio/components/RutasDestacadas.tsx`, `src/core/i18n/es.ts`, `src/features/itinerarios/services/generador-local.service.ts` y sus pruebas.
+- `packages/itinerario-core/__tests__/generar-itinerario.spec.ts`.
+- `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-25, CAT-01…05), `MODIFICACIONES.md`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Detalle de Ruta: actualización visual y guía de datos pendientes (UI-01, continuación).**
+
+## Qué se agregó o cambió
+- Se reorganizó `app/ruta/[id].tsx` para acercarlo a la referencia móvil: portada con respaldo `SinFoto`, botón volver superpuesto, datos disponibles en tarjetas, timeline, autor, mapa de respaldo y acciones inferiores.
+- Se conservaron los estados, el flujo de fecha de «Usar esta ruta», las navegaciones y los `testID` existentes.
+- Los datos ausentes (portada, categoría de ruta, ubicación legible, alias, horario/traslado y coordenadas del mapa) quedaron señalados con comentarios `TODO: Conectar con DeepSeek`; no se añadieron datos ficticios.
+- Se añadió `GUIA_DB_DISENO.md` con el estado actual y una propuesta de campos, DTOs/endpoints, seeds y migración offline-first. No se modificaron tablas, contratos ni endpoints.
+- Se añadieron pruebas de pantalla para el respaldo visual, la fecha de uso y la navegación a la ficha de POI. `docs/PROGRESO.md` conserva UI-01 como pendiente de revisión visual humana.
+
+## Motivo
+- Ajustar únicamente la presentación del Detalle de Ruta a la referencia entregada, manteniendo el comportamiento Fase 1 y documentando los requisitos de datos que requieren aprobación e implementación posterior.
+- La propuesta de `GUIA_DB_DISENO.md` no sustituye decisiones aprobadas ni inicia migraciones.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✅
+- `corepack pnpm --filter mobile lint` ✅ (con `jbr\bin` en el `PATH`)
+- `corepack pnpm --filter mobile exec jest --runInBand src/features/itinerarios/__tests__/ruta-detalle.test.tsx` ✅ **1 suite / 2 pruebas**
+- `git diff --check` ✅
+
+## Archivos afectados
+- `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/features/itinerarios/__tests__/ruta-detalle.test.tsx`
+- `GUIA_DB_DISENO.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — UI-02: carga incremental del Directorio y portada de POI.**
+
+## Qué se agregó o cambió
+- El Directorio conserva los filtros, el conteo completo y el orden local, pero entrega los POIs visibles en lotes de 20. Cambiar los filtros reinicia la lista y su desplazamiento; se mantienen `FlatList`, testIDs, estados vacíos, refresh y navegación.
+- `imagenUrl` llega en los resúmenes E-08/E-10 y el resumen embebido en E-09 desde la primera foto almacenada. La caché actualiza la portada en `fotos_json` sin borrar fotos de detalle cuando el campo se omite; `null` representa ausencia.
+- En respuesta a la carga lenta observada al sincronizar el catálogo (509 POIs activos en el servidor; la caché avanzó de 358 a 467 mientras el cursor seguía sin actualizarse), el pull móvil aplica cada página E-10 (hasta 50 registros) con una única transacción `database.write` + `database.batch`, agrupando altas, actualizaciones y bajas sin cambiar el cursor ni la paginación REST. Ajuste autorizado por el humano.
+- Se añadieron pruebas de portada, lote incremental, reinicio por filtro, conteo y ausencia/preservación de fotos. No se modificaron migraciones, seeds ni datos de ruta.
+
+## Motivo
+- Ejecutar el alcance aprobado de UI-02, mantener la interfaz y el uso offline, y evitar renderizar de una vez todas las filas visibles del Directorio. No se afirma una mejora medida en dispositivo.
+
+## Validación ejecutada
+- API: `typecheck`, `lint`, `lint:arch`, `build` y `test/catalogo.e2e-spec.ts` ✅
+- Móvil: `typecheck`, `lint` y `test` ✅ **68 suites / 336 pruebas**; prueba dirigida del Directorio ✅ **7 pruebas**.
+- Optimización de sync: typecheck móvil ✅, ESLint dirigido ✅ y 8 pruebas dirigidas ✅. Prueba de 509 POIs: 11 lotes (10 páginas de 50 y una de 9); el test del repositorio comprueba una sola escritura y un `batch` para 50 deltas. Aún no se ha medido la mejora en device.
+- API ya activo, sin reinicio: `/health` → 200; `/docs-json` publica `PoiResumenDto.imagenUrl` como nullable.
+- `git diff --check` ✅
+
+## Archivos afectados
+- `docs/specs/FRONT/UI-02_Directorio_Incremental_y_Portada_POI.md`, `docs/specs/CONTRATO_API_REST.md`, `packages/contracts/src/tipos/pois.ts`
+- `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts,dto/poi-resumen.dto.ts}`, `apps/api/test/catalogo.e2e-spec.ts`
+- `apps/mobile/app/(tabs)/directorio.tsx`, `apps/mobile/src/features/catalogo/types.ts`, `apps/mobile/src/core/db/repositorios/poi-local.repo.ts` y sus pruebas, `apps/mobile/src/features/inicio/__tests__/directorio.test.tsx`
+- `apps/mobile/src/core/sync/sync.service.ts`, `apps/mobile/src/core/sync/__tests__/sync.pull.test.ts`, `apps/mobile/test/helpers/fakes-sync.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — GEN-01: límites y preferencias del generador de itinerarios.**
+
+## Qué se agregó o cambió
+- El núcleo compartido hace cumplir el presupuesto total considerando visitas, traslados y hospedaje, también después de dividir una propuesta en dos días. El hospedaje solo se agrega cuando el costo de toda la propuesta queda dentro del tope.
+- La duración ingresada limita el total de actividades y traslados de todas las jornadas. Al dividir, se buscan dos jornadas equilibradas y no se conserva una división que exceda el máximo.
+- Se habilitaron ambiente y medio de transporte en el asistente sin rediseñar su estructura. Los modos aplican estimaciones por coordenadas: auto conserva su configuración, transporte público estima 20 km/h y $12 MXN por tramo, y a pie 4.5 km/h y $0. La interfaz aclara que no es navegación ni confirma disponibilidad.
+- E-10 incluye horario y duración opcionales; el móvil hace un pull completo de respaldo una sola vez, luego vuelve al cursor delta, y cachea esos campos sin borrarlos cuando recibe deltas antiguos.
+- Se corrigió el dato esperado de duración del fixture de catálogo (90 minutos) y se retiró la salida de depuración temporal de la e2e.
+
+## Motivo
+- Atender los límites de presupuesto/duración y las preferencias solicitadas, además de permitir que el generador offline evalúe horarios y duración de POIs aún no abiertos en la app.
+
+## Validación ejecutada
+- API: `typecheck`, `lint`, `lint:arch`, `build` y `test` ✅; **28 suites / 261 pruebas**.
+- Núcleo compartido: `test` ✅; **3 suites / 19 pruebas**.
+- E2E API dirigidas de catálogo y rutas ✅; **52 pruebas**.
+- Móvil: `typecheck`, `lint` y pruebas dirigidas de formulario, resultado, generador local, sync y caché POI ✅; **5 suites / 34 pruebas**.
+- `git diff --check` ✅
+- GEN-01 queda pendiente de aprobación humana; las estimaciones de transporte requieren datos reales antes de presentarse como navegación o costo definitivo.
+
+## Archivos afectados
+- `docs/specs/FRONT/GEN-01_Generador_Itinerarios.md`, `docs/specs/BACK/BACK-04_Modulo_Rutas_e_Itinerarios.md`, `docs/specs/FRONT/FRONT-06_Itinerarios_y_Modo_Offline.md`, `docs/specs/CONTRATO_API_REST.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`
+- `packages/contracts/src/tipos/{itinerarios,pois}.ts`, `packages/itinerario-core/src/{generar-itinerario,tipos}.ts` y sus pruebas/fixture
+- `apps/api/src/modules/{catalogo,rutas}/**` y `apps/api/test/{catalogo,rutas}.e2e-spec.ts`
+- `apps/mobile/src/core/{db/repositorios/poi-local.repo.ts,sync/sync.service.ts,i18n/es.ts}` y pruebas relacionadas
+- `apps/mobile/src/features/itinerarios/**`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: especificación del panel administrativo web (sin implementación).**
+
+## Qué se agregó o cambió
+- Se creó `docs/specs/WEB/WEB-01_Panel_Administrativo.md` con alcance para una SPA React/Vite independiente, administración de cuentas, POIs, reportes e itinerarios, autenticación admin existente y actualización de contadores cada 10 segundos.
+- Se añadió WEB-01 al índice de especificaciones y al tablero de progreso; queda bloqueado hasta la aprobación de QA-01 H4 y BACK-11.
+- Se registraron las decisiones confirmadas por el usuario. No se modificó código, API, móvil, migraciones, seeds ni credenciales.
+
+## Motivo
+- Convertir la solicitud del panel en un paso verificable sin inventar operaciones sobre datos que la API de Fase 1 todavía no expone ni saltar el flujo de aprobación spec-driven.
+- La cuenta activa se define como `estado='activa'`; los itinerarios listados son los no eliminados (`deleted_at IS NULL`). El humano confirmó que las cuentas son de solo lectura, las sanciones se aplican vía reportes y se pueden validar o descartar reportes abiertos.
+
+## Validación ejecutada
+- Revisión manual de consistencia con `00`, `01`, DB-07, BACK-11 y `CONTRATO_API_REST`.
+- No se ejecutan pruebas: cambio únicamente documental.
+- Se preservaron todos los cambios preexistentes del worktree; no se leyó `apps/mobile/.env`.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/specs/00_LEEME_INDICE_Y_PROTOCOLO.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: aprobación humana del alcance.**
+
+## Qué se agregó o cambió
+- Se registró la aprobación de la especificación WEB-01 en el documento del paso y en `docs/PROGRESO.md`.
+- No se inició la implementación porque QA-01 H4 aún no está aprobado y BACK-11 sigue pendiente; hacerlo ahora incumpliría la regla de fases.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — QA-01 H2: corte de verificación local.**
+
+## Qué se agregó o cambió
+- Se ejecutó el corte H2 sin corregir hallazgos, conforme al protocolo QA-01.
+- API: 28 suites/261 pruebas; núcleo: 3 suites/19 pruebas; ambas verificaciones pasan.
+- Móvil: 67/68 suites y 340/341 pruebas; falla el test de payload de itinerario por diferencias `ambiente`/`medioTransporte`.
+- `pnpm audit --prod --audit-level high` detectó 1 crítica y 2 altas en una dependencia transitiva de producción. El corte H2 queda NO APROBADO; detalle en `qa/reportes/QA-01_H2_2026-12-07.md`.
+- No se modificó código ni se ejecutó gitleaks sobre el worktree para no acceder al `.env` local.
+
+## Archivos afectados
+- `qa/reportes/QA-01_H2_2026-12-07.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: spec de remediación (sin implementación).**
+
+## Qué se agregó o cambió
+- Se creó `docs/specs/SEC/SEC-01_Remediacion_H2.md` para corregir, en un paso separado, el advisory de `cross-spawn` y el test móvil desactualizado registrado por QA H2.
+- Se fijó como propuesta el override exacto `cross-spawn@7.1.1`, sin actualización general de dependencias; el cambio del test queda condicionado a la aprobación de GEN-01.
+- SEC-01 queda pendiente de aprobación. No se modificó código, lockfile ni `.env`.
+
+## Archivos afectados
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`
+- `docs/specs/00_LEEME_INDICE_Y_PROTOCOLO.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: implementación y validación local.**
+
+## Qué se agregó o cambió
+- Se aplicó `pnpm.overrides.cross-spawn = 7.1.1` y se actualizó el lockfile con Corepack/pnpm; no se cambiaron TypeORM ni otras versiones directas.
+- Se actualizó únicamente la expectativa del test de parámetros de itinerario para incluir `ambiente: 'combinado'` y `medioTransporte: 'auto'`.
+- Se registró la evidencia y se marcó SEC-01 listo para revisión humana. QA-01 H2 permanece NO APROBADO; no se alteró el reporte histórico ni se ejecutó gitleaks sobre el worktree.
+
+## Validación ejecutada
+- `corepack pnpm audit --prod --audit-level high`: exit 0; 10 moderadas, ninguna alta/crítica.
+- Móvil: typecheck y lint verdes; 68 suites y 341 pruebas verdes.
+- API: typecheck, lint, lint:arch y build verdes; 28 suites/261 pruebas API y 3 suites/19 pruebas del núcleo verdes.
+- `git diff --check`: sin errores de whitespace.
+
+## Archivos afectados por SEC-01
+- `package.json`, `pnpm-lock.yaml`
+- `apps/mobile/src/features/itinerarios/__tests__/validacion.test.ts`
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó SEC-01 tras revisar la implementación y sus verificaciones locales.
+- Se registró la aprobación en el spec, el tablero de progreso y las decisiones técnicas.
+- QA-01 H2 continúa NO APROBADO; esta aprobación no habilita H3/H4 ni WEB-01.
+
+## Archivos afectados
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — QA-01 H2: revalidación posterior a SEC-01.**
+
+## Qué se agregó o cambió
+- Se creó un reporte de seguimiento separado; el reporte inicial se conserva sin cambios.
+- Revalidación ejecutada en `step/SEC-01` con desviación autorizada por el humano, porque el cambio a `step/QA-01` habría sobrescrito modificaciones locales. Git abortó el cambio de rama sin tocar el worktree.
+- Se registró resultado NO APROBADO: 10/18 criterios con evidencia satisfactoria; siguen pendientes secretos, producción, CSV, distribución y validación manual en dispositivo.
+- No se modificó código de producción ni se leyó el `.env`.
+
+## Verificaciones referenciadas
+- API: typecheck, lint, lint:arch, 28 suites/261 pruebas API + 3 suites/19 del núcleo, build; todo verde.
+- Móvil: typecheck, lint y 68 suites/341 pruebas; todo verde.
+- Se ejecutaron las pruebas del importador CSV para 300 filas y errores por línea: 2 pruebas pasan.
+- `pnpm audit --prod --audit-level high`: exit 0; 10 moderadas, 0 altas/críticas.
+- `git diff --check`: sin errores de whitespace.
+
+## Archivos afectados
+- `qa/reportes/QA-01_H2_2026-12-07_revalidacion_SEC-01.md`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: excepción humana y alcance parcial inicial.**
+
+## Qué se agregó o cambió
+- El humano autorizó comenzar WEB-01 antes de QA-01 H4/BACK-11, sin marcar esos prerrequisitos como completados.
+- Se limitó el primer tramo al resumen, cuentas, POIs e itinerarios con datos existentes. Los reportes se difieren hasta DB-07/BACK-11 para no inventar esquema ni reglas de sanción.
+- Se autorizó crear `step/WEB-01` desde el HEAD actual de `step/SEC-01` para no perder el worktree con cambios preexistentes; la desviación queda documentada.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: API administrativa y primer tramo de la SPA.**
+
+## Qué se agregó o cambió
+- API: listados administrativos paginados para cuentas, POIs e itinerarios activos, protegidos por rol `admin`; `PATCH /admin/pois/:id` admite activar/ocultar un POI individual. SQL permanece en los repositories; los DTOs de cuentas no exponen hashes.
+- Pruebas API e2e para permisos, filtros/listados y transición de visibilidad de POIs e itinerarios no eliminados.
+- `apps/admin`: SPA React/Vite independiente con login API, tokens solo en memoria, refresh concurrente único, cierre de sesión, guardia de rol admin, métricas con polling visible de 10 s, páginas paginadas y filtros de cuentas/POIs, lista de itinerarios de solo lectura y confirmación de acción individual sobre POIs.
+- Reportes identificados explícitamente como diferidos; no se añadieron modelo, endpoints ni reglas de sanción.
+- Contrato REST documentado; CORS de ejemplo/CI incluye `http://localhost:5173`; el job `admin` de CI ejecuta typecheck, lint, pruebas y build.
+- Verificaciones locales: API typecheck/lint/lint:arch/build y e2e admin (1 suite, 4 pruebas); web typecheck/lint/test (3 pruebas)/build. Tras habilitar CORS en el `.env` local (solo se cambió la lista de orígenes, sin tocar secretos) y configurar la URL de API del panel, el frontend y el health responden 200, el preflight CORS acepta Vite y las rutas admin sin token responden 401.
+- Por autorización humana posterior, quedaron ejecutándose API en `localhost:3000` y panel web en `127.0.0.1:5173`. El login local con las credenciales de seed existentes devolvió cuenta con rol admin y el logout revocó la sesión (204); la contraseña no se imprimió, registró ni cambió.
+
+## Motivo
+- Ejecutar únicamente el primer tramo parcial autorizado de WEB-01, sin declarar aprobados QA-01 H4, BACK-11 ni el paso WEB-01 completo.
+- El lockfile fue actualizado junto con el workspace nuevo para conservar instalación reproducible; esta excepción ya está registrada en `docs/DECISIONES.md`.
+
+## Archivos afectados
+- `apps/admin/**`
+- `apps/api/src/modules/auth/**`, `apps/api/src/modules/catalogo/**`, `apps/api/src/modules/rutas/**`
+- `apps/api/test/admin-panel.e2e-spec.ts`
+- `apps/api/.env.example`, `.github/workflows/ci.yml`, `pnpm-lock.yaml`
+- `docs/specs/CONTRATO_API_REST.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`

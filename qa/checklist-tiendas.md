@@ -41,7 +41,7 @@ generaron iconos, capturas ni textos legales definitivos.
 
 ## Notas
 
-- No inventar iconos ni capturas con datos falsos que parezcan reales; usar los
-  POIs `[DEMO]` solo en capturas internas, nunca en la ficha pública.
+- No inventar iconos ni capturas con datos falsos que parezcan reales; usar el
+  catálogo real de `seeds/pois` y no etiquetas o prefijos demo en la ficha pública.
 - La política de privacidad debe describir el tratamiento real (anonimización,
   no venta de datos y borrado local al cerrar sesión).

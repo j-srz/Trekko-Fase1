@@ -24,7 +24,9 @@ trekko-specs/
 ├─ db/    DB-01 … DB-07
 ├─ back/  BACK-01 … BACK-11
 ├─ front/ FRONT-01 … FRONT-11
-└─ qa/    QA-01_Pruebas_Seguridad_y_Aceptacion.md
+├─ sec/   SEC-01 (remediación puntual de QA)
+├─ qa/    QA-01_Pruebas_Seguridad_y_Aceptacion.md
+└─ web/   WEB-01 (panel administrativo independiente)
 ```
 
 ## 3. Orden de ejecución y dependencias
@@ -50,6 +52,7 @@ trekko-specs/
 | FRONT-06 | Itinerarios y modo offline | 1 | FRONT-05, BACK-04, BACK-06 | H3 |
 | FRONT-07 | Pulido Fase 1: accesibilidad, robustez, build EAS | 1 | FRONT-06 | H4 |
 | QA-01 | Pruebas de seguridad y aceptación | 1 | todos F1 | H2/H3/H4 |
+| SEC-01 | Remediación puntual de hallazgos QA H2 | 1 | Reporte QA-01 H2, GEN-01 aprobado | H2 |
 | DB-05 | Reputación y gamificación | 2 | DB-04 | — |
 | DB-06 | Social, grupos, Viaje Activo | 2 | DB-05 | — |
 | DB-07 | Moderación, verificación, promociones, analítica | 2 | DB-06 | — |
@@ -61,6 +64,7 @@ trekko-specs/
 | FRONT-09 | Grupos y rutas comunitarias | 2 | BACK-09 | — |
 | FRONT-10 | Viaje Activo | 2 | FRONT-09, BACK-10 | — |
 | FRONT-11 | Verificación, reportes, modos y portal anfitrión | 2 | BACK-11 | — |
+| WEB-01 | Panel administrativo web independiente | 2 | QA-01 H4 aprobado, BACK-11 | — |
 
 **Regla de fases:** no se inicia ningún paso de Fase 2 hasta que QA-01 de Fase 1 esté aprobado.
 

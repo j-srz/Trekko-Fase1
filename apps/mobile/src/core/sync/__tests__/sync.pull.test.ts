@@ -33,6 +33,9 @@ describe('SyncService — pull incremental del catálogo', () => {
       if (ruta === '/municipios') return [];
       if (ruta === '/categorias') return [];
       if (ruta.startsWith('/pois?')) {
+        expect(ruta).toContain(
+          'actualizadoDesde=1970-01-01T00%3A00%3A00.000Z',
+        );
         return { data: [activo, inactivo], meta: { page: 1, limit: 50, total: 2 } };
       }
       throw new Error(`ruta inesperada: ${ruta}`);
@@ -42,14 +45,46 @@ describe('SyncService — pull incremental del catálogo', () => {
     const service = new SyncService(deps);
     await service.sincronizar();
 
+    expect(deps.poiRepo.lotes).toEqual([[activo, inactivo]]);
     expect(deps.poiRepo.upserts).toEqual([activo]);
     expect(deps.poiRepo.eliminados).toEqual(['b']);
     expect(deps.metaRepo.valores.get('pois_actualizado_desde')).toBe('2026-11-24T13:00:00.000Z');
+    expect(deps.metaRepo.valores.get('pois_generador_version')).toBe('1');
+  });
+
+  it('agrupa los 509 POIs en páginas de hasta 50 deltas', async () => {
+    const deps = crearDepsSync();
+    const pois = Array.from({ length: 509 }, (_, index) =>
+      crearDelta({ id: `poi-${index}`, actualizadoEn: '2026-11-24T12:00:00.000Z' }),
+    );
+
+    deps.clienteApi.onGet = async (ruta) => {
+      if (ruta === '/municipios' || ruta === '/categorias') return [];
+      if (ruta.startsWith('/pois?')) {
+        const page = Number(ruta.split('page=')[1]?.split('&')[0]);
+        const inicio = (page - 1) * 50;
+        return {
+          data: pois.slice(inicio, inicio + 50),
+          meta: { page, limit: 50, total: pois.length },
+        };
+      }
+      throw new Error(`ruta inesperada: ${ruta}`);
+    };
+    deps.clienteApi.onPost = async () => ({ resultados: [] });
+
+    await new SyncService(deps).sincronizar();
+
+    expect(deps.poiRepo.lotes.map((lote) => lote.length)).toEqual([
+      ...Array.from({ length: 10 }, () => 50),
+      9,
+    ]);
+    expect(deps.poiRepo.upserts).toHaveLength(509);
   });
 
   it('envía actualizadoDesde en la siguiente sincronización (delta incremental)', async () => {
     const deps = crearDepsSync();
     deps.metaRepo.valores.set('pois_actualizado_desde', '2026-11-24T13:00:00.000Z');
+    deps.metaRepo.valores.set('pois_generador_version', '1');
 
     deps.clienteApi.onGet = async (ruta) => {
       if (ruta === '/municipios') return [];

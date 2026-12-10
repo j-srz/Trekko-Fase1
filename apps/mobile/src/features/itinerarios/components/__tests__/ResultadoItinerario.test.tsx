@@ -81,6 +81,9 @@ describe('ResultadoItinerario (FRONT-06)', () => {
     expect(
       screen.getByText(cadenas.itinerarios.resultado.dentroPresupuesto),
     ).toBeOnTheScreen();
+    expect(
+      screen.getByText(cadenas.itinerarios.resultado.estimacionTraslados),
+    ).toBeOnTheScreen();
   });
 
   it('avisa cuando el itinerario se calculó sin conexión', async () => {

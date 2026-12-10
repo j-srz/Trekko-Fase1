@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
@@ -9,14 +10,27 @@ import { ResultadoItinerario } from '@/features/itinerarios/components/Resultado
 import { tituloPorDefecto } from '@/features/itinerarios/formato';
 import { useGenerarItinerario } from '@/features/itinerarios/hooks/useGenerarItinerario';
 import { useGuardarItinerario } from '@/features/itinerarios/hooks/useGuardarItinerario';
-import { TIPO_BANNER, VARIANTE } from '@/features/itinerarios/types';
-import { Banner, Boton, Pantalla } from '@/shared/ui';
+import { PASO, TIPO_BANNER, TOTAL_PASOS } from '@/features/itinerarios/types';
+import { Banner, Cabecera, Pantalla, ProgresoPasos } from '@/shared/ui';
 
-/** Formulario, resultado y guardado de un itinerario (FRONT-06). */
+const PASOS_ASISTENTE = [
+  t('itinerarios.wizard.pasos.viaje'),
+  t('itinerarios.wizard.pasos.intereses'),
+  t('itinerarios.wizard.pasos.logistica'),
+  t('itinerarios.wizard.pasos.resumen'),
+];
+
+const PASOS_REVISION = [
+  t('itinerarios.wizard.pasos.confirmadas'),
+  t('itinerarios.wizard.pasos.revision'),
+];
+
+/** Asistente de 4 pasos y revisión del itinerario generado (FRONT-06, UI-01). */
 export default function PantallaNuevoItinerario() {
   const router = useRouter();
   const generar = useGenerarItinerario();
   const guardar = useGuardarItinerario();
+  const [paso, setPaso] = useState<number>(PASO.viaje);
 
   const municipio =
     generar.municipios.find((item) => item.id === generar.valores.municipioId) ??
@@ -32,7 +46,8 @@ export default function PantallaNuevoItinerario() {
     );
     const vista = await guardar.guardar(generar.resultado.propuesta, titulo);
     if (vista !== null) {
-      router.replace(`/itinerario/${vista.id}`);
+      // El diseño muestra el aviso «Itinerario guardado» en la lista (UI-01-17).
+      router.replace('/itinerario?guardado=1');
     }
   };
 
@@ -51,13 +66,30 @@ export default function PantallaNuevoItinerario() {
     void onGuardar();
   };
 
+  // Con resultado, «volver» regresa al asistente; en el paso 1 sale de la pantalla.
+  const atras = () => {
+    if (generar.resultado !== null) {
+      generar.editar();
+      return;
+    }
+    if (paso > PASO.viaje) {
+      setPaso(paso - 1);
+      return;
+    }
+    router.back();
+  };
+
+  const siguiente = () => setPaso((actual) => Math.min(actual + 1, TOTAL_PASOS));
+
   return (
-    <Pantalla conScroll titulo={t('itinerarios.nuevo')}>
-      <Boton
-        etiqueta={t('itinerarios.volver')}
-        onPress={() => router.back()}
-        variante={VARIANTE.texto}
-      />
+    <Pantalla conScroll>
+      <Cabecera onVolver={atras} titulo={t('itinerarios.nuevo')} />
+
+      {generar.resultado === null ? (
+        <ProgresoPasos actual={paso - 1} pasos={PASOS_ASISTENTE} />
+      ) : (
+        <ProgresoPasos actual={1} pasos={PASOS_REVISION} />
+      )}
 
       {error !== null ? (
         <Banner
@@ -81,6 +113,9 @@ export default function PantallaNuevoItinerario() {
             onAlternarInteres={generar.alternarInteres}
             onCambiar={generar.cambiar}
             onGenerar={() => void generar.generar()}
+            onIrAPaso={setPaso}
+            onSiguiente={siguiente}
+            paso={paso}
             valores={generar.valores}
           />
         ) : (

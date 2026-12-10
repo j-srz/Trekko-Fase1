@@ -48,6 +48,8 @@ export interface PoiResumen {
   destacado: boolean;
   puntuacionVisible: number | null;
   numResenas: number;
+  /** Primera foto real; null si no hay portada. */
+  imagenUrl?: string | null;
   enlaces: EnlacesPoi;
 }
 
@@ -99,6 +101,10 @@ export interface PoiDelta extends PoiResumen {
   activo: boolean;
   /** ISO 8601 de `updated_at`; el cliente avanza su marca con el máximo. */
   actualizadoEn: string;
+  /** Presente en E-10 ampliado; opcional para convivir con servidores anteriores. */
+  horario?: Horario | null;
+  /** Presente en E-10 ampliado; opcional para convivir con servidores anteriores. */
+  duracionVisitaMin?: number | null;
 }
 
 /** Tipo de gasto de una categoría (`ck_categoria_tipo_gasto` de DB-02). */

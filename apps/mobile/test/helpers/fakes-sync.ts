@@ -31,13 +31,17 @@ export class FakeCliente {
 export class FakePoiRepo {
   upserts: PoiDelta[] = [];
   eliminados: string[] = [];
+  lotes: PoiDelta[][] = [];
 
-  async upsertDelta(delta: PoiDelta): Promise<void> {
-    this.upserts.push(delta);
-  }
-
-  async eliminar(id: string): Promise<void> {
-    this.eliminados.push(id);
+  async aplicarDeltas(deltas: PoiDelta[]): Promise<void> {
+    this.lotes.push([...deltas]);
+    for (const delta of deltas) {
+      if (delta.activo) {
+        this.upserts.push(delta);
+      } else {
+        this.eliminados.push(delta.id);
+      }
+    }
   }
 }
 

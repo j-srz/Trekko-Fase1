@@ -38,3 +38,10 @@ features/itinerarios/{components/{FormularioItinerario,ResultadoItinerario,Parad
 
 ## 6. Prohibido
 Reimplementar el algoritmo en la app · guardar solo en servidor · generar un `opId` nuevo al reintentar.
+
+## 7. Ajuste autorizado GEN-01 (2026-12-07)
+
+- El formulario conserva su asistente, elimina el control de ritmo deshabilitado y activa las opciones de ambiente y transporte. Se envían en E-12 y se incluyen en `parametros`; la generación offline usa los mismos valores en `itinerario-core`.
+- `duracionHoras` limita el total de las jornadas; el presupuesto es estricto. Guardar y su flujo local-first no cambian.
+- E-10 debe incluir horario y duración opcionales. En la primera sincronización tras el cambio, el móvil descarga todos los POIs para completar estos campos en `horario_json`/`duracion_visita_min`; después retoma el cursor incremental. No se requiere migración.
+- El resultado informa que los traslados se estiman con las coordenadas disponibles, no con rutas reales.

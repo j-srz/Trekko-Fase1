@@ -38,7 +38,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:trekko_ci_only@localhost:5432/trekko_test
       TEST_DATABASE_URL: postgresql://postgres:trekko_ci_only@localhost:5432/trekko_test
       JWT_ACCESS_SECRET: valor-desechable-solo-para-ci-con-mas-de-32-caracteres-0000
-      CORS_ORIGINS: http://localhost:19006
+      CORS_ORIGINS: http://localhost:19006,http://localhost:5173,http://127.0.0.1:5173
       THROTTLE_TTL: 60000
       THROTTLE_LIMIT: 100
 
@@ -143,3 +143,35 @@ jobs:
 
       - name: Pruebas (Jest + React Native Testing Library)
         run: pnpm --filter mobile test
+
+  admin:
+    name: Panel web (lint, tipos, pruebas y build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: pnpm (desde packageManager)
+        uses: pnpm/action-setup@v4
+
+      - name: Node (desde .nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Tipos
+        run: pnpm --filter admin typecheck
+
+      - name: Lint
+        run: pnpm --filter admin lint
+
+      - name: Pruebas
+        run: pnpm --filter admin test
+
+      - name: Build
+        run: pnpm --filter admin build

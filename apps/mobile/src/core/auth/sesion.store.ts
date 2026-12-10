@@ -107,6 +107,16 @@ export async function obtenerRefreshToken(): Promise<string | null> {
   return leerSeguro(CLAVES_SEGURAS.refreshToken);
 }
 
+/** Tras un PATCH /perfil exitoso: refresca el usuario visible y persistido. */
+export async function actualizarUsuarioSesion(usuario: UsuarioResumen): Promise<void> {
+  await guardarSeguro(CLAVES_SEGURAS.sesion, JSON.stringify(usuario));
+  useSesion.setState({
+    usuario,
+    roles: usuario.roles,
+    modoActivo: usuario.modoActivo,
+  });
+}
+
 /** Tras un refresh exitoso: rota los tokens y actualiza el usuario si llega. */
 export async function aplicarTokens(tokens: TokensAcceso, usuario?: UsuarioResumen): Promise<void> {
   accessTokenEnMemoria = tokens.accessToken;

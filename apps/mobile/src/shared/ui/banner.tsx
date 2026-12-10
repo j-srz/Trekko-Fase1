@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 
 import { Boton } from './boton';
 import { Icono } from './icono';
@@ -14,6 +14,9 @@ type Props = {
   mensaje: string;
   etiquetaReintentar?: string;
   onReintentar?: () => void;
+  /** Acción de cierre para avisos informativos (p. ej. «Itinerario guardado»). */
+  etiquetaCerrar?: string;
+  onCerrar?: () => void;
   testID?: string;
 };
 
@@ -47,6 +50,8 @@ export function Banner({
   mensaje,
   etiquetaReintentar,
   onReintentar,
+  etiquetaCerrar,
+  onCerrar,
   testID,
 }: Props) {
   const paleta = PALETA[tipo];
@@ -79,6 +84,14 @@ export function Banner({
       {onReintentar !== undefined && etiquetaReintentar !== undefined ? (
         <Boton etiqueta={etiquetaReintentar} onPress={onReintentar} variante="texto" />
       ) : null}
+      {onCerrar !== undefined && etiquetaCerrar !== undefined ? (
+        <Boton
+          etiqueta={etiquetaCerrar}
+          onPress={onCerrar}
+          testID={testID === undefined ? undefined : `${testID}-cerrar`}
+          variante="texto"
+        />
+      ) : null}
     </View>
   );
 }
@@ -87,7 +100,10 @@ const estilos = StyleSheet.create({
   banner: {
     gap: espacio.sm,
     padding: espacio.md,
-    borderRadius: radio.boton,
+    borderRadius: radio.tarjeta,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    ...elevacion.tarjeta,
   },
   mensaje: {
     gap: espacio.xs,

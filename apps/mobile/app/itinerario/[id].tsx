@@ -6,16 +6,16 @@ import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { ResultadoItinerario } from '@/features/itinerarios/components/ResultadoItinerario';
-import { etiquetaSync, textoMotivo } from '@/features/itinerarios/formato';
+import { etiquetaSync, textoMotivo, tituloItinerario } from '@/features/itinerarios/formato';
 import { useItinerarioDetalle } from '@/features/itinerarios/hooks/useItinerarios';
 import {
   TESTID,
   TIPO_BANNER,
   VARIANTE,
 } from '@/features/itinerarios/types';
-import { Banner, Boton, Cargando, EstadoVacio, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cabecera, Cargando, EstadoVacio, Insignia, Pantalla } from '@/shared/ui';
 
-/** Detalle de un itinerario guardado, disponible sin conexión (FRONT-06). */
+/** Detalle de un itinerario guardado, disponible sin conexión (FRONT-06, UI-01). */
 export default function PantallaItinerarioDetalle() {
   const parametros = useLocalSearchParams<{ id?: string | string[] }>();
   const router = useRouter();
@@ -50,12 +50,18 @@ export default function PantallaItinerarioDetalle() {
     );
   };
 
+  const paradas =
+    itinerario === null
+      ? 0
+      : itinerario.propuesta.dias.reduce((suma, dia) => suma + dia.paradas.length, 0);
+  const etiquetaParadas = `${paradas} ${t('itinerarios.lista.paradas')}`;
+
   return (
-    <Pantalla conScroll titulo={t('itinerarios.detalle.titulo')}>
-      <Boton
-        etiqueta={t('itinerarios.detalle.volverLista')}
-        onPress={() => router.back()}
-        variante={VARIANTE.texto}
+    <Pantalla conScroll>
+      <Cabecera
+        eyebrow={t('itinerarios.eyebrowGuardado')}
+        onVolver={() => router.back()}
+        titulo={itinerario === null ? t('itinerarios.detalle.titulo') : tituloItinerario(itinerario)}
       />
 
       {error !== null ? (
@@ -78,6 +84,7 @@ export default function PantallaItinerarioDetalle() {
       ) : (
         <View style={estilos.contenido}>
           <View style={estilos.estado}>
+            <Insignia etiqueta={etiquetaParadas} />
             <Text
               allowFontScaling
               style={[
@@ -105,11 +112,18 @@ export default function PantallaItinerarioDetalle() {
           />
 
           <Boton
+            etiqueta={t('itinerarios.editarParadas')}
+            onPress={() => router.push(`/itinerario/editar/${itinerarioId}`)}
+            testID={TESTID.editarParadas}
+            variante={VARIANTE.secundario}
+          />
+
+          <Boton
             cargando={eliminando}
             etiqueta={t('itinerarios.detalle.eliminar')}
             onPress={confirmarEliminar}
             testID={TESTID.eliminar}
-            variante={VARIANTE.secundario}
+            variante={VARIANTE.texto}
           />
         </View>
       )}
@@ -123,6 +137,7 @@ const estilos = StyleSheet.create({
   },
   estado: {
     gap: espacio.xs,
+    alignItems: 'flex-start',
   },
   estadoTexto: {
     ...tipografia.secundario,

@@ -49,6 +49,9 @@ Convenciones generales (camelCase, paginación, errores, roles): ver `01_REGLAS_
 | A-02 | `POST /admin/pois`, `PATCH /admin/pois/:id`, `DELETE /admin/pois/:id` (baja lógica) **(C)** | admin | catalogo | BACK-05 |
 | A-03 | `POST /admin/negocios/:id/suscripciones` **(C)** (crea enlace de pago) | admin | anfitriones | BACK-05 |
 | A-04 | `POST /admin/suscripciones/:id/activar`, `/cancelar` **(C)** | admin | anfitriones | BACK-05 |
+| A-05 | `GET /admin/usuarios` **(C)** (listado paginado de cuentas) | admin | auth | WEB-01 |
+| A-06 | `GET /admin/pois` **(C)** (listado paginado de POIs) | admin | catalogo | WEB-01 |
+| A-07 | `GET /admin/itinerarios` **(C)** (listado paginado de itinerarios no eliminados) | admin | rutas | WEB-01 |
 
 ## 3. Endpoints Fase 2
 
@@ -100,6 +103,7 @@ PoiResumen = {
   id, nombre, categoria: { id, slug, nombre }, municipioId,
   ubicacion: { lat, lng }, costoPromedio, distanciaM?, abiertoAhora: boolean | null,
   destacado: boolean, puntuacionVisible: number | null, numResenas: number,
+  imagenUrl?: string | null // primera foto real del POI; null si no tiene
   enlaces: { whatsapp?: string /*https://wa.me/…*/, llamada?: string /*tel:…*/ }
 }
 // GET /pois/:id
@@ -111,6 +115,13 @@ PoiDetalle = PoiResumen & {
 }
 // GET /pois?municipioId&categoria&costoMax&q&actualizadoDesde=ISO&page&limit
 //   Con actualizadoDesde devuelve también POIs inactivos (activo:false) para que el cliente los borre de su caché.
+//   E-10 incluye horario y duracionVisitaMin opcionales para la generación offline.
+PoiDelta = PoiResumen & {
+  activo: boolean;
+  actualizadoEn: string;
+  horario?: Horario | null;
+  duracionVisitaMin?: number | null;
+}
 Horario = { lun: [string,string][], mar: …, mie: …, jue: …, vie: …, sab: …, dom: …, excepciones?: { [fecha: string]: [string,string][] } }
 // [] = cerrado. 24 h = [["00:00","24:00"]]
 ```
@@ -119,15 +130,16 @@ Horario = { lun: [string,string][], mar: …, mie: …, jue: …, vie: …, sab:
 
 ```ts
 // POST /itinerarios/generar
-{ municipioId: number, fecha: string /*YYYY-MM-DD*/, duracionHoras: number /*1-14*/, presupuestoMxn: number,
-  intereses: string[] /*slugs de categoría*/, incluirHospedaje?: boolean, permitirDividirDias?: boolean, horaInicio?: string /*HH:mm, def. 09:00*/ }
+{ municipioId: number, fecha: string /*YYYY-MM-DD*/, duracionHoras: number /*1-14; máximo total entre días*/, presupuestoMxn: number,
+  intereses: string[] /*slugs de categoría*/, incluirHospedaje?: boolean, permitirDividirDias?: boolean, horaInicio?: string /*HH:mm, def. 09:00*/,
+  ambiente?: 'combinado'|'aire_libre'|'bajo_techo', medioTransporte?: 'auto'|'publico'|'a_pie' }
 ItinerarioPropuesta = {
   parametros: {…lo enviado…},
   dias: [{ dia: number, fecha: string, paradas: Parada[] }],
   costoTotalMxn: number, duracionTotalMin: number,
   desglose: { accesos, comida, compras, hospedaje, traslados },
   dentroDePresupuesto: boolean,
-  advertencias: { codigo: 'PRESUPUESTO_EXCEDIDO'|'DURACION_EXCEDIDA'|'SIN_CANDIDATOS'|'POI_CERRADO_OMITIDO', mensaje: string }[],
+  advertencias: { codigo: 'PRESUPUESTO_EXCEDIDO'|'DURACION_EXCEDIDA'|'PRESUPUESTO_LIMITADO'|'DURACION_LIMITADA'|'SIN_CANDIDATOS'|'POI_CERRADO_OMITIDO', mensaje: string }[],
   sugerencias: { tipo: 'ALTERNATIVA_ECONOMICA'|'DIVIDIR_DOS_DIAS', mensaje: string, poiId?: string }[],
   origen: 'servidor' | 'local', datosActualizadosA?: string
 }
@@ -136,6 +148,7 @@ Parada = { orden, poiId, nombre, categoriaSlug, horaLlegada: 'HH:mm', duracionVi
 // POST /itinerarios (guardar; idempotente por opId: repetido → 200 con el mismo recurso)
 { opId: string, titulo?: string, propuesta: ItinerarioPropuesta }   → 201 Itinerario { id, titulo, …propuesta, creadoEn }
 ```
+El generador actual aplica el presupuesto como tope estricto y `duracionHoras` como máximo acumulado entre jornadas. Si divide, procura límites diarios equilibrados. Los tiempos y costos de traslado son aproximaciones calculadas por coordenadas; no equivalen a navegación ni confirman disponibilidad de transporte.
 
 ### 4.4 Rutas
 
@@ -168,3 +181,28 @@ POST /grupos/:id/unirse  → 200 { estado: 'unido'|'ya_era_miembro' } | 409 CUPO
 POST /reportes   { reportadoId, grupoId?, viajeId?, motivo, gravedad: 'leve'|'grave', descripcion }
 GET /analitica/indicadores?municipioId&desde&hasta  → agregados con umbral mínimo k=5 (no devuelve celdas con < 5 usuarios distintos)
 ```
+
+### 4.7 Panel administrativo (WEB-01, tramo inicial)
+
+Todos los endpoints requieren JWT y rol `admin`. Los listados usan la forma común
+`{ data: T[], meta: { page: number, limit: number, total: number } }`.
+
+```ts
+// GET /admin/usuarios?page=1&limit=20&estado=activa&q=texto
+AdminUsuario = { id, nombre, correo, roles: Rol[], estado: 'activa'|'suspendida'|'bloqueada', fechaRegistro }
+
+// GET /admin/pois?page=1&limit=20&activo=true&q=texto
+// activo admite true|false; q busca por lugar, categoría o municipio.
+PoiAdmin = { id, nombre, categoria: { id, slug, nombre }, municipioId,
+  ubicacion: { lat, lng }, costoPromedio, duracionVisitaMin, activo, creadoEn, actualizadoEn, … }
+
+// PATCH /admin/pois/:id { activo: boolean }
+// Activa u oculta un POI individual; no realiza borrado físico ni cambios masivos.
+
+// GET /admin/itinerarios?page=1&limit=20
+AdminItinerario = { id, titulo, propietario: { id, nombre, correo }, fechaViaje,
+  municipio: { id, nombre }, costoTotalMxn, duracionTotalMin, dias, creadoEn }
+// Solo incluye itinerario.deleted_at IS NULL; es una consulta de solo lectura.
+```
+Los reportes de administración están diferidos hasta DB-07/BACK-11; no se exponen rutas
+ni contadores de reportes en este tramo.

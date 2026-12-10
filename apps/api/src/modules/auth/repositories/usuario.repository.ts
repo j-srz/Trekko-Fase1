@@ -15,6 +15,18 @@ export interface NuevoUsuario {
   aceptoAvisoEn: Date;
 }
 
+export interface FiltrosAdminUsuarios {
+  page: number;
+  limit: number;
+  estado?: EstadoCuenta;
+  q?: string;
+}
+
+export interface ResultadoAdminUsuarios {
+  filas: Usuario[];
+  total: number;
+}
+
 /**
  * ÚNICO acceso a la tabla `usuario` (01 §2.2 R3). El service nunca ve SQL ni
  * el driver de PostgreSQL.
@@ -32,6 +44,40 @@ export class UsuarioRepository {
 
   async buscarPorCorreo(correo: string): Promise<Usuario | null> {
     return this.repositorio.findOne({ where: { correo } });
+  }
+
+  async listarAdmin(
+    filtros: FiltrosAdminUsuarios,
+  ): Promise<ResultadoAdminUsuarios> {
+    const consulta = this.repositorio
+      .createQueryBuilder('usuario')
+      .select([
+        'usuario.id',
+        'usuario.nombre',
+        'usuario.correo',
+        'usuario.roles',
+        'usuario.estado',
+        'usuario.fechaRegistro',
+      ])
+      .orderBy('usuario.fechaRegistro', 'DESC')
+      .addOrderBy('usuario.id', 'DESC')
+      .skip((filtros.page - 1) * filtros.limit)
+      .take(filtros.limit);
+
+    if (filtros.estado) {
+      consulta.andWhere('usuario.estado = :estado', {
+        estado: filtros.estado,
+      });
+    }
+    if (filtros.q) {
+      consulta.andWhere(
+        '(usuario.nombre ILIKE :busqueda OR usuario.correo ILIKE :busqueda)',
+        { busqueda: `%${filtros.q}%` },
+      );
+    }
+
+    const [filas, total] = await consulta.getManyAndCount();
+    return { filas, total };
   }
 
   /** Solo el login necesita el hash (columna `select: false`). */

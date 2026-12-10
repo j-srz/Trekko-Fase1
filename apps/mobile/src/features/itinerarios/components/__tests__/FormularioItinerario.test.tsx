@@ -5,7 +5,7 @@ import type { CategoriaPublica, MunicipioPublico } from '@trekko/contracts';
 import { cadenas } from '@/core/i18n/es';
 
 import { FormularioItinerario } from '../FormularioItinerario';
-import { TESTID, testIdCategoria } from '../../types';
+import { PASO, TESTID, testIdCategoria } from '../../types';
 import { VALORES_INICIALES } from '../../validacion';
 
 const MUNICIPIOS: MunicipioPublico[] = [
@@ -37,8 +37,11 @@ async function renderFormulario(parcial: Partial<Parameters<typeof FormularioIti
     cargando: false,
     generando: false,
     catalogosVacios: false,
+    paso: PASO.viaje,
     onCambiar: jest.fn(),
     onAlternarInteres: jest.fn(),
+    onSiguiente: jest.fn(),
+    onIrAPaso: jest.fn(),
     onGenerar: jest.fn(),
     ...parcial,
   };
@@ -46,45 +49,78 @@ async function renderFormulario(parcial: Partial<Parameters<typeof FormularioIti
   return { props };
 }
 
-describe('FormularioItinerario (FRONT-06)', () => {
-  it('valida el municipio y los intereses con chips accesibles', async () => {
+describe('FormularioItinerario (asistente UI-01)', () => {
+  it('paso 1: elige municipio y avanza con «Continuar»', async () => {
     const { props } = await renderFormulario();
 
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Atractivos' }),
-    );
-    expect(props.onAlternarInteres).toHaveBeenCalledWith('atractivo');
-    expect(screen.getByTestId(testIdCategoria('atractivo'))).toBeOnTheScreen();
-
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Aguascalientes' }),
-    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Aguascalientes' }));
     expect(props.onCambiar).toHaveBeenCalledWith({ municipioId: 1 });
+
+    await fireEvent.press(screen.getByTestId(TESTID.continuar));
+    expect(props.onSiguiente).toHaveBeenCalledTimes(1);
   });
 
-  it('deshabilita el botón mientras genera', async () => {
-    await renderFormulario({ generando: true });
+  it('paso 2: alterna los intereses', async () => {
+    const { props } = await renderFormulario({ paso: PASO.intereses });
 
-    const boton = screen.getByTestId(TESTID.generar);
-    expect(boton.props.accessibilityState).toEqual({
+    await fireEvent.press(screen.getByRole('button', { name: 'Atractivos' }));
+    expect(props.onAlternarInteres).toHaveBeenCalledWith('atractivo');
+    expect(screen.getByTestId(testIdCategoria('atractivo'))).toBeOnTheScreen();
+  });
+
+  it('paso 2: activa la preferencia de ambiente', async () => {
+    const { props } = await renderFormulario({ paso: PASO.intereses });
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: cadenas.itinerarios.wizard.intereses.aireLibre,
+      }),
+    );
+    expect(props.onCambiar).toHaveBeenCalledWith({ ambiente: 'aire_libre' });
+  });
+
+  it('paso 3: muestra el presupuesto y las opciones de hospedaje', async () => {
+    await renderFormulario({ paso: PASO.logistica });
+
+    expect(screen.getByTestId(TESTID.presupuesto)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: cadenas.itinerarios.formulario.incluirHospedaje })).toBeOnTheScreen();
+  });
+
+  it('paso 3: permite elegir transporte público', async () => {
+    const { props } = await renderFormulario({ paso: PASO.logistica });
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: cadenas.itinerarios.wizard.logistica.transporte,
+      }),
+    );
+    expect(props.onCambiar).toHaveBeenCalledWith({
+      medioTransporte: 'publico',
+    });
+  });
+
+  it('paso 4: deshabilita el botón mientras genera', async () => {
+    await renderFormulario({ paso: PASO.resumen, generando: true });
+
+    expect(screen.getByTestId(TESTID.generar).props.accessibilityState).toEqual({
       disabled: true,
       busy: true,
     });
   });
 
-  it('deshabilita el botón si no hay catálogo local', async () => {
-    await renderFormulario({ catalogosVacios: true });
+  it('paso 4: deshabilita generar si no hay catálogo local', async () => {
+    await renderFormulario({ paso: PASO.resumen, catalogosVacios: true });
 
-    expect(
-      screen.getByTestId(TESTID.generar).props.accessibilityState,
-    ).toEqual({ disabled: true, busy: false });
-    expect(
-      screen.getByText(cadenas.itinerarios.validacion.catalogoVacio),
-    ).toBeOnTheScreen();
+    expect(screen.getByTestId(TESTID.generar).props.accessibilityState).toEqual({
+      disabled: true,
+      busy: false,
+    });
+    expect(screen.getByText(cadenas.itinerarios.validacion.catalogoVacio)).toBeOnTheScreen();
   });
 
-  it('muestra los errores de validación junto al campo', async () => {
+  it('paso 4: muestra en el resumen el error de un campo de un paso anterior', async () => {
     await renderFormulario({
+      paso: PASO.resumen,
       errores: { fecha: cadenas.itinerarios.validacion.fechaPasada },
     });
 
@@ -95,8 +131,19 @@ describe('FormularioItinerario (FRONT-06)', () => {
     ).toBeOnTheScreen();
   });
 
-  it('envía el formulario al pulsar generar', async () => {
-    const { props } = await renderFormulario();
+  it('paso 4: «Editar» de una sección vuelve a ese paso', async () => {
+    const { props } = await renderFormulario({ paso: PASO.resumen });
+
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: `${cadenas.itinerarios.wizard.resumen.editar} ${cadenas.itinerarios.wizard.resumen.intereses}`,
+      }),
+    );
+    expect(props.onIrAPaso).toHaveBeenCalledWith(PASO.intereses);
+  });
+
+  it('paso 4: envía el formulario al pulsar generar', async () => {
+    const { props } = await renderFormulario({ paso: PASO.resumen });
 
     await fireEvent.press(screen.getByTestId(TESTID.generar));
     expect(props.onGenerar).toHaveBeenCalledTimes(1);

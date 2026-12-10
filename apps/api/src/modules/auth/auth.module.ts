@@ -5,6 +5,7 @@ import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoginThrottleGuard } from '../../common/guards/login-throttle.guard';
 import { AppConfig } from '../../config/configuration';
+import { AdminUsuariosController } from './controllers/admin-usuarios.controller';
 import { AuthController } from './controllers/auth.controller';
 import { PerfilController } from './controllers/perfil.controller';
 import { RefreshToken } from './entities/refresh-token.entity';
@@ -28,7 +29,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       }),
     }),
   ],
-  controllers: [AuthController, PerfilController],
+  controllers: [AuthController, PerfilController, AdminUsuariosController],
   providers: [
     AuthService,
     UsuariosService,

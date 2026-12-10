@@ -1,5 +1,8 @@
 /** Payloads de itinerarios (CONTRATO_API_REST §4.3). */
 
+export type AmbienteItinerario = 'combinado' | 'aire_libre' | 'bajo_techo';
+export type MedioTransporteItinerario = 'auto' | 'publico' | 'a_pie';
+
 /** Parámetros aceptados por POST /itinerarios/generar. */
 export interface ParametrosItinerario {
   municipioId: number;
@@ -14,6 +17,8 @@ export interface ParametrosItinerario {
   permitirDividirDias?: boolean;
   /** HH:mm; por defecto "09:00". */
   horaInicio?: string;
+  ambiente?: AmbienteItinerario;
+  medioTransporte?: MedioTransporteItinerario;
 }
 
 /** Costo y tiempo del traslado hacia una parada; null en la primera. */
@@ -46,6 +51,8 @@ export interface DiaItinerario {
 export type CodigoAdvertencia =
   | 'PRESUPUESTO_EXCEDIDO'
   | 'DURACION_EXCEDIDA'
+  | 'PRESUPUESTO_LIMITADO'
+  | 'DURACION_LIMITADA'
   | 'SIN_CANDIDATOS'
   | 'POI_CERRADO_OMITIDO';
 

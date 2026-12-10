@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ItinerarioPropuesta } from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
-import { colores, espacio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { Banner, Boton, Icono } from '@/shared/ui';
 
 import {
@@ -65,6 +65,10 @@ export function ResultadoItinerario({
     propuesta.origen === 'local'
       ? textoAvisoLocal(propuesta.datosActualizadosA, candidatos, omitidos)
       : null;
+  const totalParadas = propuesta.dias.reduce((suma, dia) => suma + dia.paradas.length, 0);
+  const hayTraslados = propuesta.dias.some((dia) =>
+    dia.paradas.some((parada) => parada.traslado !== null),
+  );
 
   return (
     <View
@@ -113,7 +117,31 @@ export function ResultadoItinerario({
             {duracion}
           </Text>
         </View>
+
+        <View accessible style={estilos.bloqueResumen}>
+          <Text allowFontScaling style={estilos.valor}>
+            {String(propuesta.dias.length)}
+          </Text>
+          <Text allowFontScaling style={estilos.etiqueta}>
+            {t('itinerarios.resultado.dias')}
+          </Text>
+        </View>
+
+        <View accessible style={estilos.bloqueResumen}>
+          <Text allowFontScaling style={estilos.valor}>
+            {String(totalParadas)}
+          </Text>
+          <Text allowFontScaling style={estilos.etiqueta}>
+            {t('itinerarios.resultado.destinos')}
+          </Text>
+        </View>
       </View>
+
+      {hayTraslados ? (
+        <Text allowFontScaling style={estilos.ayuda}>
+          {t('itinerarios.resultado.estimacionTraslados')}
+        </Text>
+      ) : null}
 
       <View style={estilos.presupuesto}>
         <Icono
@@ -156,14 +184,18 @@ export function ResultadoItinerario({
             >
               {textoDia(dia.dia, dia.fecha)}
             </Text>
-            {dia.paradas.map((parada) => (
-              <ParadaItem
-                dia={dia.dia}
-                key={claveParada(dia.dia, parada.orden, parada.poiId)}
-                onAbrirPoi={onAbrirPoi}
-                parada={parada}
-              />
-            ))}
+            {/* Timeline vertical (DESIGN.md §6.11): guía verde + puntos. */}
+            <View style={estilos.paradas}>
+              <View style={estilos.guia} />
+              {dia.paradas.map((parada) => (
+                <ParadaItem
+                  dia={dia.dia}
+                  key={claveParada(dia.dia, parada.orden, parada.poiId)}
+                  onAbrirPoi={onAbrirPoi}
+                  parada={parada}
+                />
+              ))}
+            </View>
           </View>
         ))
       )}
@@ -181,17 +213,22 @@ export function ResultadoItinerario({
       />
 
       {!soloLectura && onGuardar !== undefined ? (
-        <Boton
-          cargando={guardando}
-          etiqueta={
-            guardando
-              ? t('itinerarios.resultado.guardando')
-              : t('itinerarios.resultado.guardar')
-          }
-          onPress={onGuardar}
-          testID={TESTID.guardar}
-          variante={VARIANTE.primario}
-        />
+        <View style={estilos.guardar}>
+          <Boton
+            cargando={guardando}
+            etiqueta={
+              guardando
+                ? t('itinerarios.resultado.guardando')
+                : t('itinerarios.resultado.guardar')
+            }
+            onPress={onGuardar}
+            testID={TESTID.guardar}
+            variante={VARIANTE.primario}
+          />
+          <Text allowFontScaling style={estilos.ayuda}>
+            {t('itinerarios.resultado.guardarAyuda')}
+          </Text>
+        </View>
       ) : null}
 
       {!soloLectura && onEditar !== undefined ? (
@@ -234,10 +271,11 @@ const estilos = StyleSheet.create({
     minWidth: 140,
     gap: espacio.xs,
     padding: espacio.md,
-    borderRadius: 12,
+    borderRadius: radio.tarjeta,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   etiqueta: {
     ...tipografia.secundario,
@@ -265,6 +303,21 @@ const estilos = StyleSheet.create({
   dia: {
     gap: espacio.sm,
   },
+  /** Contenedor del timeline del día, con línea guía verde continua. */
+  paradas: {
+    position: 'relative',
+    gap: espacio.sm,
+  },
+  guia: {
+    position: 'absolute',
+    left: 7,
+    top: espacio.md,
+    bottom: espacio.md,
+    width: 2,
+    borderRadius: 999,
+    backgroundColor: colores.verdeAventura,
+    opacity: 0.4,
+  },
   diaTitulo: {
     ...tipografia.subtitulo,
     color: colores.textoPrimario,
@@ -273,5 +326,13 @@ const estilos = StyleSheet.create({
     ...tipografia.secundario,
     color: colores.verdeAventuraTexto,
     fontWeight: '600',
+  },
+  guardar: {
+    gap: espacio.xs,
+  },
+  ayuda: {
+    ...tipografia.pie,
+    color: colores.textoSecundario,
+    textAlign: 'center',
   },
 });

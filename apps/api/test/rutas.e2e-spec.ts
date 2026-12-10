@@ -458,11 +458,17 @@ describe('BACK-04 — rutas e itinerarios', () => {
           duracionHoras: 6,
           presupuestoMxn: 1000,
           intereses: [],
+          ambiente: 'combinado',
+          medioTransporte: 'auto',
         });
 
       expect(respuesta.status).toBe(200);
       propuesta = respuesta.body as ItinerarioPropuesta;
       expect(propuesta.origen).toBe('servidor');
+      expect(propuesta.parametros).toMatchObject({
+        ambiente: 'combinado',
+        medioTransporte: 'auto',
+      });
       expect(propuesta.dias).toHaveLength(1);
       expect(propuesta.dias[0].paradas.map((parada) => parada.poiId)).toEqual([
         pA,
@@ -572,12 +578,11 @@ describe('BACK-04 — rutas e itinerarios', () => {
 
       expect(respuesta.status).toBe(200);
       const cuerpo = respuesta.body as ItinerarioPropuesta;
-      expect(cuerpo.dentroDePresupuesto).toBe(false);
+      expect(cuerpo.dentroDePresupuesto).toBe(true);
+      expect(cuerpo.costoTotalMxn).toBeLessThanOrEqual(100);
+      expect(cuerpo.dias.flatMap((dia) => dia.paradas)).toHaveLength(0);
       expect(cuerpo.advertencias.map((item) => item.codigo)).toContain(
-        'PRESUPUESTO_EXCEDIDO',
-      );
-      expect(cuerpo.sugerencias.map((item) => item.tipo)).toContain(
-        'ALTERNATIVA_ECONOMICA',
+        'PRESUPUESTO_LIMITADO',
       );
     });
 
@@ -588,7 +593,7 @@ describe('BACK-04 — rutas e itinerarios', () => {
         .send({
           municipioId: munGeneracion,
           fecha: fechaDomingo,
-          duracionHoras: 1,
+          duracionHoras: 6,
           presupuestoMxn: 1000,
           intereses: [],
           permitirDividirDias: true,
@@ -597,6 +602,8 @@ describe('BACK-04 — rutas e itinerarios', () => {
       expect(respuesta.status).toBe(200);
       const cuerpo = respuesta.body as ItinerarioPropuesta;
       expect(cuerpo.dias).toHaveLength(2);
+      expect(cuerpo.duracionTotalMin).toBeLessThanOrEqual(360);
+      expect(cuerpo.dias.map((dia) => dia.paradas.length)).toEqual([2, 2]);
       expect(cuerpo.sugerencias.map((item) => item.tipo)).toContain(
         'DIVIDIR_DOS_DIAS',
       );

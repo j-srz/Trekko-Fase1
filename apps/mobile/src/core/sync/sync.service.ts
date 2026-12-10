@@ -25,6 +25,7 @@ import { esErrorDeRed } from '@/core/api/error-api';
 import type { OperacionPendiente } from '@/core/db/repositorios/cola-sync.repo';
 
 export const CLAVE_META_POIS = 'pois_actualizado_desde';
+export const CLAVE_META_VERSION_POIS_GENERADOR = 'pois_generador_version';
 
 /**
  * Marca del último sync correcto (FRONT-04). El banner de Inicio la muestra
@@ -37,6 +38,8 @@ const LIMITE_PULL = 50;
 const LIMITE_PUSH = 100;
 const LIMITE_RUTAS = 50;
 const MAX_PAGINAS_RUTAS = 10;
+const VERSION_POIS_GENERADOR = '1';
+const DESDE_BACKFILL_POIS = '1970-01-01T00:00:00.000Z';
 const RETARDO_INICIAL_MS = 2000;
 const RETARDO_MAXIMO_MS = 300_000; // 5 min
 
@@ -47,8 +50,7 @@ export interface PuertoClienteSync {
 }
 
 export interface PuertoPoiRepo {
-  upsertDelta(delta: PoiDelta): Promise<void>;
-  eliminar(id: string): Promise<void>;
+  aplicarDeltas(deltas: PoiDelta[]): Promise<void>;
 }
 
 export interface PuertoCatalogoRepo {
@@ -170,7 +172,13 @@ export class SyncService {
   }
 
   private async pullPois(): Promise<void> {
-    const desde = await this.deps.metaRepo.obtener(CLAVE_META_POIS);
+    const versionCache = await this.deps.metaRepo.obtener(
+      CLAVE_META_VERSION_POIS_GENERADOR,
+    );
+    const requiereBackfill = versionCache !== VERSION_POIS_GENERADOR;
+    const desde = requiereBackfill
+      ? DESDE_BACKFILL_POIS
+      : await this.deps.metaRepo.obtener(CLAVE_META_POIS);
     let pagina = 1;
     let maxActualizadoEn: number | null = null;
 
@@ -178,12 +186,8 @@ export class SyncService {
       const ruta = this.rutaPois(desde, pagina);
       const respuesta = await this.deps.clienteApi.get<RespuestaPaginada<PoiDelta>>(ruta);
 
+      await this.deps.poiRepo.aplicarDeltas(respuesta.data);
       for (const delta of respuesta.data) {
-        if (delta.activo) {
-          await this.deps.poiRepo.upsertDelta(delta);
-        } else {
-          await this.deps.poiRepo.eliminar(delta.id);
-        }
         const ms = Date.parse(delta.actualizadoEn);
         if (maxActualizadoEn === null || ms > maxActualizadoEn) {
           maxActualizadoEn = ms;
@@ -199,6 +203,12 @@ export class SyncService {
 
     if (maxActualizadoEn !== null) {
       await this.deps.metaRepo.guardar(CLAVE_META_POIS, new Date(maxActualizadoEn).toISOString());
+    }
+    if (requiereBackfill) {
+      await this.deps.metaRepo.guardar(
+        CLAVE_META_VERSION_POIS_GENERADOR,
+        VERSION_POIS_GENERADOR,
+      );
     }
   }
 

@@ -7,7 +7,9 @@
 import type {
   CategoriaPublica,
   DesgloseCostos,
+  AmbienteItinerario,
   ItinerarioPropuesta,
+  MedioTransporteItinerario,
   MunicipioPublico,
   ParametrosItinerario,
 } from '@trekko/contracts';
@@ -33,6 +35,8 @@ export interface ValoresFormulario {
   duracionHoras: string;
   presupuestoMxn: string;
   intereses: string[];
+  ambiente: AmbienteItinerario;
+  medioTransporte: MedioTransporteItinerario;
   incluirHospedaje: boolean;
   permitirDividirDias: boolean;
 }
@@ -44,6 +48,36 @@ export type CampoFormulario =
   | 'presupuestoMxn';
 
 export type ErroresFormulario = Partial<Record<CampoFormulario, string>>;
+
+/** Pasos del asistente «Crear itinerario» (UI-01). El paso 4 es el resumen. */
+export const PASO = {
+  viaje: 1,
+  intereses: 2,
+  logistica: 3,
+  resumen: 4,
+} as const;
+
+export const TOTAL_PASOS = 4;
+
+export const AMBIENTE = {
+  combinado: 'combinado',
+  aireLibre: 'aire_libre',
+  bajoTecho: 'bajo_techo',
+} as const;
+
+export const MEDIO_TRANSPORTE = {
+  auto: 'auto',
+  publico: 'publico',
+  aPie: 'a_pie',
+} as const;
+
+/** Campos que se revisan en cada paso, para mostrar sus errores en el resumen. */
+export const CAMPOS_POR_PASO: Record<number, CampoFormulario[]> = {
+  [PASO.viaje]: ['municipioId', 'fecha', 'duracionHoras'],
+  [PASO.intereses]: [],
+  [PASO.logistica]: ['presupuestoMxn'],
+  [PASO.resumen]: [],
+};
 
 export interface ResultadoGeneracion {
   propuesta: ItinerarioPropuesta;
@@ -60,6 +94,15 @@ export interface ParadaRutaVista {
   nombre: string;
   categoriaSlug: string;
   costoPromedio: number;
+}
+
+/** Alternativa real del catálogo local para un horario libre (Edición 03–04). */
+export interface SugerenciaParada {
+  poiId: string;
+  nombre: string;
+  detalle: string;
+  descripcion: string;
+  recomendada: boolean;
 }
 
 export interface RutaResumen {
@@ -112,6 +155,7 @@ export const VARIANTE = {
   primario: 'primario',
   secundario: 'secundario',
   texto: 'texto',
+  danger: 'danger',
 } as const satisfies Record<string, VarianteBoton>;
 
 export const TIPO_BANNER = {
@@ -132,6 +176,9 @@ export const ICONOS = {
   alternativas: 'swap-horizontal-outline',
   dividir: 'calendar-outline',
   eliminar: 'trash-outline',
+  /** Lista de paradas del estado vacío (DESIGN.md §6.11). */
+  lista: 'list-outline',
+  editar: 'create-outline',
 } as const;
 
 /** Identificadores estables para pruebas de pantalla y componente. */
@@ -142,6 +189,7 @@ export const TESTID = {
   duracion: 'itinerario-duracion',
   presupuesto: 'itinerario-presupuesto',
   generar: 'itinerario-generar',
+  continuar: 'itinerario-continuar',
   resultado: 'itinerario-resultado',
   resultadoTotal: 'itinerario-resultado-total',
   resultadoDuracion: 'itinerario-resultado-duracion',
@@ -150,13 +198,21 @@ export const TESTID = {
   avisoLocal: 'itinerario-aviso-local',
   lista: 'itinerarios-lista',
   listaVacia: 'itinerarios-lista-vacia',
+  listaGuardado: 'itinerarios-lista-guardado',
   crear: 'itinerarios-crear',
   sincronizacion: 'itinerario-sincronizacion',
   eliminar: 'itinerario-eliminar',
+  editarParadas: 'itinerario-editar-paradas',
+  edicionQuitar: 'itinerario-edicion-quitar',
+  edicionConfirmar: 'itinerario-edicion-confirmar',
+  edicionSugerencia: 'itinerario-edicion-sugerencia',
+  edicionGuardar: 'itinerario-edicion-guardar',
   rutas: 'itinerarios-rutas',
   rutaTarjeta: 'itinerarios-ruta',
   rutaDetalle: 'ruta-detalle',
   rutaUsar: 'ruta-usar',
+  rutaGuardar: 'ruta-guardar',
+  rutaIniciar: 'ruta-iniciar',
   rutaFecha: 'ruta-fecha',
   rutaVacia: 'ruta-vacia',
 } as const;
@@ -167,6 +223,11 @@ export function testIdCategoria(slug: string): string {
 
 export function testIdSugerencia(tipo: string): string {
   return `itinerario-sugerencia-${tipo}`;
+}
+
+/** Alternativa real del catálogo en la edición de paradas (Edición 04). */
+export function testIdSugerenciaParada(poiId: string): string {
+  return `${TESTID.edicionSugerencia}-${poiId}`;
 }
 
 export function testIdMunicipio(id: number): string {

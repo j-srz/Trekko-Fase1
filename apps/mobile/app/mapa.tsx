@@ -5,14 +5,14 @@ import { useRouter } from 'expo-router';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import { ControlesFiltro } from '@/features/mapa/components/ControlesFiltro';
 import { HojaPoi } from '@/features/mapa/components/HojaPoi';
 import { MapaPois } from '@/features/mapa/components/MapaPois';
 import { usePoisCercanos } from '@/features/mapa/hooks/usePoisCercanos';
 import { useUbicacion } from '@/features/mapa/hooks/useUbicacion';
 import { TESTID, ESTADO_UBICACION, ROLES, TIPO_BANNER, VARIANTE } from '@/features/mapa/types';
-import { Banner, Boton, Cargando, Pantalla, Tarjeta } from '@/shared/ui';
+import { Banner, Boton, Cabecera, Cargando, Pantalla, Tarjeta } from '@/shared/ui';
 
 /**
  * Mapa (FRONT-05): pines desde la caché local, refresco E-08 con red,
@@ -78,7 +78,8 @@ export default function PantallaMapa() {
         }`;
 
   return (
-    <Pantalla testID={TESTID.pantalla} titulo={t('pestanas.mapa')}>
+    <Pantalla testID={TESTID.pantalla}>
+      <Cabecera onVolver={() => router.back()} titulo={t('pestanas.mapa')} />
       {mapa.conectado === false ? (
         <Banner
           mensaje={t('mapa.bannerOfflineMensaje')}
@@ -201,11 +202,12 @@ const estilos = StyleSheet.create({
   marcoMapa: {
     flex: 1,
     minHeight: 200,
-    borderRadius: radio.tarjeta,
+    borderRadius: radio.imagen,
     borderWidth: 1,
     borderColor: colores.borde,
     overflow: 'hidden',
     backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
   sinLugares: {
     ...tipografia.secundario,

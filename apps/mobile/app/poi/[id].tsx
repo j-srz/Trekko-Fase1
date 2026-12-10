@@ -1,11 +1,18 @@
 import { useState, type PropsWithChildren } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import {
+  colores,
+  elevacion,
+  espacio,
+  radio,
+  tactil,
+  tipografia,
+} from '@/core/theme/tokens';
 import { BotonesContacto } from '@/features/catalogo/components/BotonesContacto';
 import { EstadoAbierto } from '@/features/catalogo/components/EstadoAbierto';
 import {
@@ -30,10 +37,12 @@ import {
   ROLES,
   TESTID,
   TIPO_BANNER,
+  TONO_SIN_FOTO,
   VARIANTE,
+  iconoDeCategoria,
   type PoiVista,
 } from '@/features/catalogo/types';
-import { Banner, Boton, Cargando, EstadoVacio, Icono, Pantalla } from '@/shared/ui';
+import { Banner, Boton, Cargando, EstadoVacio, Icono, Insignia, Pantalla, SinFoto } from '@/shared/ui';
 
 function Seccion({ titulo, children }: PropsWithChildren<{ titulo: string }>) {
   return (
@@ -63,11 +72,27 @@ function FilaDato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-function ContenidoFicha({ poi }: { poi: PoiVista }) {
+/** Botón "volver" circular sobre el héroe (DESIGN.md §6.2, patrón Stitch). */
+function BotonVolver({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityLabel={t('catalogo.volver')}
+      accessibilityRole={ROLES.boton}
+      onPress={onPress}
+      style={({ pressed }) => [estilos.volver, pressed ? estilos.presionado : null]}
+      testID={TESTID.fichaVolver}
+    >
+      <Icono color={colores.textoPrimario} name={ICONOS.volver} size={20} />
+    </Pressable>
+  );
+}
+
+function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void }) {
   const [errorMapa, setErrorMapa] = useState<string | null>(null);
   const estado = estadoDeHorario(poi.horario);
   const horario = poi.horario;
   const fotos = poi.fotos.filter((foto) => /^https?:\/\//.test(foto));
+  const restoFotos = fotos.slice(1);
   const excepciones = excepcionesDe(horario);
   const etiquetaFoto = `${t('catalogo.fotoDe')} ${poi.nombre}`;
   // El API devuelve `''` cuando el dato no existe; se trata como ausente.
@@ -83,35 +108,61 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
 
   return (
     <View style={estilos.contenido} testID={TESTID.ficha}>
-      <View style={estilos.cabecera}>
-        <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.nombre}>
-          {poi.nombre}
-        </Text>
+      {/* Héroe contenido (no full-bleed, DESIGN.md §6.2): foto principal o
+          placeholder elegante con icono y etiqueta de la categoría (§6.7). */}
+      <View style={estilos.hero}>
+        {fotos.length > 0 ? (
+          <Image
+            accessibilityLabel={etiquetaFoto}
+            resizeMode={REDIMENSION.cover}
+            source={{ uri: fotos[0] }}
+            style={estilos.heroImagen}
+          />
+        ) : (
+          <SinFoto
+            etiqueta={poi.categoria.nombre}
+            icono={iconoDeCategoria(poi.categoria.slug)}
+            redondeado={radio.imagen}
+          />
+        )}
+        <BotonVolver onPress={alVolver} />
         {poi.destacado ? (
-          <View style={estilos.destacado}>
+          <View style={estilos.destacadoHero}>
             <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
             <Text allowFontScaling style={estilos.destacadoTexto}>
               {t('catalogo.destacado')}
             </Text>
           </View>
         ) : null}
-        <Text allowFontScaling style={estilos.categoria}>
-          {poi.categoria.nombre}
+      </View>
+
+      <View style={estilos.cabecera}>
+        <Insignia etiqueta={poi.categoria.nombre} icono={iconoDeCategoria(poi.categoria.slug)} />
+        <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.nombre}>
+          {poi.nombre}
         </Text>
+        {direccion.length > 0 ? (
+          <View style={estilos.ubicacion}>
+            <Icono color={colores.textoSecundario} name={ICONOS.ubicacion} size={16} />
+            <Text allowFontScaling style={estilos.ubicacionTexto}>
+              {direccion}
+            </Text>
+          </View>
+        ) : null}
         <EstadoAbierto estado={estado} />
         <Text allowFontScaling style={estilos.resenas}>
           {textoResenas(poi.puntuacionVisible, poi.numResenas)}
         </Text>
       </View>
 
-      {fotos.length > 0 ? (
+      {restoFotos.length > 0 ? (
         <Seccion titulo={t('catalogo.fotos')}>
           <ScrollView
             contentContainerStyle={estilos.fotos}
             horizontal
             showsHorizontalScrollIndicator={false}
           >
-            {fotos.map((foto, indice) => (
+            {restoFotos.map((foto, indice) => (
               <Image
                 accessibilityLabel={etiquetaFoto}
                 key={String(indice)}
@@ -168,16 +219,19 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
       </Seccion>
 
       <Seccion titulo={t('catalogo.costoAproximado')}>
-        <Text allowFontScaling style={estilos.parrafo}>
+        <Text allowFontScaling style={estilos.costo}>
           {formatearCosto(poi.costoPromedio)}
         </Text>
       </Seccion>
 
-      <Seccion titulo={t('catalogo.direccion')}>
-        <Text allowFontScaling style={estilos.parrafo}>
-          {direccion.length > 0 ? direccion : t('catalogo.sinDireccion')}
-        </Text>
-      </Seccion>
+      {/* La dirección con datos ya aparece bajo el título (UI-01). */}
+      {direccion.length === 0 ? (
+        <Seccion titulo={t('catalogo.direccion')}>
+          <Text allowFontScaling style={estilos.parrafo}>
+            {t('catalogo.sinDireccion')}
+          </Text>
+        </Seccion>
+      ) : null}
 
       {poi.duracionVisitaMin !== null ? (
         <FilaDato
@@ -207,14 +261,38 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
         </View>
       ) : null}
 
-      <BotonesContacto contacto={poi.contacto} enlaces={poi.enlaces} />
+      {/* El contrato de E-09/E-10 todavía no expone el autor del lugar; no se
+          inventa un «Agregado por». */}
 
-      <Boton
-        etiqueta={t('catalogo.comoLlegar')}
+      {/* Tarjeta de ubicación (UI-01). La vista previa del mapa es decorativa:
+          un mapa estático de la ficha queda pendiente. */}
+      <Pressable
+        accessibilityHint={t('catalogo.comoLlegar')}
+        accessibilityLabel={t('catalogo.ubicacionMapa')}
+        accessibilityRole={ROLES.boton}
         onPress={() => void abrirMapa()}
+        style={({ pressed }) => [estilos.mapaTarjeta, pressed ? estilos.presionado : null]}
         testID={TESTID.fichaComoLlegar}
-        variante={VARIANTE.secundario}
-      />
+      >
+        {/* La vista previa es decorativa: un mapa estático requiere tiles o un
+            snapshot. «Cómo llegar» abre el mapa real del dispositivo. */}
+        <SinFoto
+          alto={120}
+          etiqueta={t('catalogo.mapaVistaPrevia')}
+          icono={ICONOS.mapa}
+          redondeado={radio.tarjeta}
+          tono={TONO_SIN_FOTO}
+        />
+        <View style={estilos.mapaTexto}>
+          <Text allowFontScaling style={estilos.seccionMapa}>
+            {t('catalogo.ubicacionMapa')}
+          </Text>
+          <Text allowFontScaling style={estilos.ubicacionTexto}>
+            {t('catalogo.comoLlegar')}
+          </Text>
+        </View>
+        <Icono color={colores.textoPrimario} name={ICONOS.siguiente} size={20} />
+      </Pressable>
 
       {errorMapa !== null ? (
         <Text allowFontScaling style={estilos.error} testID={TESTID.fichaErrorEnlace}>
@@ -225,7 +303,7 @@ function ContenidoFicha({ poi }: { poi: PoiVista }) {
   );
 }
 
-/** Ficha de POI con horario, costo, ubicación y contacto directo. */
+/** Ficha de POI con héroe, horario, costo, ubicación y contacto directo. */
 export default function PantallaPoi() {
   const parametros = useLocalSearchParams<{ id?: string | string[] }>();
   const router = useRouter();
@@ -238,14 +316,34 @@ export default function PantallaPoi() {
     ? t('comun.sinConexionDetalle')
     : t('catalogo.fichaNoEncontradaDetalle');
 
+  // Barra de acción fija (DESIGN.md §6.9): guardar y contacto directo (UI-01).
+  const pie =
+    poi === null ? undefined : (
+      <View style={estilos.pie}>
+        {/* Guardar lugares es Fase 2 (FRONT-08): aún no hay endpoint de
+            favoritos. Se mantiene visible y deshabilitado (UI-01-08). */}
+        <Boton
+          deshabilitado
+          etiqueta={t('catalogo.guardar')}
+          onPress={() => undefined}
+          testID={TESTID.fichaGuardar}
+          variante={VARIANTE.secundario}
+        />
+        <BotonesContacto contacto={poi.contacto} enlaces={poi.enlaces} />
+      </View>
+    );
+
   return (
-    <Pantalla conScroll>
-      <Boton
-        etiqueta={t('catalogo.volver')}
-        onPress={() => router.back()}
-        testID={TESTID.fichaVolver}
-        variante={VARIANTE.texto}
-      />
+    <Pantalla conScroll pie={pie}>
+      {poi === null ? (
+        // Sin héroe que lo contenga, el "volver" se queda como botón de texto.
+        <Boton
+          etiqueta={t('catalogo.volver')}
+          onPress={() => router.back()}
+          testID={TESTID.fichaVolver}
+          variante={VARIANTE.texto}
+        />
+      ) : null}
 
       {sinRed && poi !== null ? (
         <Banner
@@ -274,7 +372,7 @@ export default function PantallaPoi() {
           titulo={tituloVacio}
         />
       ) : (
-        <ContenidoFicha poi={poi} />
+        <ContenidoFicha alVolver={() => router.back()} poi={poi} />
       )}
     </Pantalla>
   );
@@ -284,23 +382,36 @@ const estilos = StyleSheet.create({
   contenido: {
     gap: espacio.lg,
   },
-  cabecera: {
-    gap: espacio.xs,
+  /** Héroe contenido con esquinas redondeadas (DESIGN.md §6.2). */
+  hero: {
+    position: 'relative',
   },
-  nombre: {
-    ...tipografia.titulo,
-    color: colores.textoPrimario,
+  heroImagen: {
+    width: '100%',
+    height: 220,
+    borderRadius: radio.imagen,
+    backgroundColor: colores.borde,
   },
-  categoria: {
-    ...tipografia.cuerpo,
-    color: colores.textoSecundario,
+  /** Botón "volver" circular flotando sobre el héroe. */
+  volver: {
+    position: 'absolute',
+    top: espacio.md,
+    left: espacio.md,
+    width: tactil.minimo,
+    height: tactil.minimo,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
   },
-  resenas: {
-    ...tipografia.secundario,
-    color: colores.textoPrimario,
+  presionado: {
+    opacity: 0.85,
   },
-  destacado: {
-    alignSelf: 'flex-start',
+  destacadoHero: {
+    position: 'absolute',
+    top: espacio.md,
+    right: espacio.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: espacio.xs,
@@ -313,6 +424,49 @@ const estilos = StyleSheet.create({
     ...tipografia.pie,
     fontWeight: '700',
     color: colores.terracotaTexto,
+  },
+  cabecera: {
+    gap: espacio.xs,
+  },
+  nombre: {
+    ...tipografia.titulo,
+    color: colores.textoPrimario,
+  },
+  ubicacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs,
+  },
+  ubicacionTexto: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+    flexShrink: 1,
+  },
+  seccionMapa: {
+    ...tipografia.cuerpo,
+    fontWeight: '700',
+    color: colores.textoPrimario,
+  },
+  /** Tarjeta de ubicación: vista previa, dirección y acción «Cómo llegar». */
+  mapaTarjeta: {
+    gap: espacio.sm,
+    padding: espacio.sm,
+    borderRadius: radio.tarjeta,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  mapaTexto: {
+    flex: 1,
+    gap: espacio.xs,
+  },
+  pie: {
+    gap: espacio.sm,
+  },
+  resenas: {
+    ...tipografia.secundario,
+    color: colores.textoPrimario,
   },
   seccion: {
     gap: espacio.xs,
@@ -329,6 +483,12 @@ const estilos = StyleSheet.create({
   parrafo: {
     ...tipografia.cuerpo,
     color: colores.textoPrimario,
+  },
+  /** Precio destacado en verde (DESIGN.md §6.9). */
+  costo: {
+    ...tipografia.subtitulo,
+    fontWeight: '700',
+    color: colores.verdeAventuraTexto,
   },
   foto: {
     width: 160,

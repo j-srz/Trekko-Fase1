@@ -8,10 +8,17 @@
  *
  * Las dependencias son inyectables para probarlo sin red ni SecureStore.
  */
-import type { LoginPeticion, RegistroPeticion, RespuestaAuth } from '@trekko/contracts';
+import type {
+  ActualizarPerfilPeticion,
+  LoginPeticion,
+  RegistroPeticion,
+  RespuestaAuth,
+  UsuarioResumen,
+} from '@trekko/contracts';
 
 import { clienteApi } from '@/core/api';
 import {
+  actualizarUsuarioSesion,
   cerrarSesion as cerrarSesionLocal,
   guardarSesion,
   obtenerRefreshToken,
@@ -23,11 +30,13 @@ export const RUTAS_AUTH_API = {
   registro: '/auth/register',
   login: '/auth/login',
   logout: '/auth/logout',
+  perfil: '/perfil',
 } as const;
 
 /** Parte del cliente HTTP que usa este servicio. */
 export interface ClienteAuth {
   post<T>(ruta: string, cuerpo?: unknown): Promise<T>;
+  patch<T>(ruta: string, cuerpo?: unknown): Promise<T>;
 }
 
 export interface DependenciasAuth {
@@ -35,6 +44,8 @@ export interface DependenciasAuth {
   guardarSesion: (auth: RespuestaAuth) => Promise<void>;
   cerrarSesionLocal: () => Promise<void>;
   obtenerRefreshToken: () => Promise<string | null>;
+  /** Refresca el usuario visible tras un cambio de perfil (E-06). */
+  actualizarUsuario: (usuario: UsuarioResumen) => Promise<void>;
   /** Borra itinerarios/paradas y la cola de sync; el catálogo no se toca. */
   purgarDatosUsuario: () => Promise<void>;
 }
@@ -53,6 +64,7 @@ const dependenciasPorDefecto: DependenciasAuth = {
   guardarSesion,
   cerrarSesionLocal,
   obtenerRefreshToken,
+  actualizarUsuario: actualizarUsuarioSesion,
   purgarDatosUsuario: purgarDatosUsuarioLocal,
 };
 
@@ -79,6 +91,20 @@ export class AuthService {
     });
     await this.deps.guardarSesion(auth);
     return auth;
+  }
+
+  /**
+   * E-06: actualiza el nombre visible del usuario autenticado y refresca el
+   * resumen persistido (el `@usuario` del mockup no existe en el modelo).
+   */
+  async actualizarPerfil(nombre: string): Promise<UsuarioResumen> {
+    const cuerpo: ActualizarPerfilPeticion = { nombre: nombre.trim() };
+    const usuario = await this.deps.cliente.patch<UsuarioResumen>(
+      RUTAS_AUTH_API.perfil,
+      cuerpo,
+    );
+    await this.deps.actualizarUsuario(usuario);
+    return usuario;
   }
 
   /**

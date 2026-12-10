@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -58,4 +59,14 @@ export class GenerarItinerarioDto {
   @IsOptional()
   @Matches(PATRON_HORA)
   horaInicio?: string;
+
+  @ApiPropertyOptional({ enum: ['combinado', 'aire_libre', 'bajo_techo'] })
+  @IsOptional()
+  @IsIn(['combinado', 'aire_libre', 'bajo_techo'])
+  ambiente?: 'combinado' | 'aire_libre' | 'bajo_techo';
+
+  @ApiPropertyOptional({ enum: ['auto', 'publico', 'a_pie'] })
+  @IsOptional()
+  @IsIn(['auto', 'publico', 'a_pie'])
+  medioTransporte?: 'auto' | 'publico' | 'a_pie';
 }

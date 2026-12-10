@@ -6,9 +6,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EstadoCuenta, Rol } from '@trekko/contracts';
+import type { RespuestaPaginada } from '@trekko/contracts';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { AppConfig } from '../../../config/configuration';
+import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
+import type { AdminUsuariosQueryDto } from '../dto/admin-usuarios.query.dto';
+import type { AdminUsuario } from '../dto/admin-usuario.dto';
 import type { Usuario } from '../entities/usuario.entity';
 import { UsuarioRepository } from '../repositories/usuario.repository';
 
@@ -61,6 +65,23 @@ export class UsuariosService {
 
   async buscarPorCorreoConHash(correo: string): Promise<Usuario | null> {
     return this.usuarios.buscarPorCorreoConHash(correo.toLowerCase());
+  }
+
+  async listarAdmin(
+    filtros: AdminUsuariosQueryDto,
+  ): Promise<RespuestaPaginada<AdminUsuario>> {
+    const { filas, total } = await this.usuarios.listarAdmin(filtros);
+    return respuestaPaginada(
+      filas.map((usuario) => ({
+        id: usuario.id,
+        nombre: usuario.nombre,
+        correo: usuario.correo,
+        roles: usuario.roles,
+        estado: usuario.estado,
+        fechaRegistro: usuario.fechaRegistro.toISOString(),
+      })),
+      { page: filtros.page, limit: filtros.limit, total },
+    );
   }
 
   /** bcrypt trunca en 72 bytes; el DTO ya validó el rango. */

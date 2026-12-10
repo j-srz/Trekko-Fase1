@@ -25,7 +25,10 @@ export function EstadoVacio({ titulo, mensaje, testID }: Props) {
       style={estilos.contenedor}
       testID={testID}
     >
-      <Icono color={colores.textoSecundario} name="compass-outline" size={40} />
+      {/* Círculo suave con el ícono (mismo lenguaje que SinFoto, DESIGN §6.7). */}
+      <View style={estilos.icono}>
+        <Icono color={colores.azulProfundo} name="compass-outline" size={36} />
+      </View>
       <Text allowFontScaling style={estilos.titulo}>
         {tituloFinal}
       </Text>
@@ -43,6 +46,14 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     gap: espacio.sm,
     paddingVertical: espacio.xl,
+  },
+  icono: {
+    width: 80,
+    height: 80,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.verdeSuave,
   },
   titulo: {
     ...tipografia.subtitulo,

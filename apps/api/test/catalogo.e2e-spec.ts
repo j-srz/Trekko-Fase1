@@ -73,6 +73,7 @@ interface DatosPoi {
   activo?: boolean;
   negocioId?: string | null;
   contacto?: Record<string, string>;
+  fotos?: string[];
 }
 
 describe('BACK-03 — catálogo y POIs', () => {
@@ -138,7 +139,7 @@ describe('BACK-03 — catálogo y POIs', () => {
             whatsapp: '+520000000000',
           },
         ),
-        ['https://ejemplo.mx/foto.jpg'],
+        datos.fotos ?? ['https://ejemplo.mx/foto.jpg'],
         datos.negocioId ?? null,
         datos.activo ?? true,
       ],
@@ -238,6 +239,7 @@ describe('BACK-03 — catálogo y POIs', () => {
       dLng: -0.002,
       costo: 300,
       horario: LUNES_9_18,
+      fotos: [],
     });
 
     poiExcepcion = await insertarPoi({
@@ -371,6 +373,10 @@ describe('BACK-03 — catálogo y POIs', () => {
       expect(distancias.every((distancia) => distancia >= 0)).toBe(true);
       expect([...distancias].sort((a, b) => a - b)).toEqual(distancias);
       expect(cuerpo.meta.total).toBe(ids.length);
+      expect(cuerpo.data.find((poi) => poi.id === poiAlfa)?.imagenUrl).toBe(
+        'https://ejemplo.mx/foto.jpg',
+      );
+      expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.imagenUrl).toBeNull();
     });
 
     it('respeta radioM y no devuelve el POI lejano', async () => {
@@ -594,6 +600,11 @@ describe('BACK-03 — catálogo y POIs', () => {
       const cuerpo = respuesta.body as RespuestaPaginada<PoiDelta>;
       expect(cuerpo.data.map((poi) => poi.id)).not.toContain(poiInactivo);
       expect(cuerpo.data.every((poi) => poi.activo)).toBe(true);
+      expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.imagenUrl).toBeNull();
+      expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.duracionVisitaMin).toBe(90);
+      expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.horario).toEqual(
+        LUNES_9_18,
+      );
     });
 
     it('con actualizadoDesde incluye inactivos y expone activo/actualizadoEn', async () => {

@@ -90,6 +90,7 @@ const CANDIDATOS: PoiLocalCandidato[] = [
     id: 'poi-1',
     nombre: 'Plaza',
     categoriaSlug: 'atractivo',
+    municipioId: 1,
     ubicacionLat: 21.88,
     ubicacionLng: -102.3,
     costoPromedio: 100,
@@ -101,6 +102,7 @@ const CANDIDATOS: PoiLocalCandidato[] = [
     id: 'poi-2',
     nombre: 'Fonda',
     categoriaSlug: 'restaurante',
+    municipioId: 1,
     ubicacionLat: 21.89,
     ubicacionLng: -102.29,
     costoPromedio: 200,
@@ -242,10 +244,14 @@ describe('flujo E2E de Fase 1 (FRONT-07)', () => {
         post: async function <T>(_ruta: string, _cuerpo?: unknown): Promise<T> {
           return respuesta as T;
         },
+        patch: async function <T>(_ruta: string, _cuerpo?: unknown): Promise<T> {
+          return respuesta.usuario as T;
+        },
       },
       guardarSesion,
       cerrarSesionLocal: jest.fn(async () => undefined),
       obtenerRefreshToken: jest.fn(async () => 'refresh'),
+      actualizarUsuario: jest.fn(async () => undefined),
       purgarDatosUsuario: jest.fn(async () => undefined),
     });
 

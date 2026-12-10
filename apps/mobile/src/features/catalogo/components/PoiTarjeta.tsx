@@ -1,18 +1,18 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
-import { Icono, Tarjeta } from '@/shared/ui';
+import { Icono } from '@/shared/ui';
 
 import {
   etiquetaAccesibleTarjeta,
   formatearCosto,
-  textoResenas,
 } from '../formato';
 import { estadoDeHorario } from '../services/horario';
-import { ICONOS, ROLES, TESTID, type PoiVista } from '../types';
-import { EstadoAbierto } from './EstadoAbierto';
+import { ICONOS, ROLES, TESTID, iconoDeCategoria, type PoiVista } from '../types';
+
+const REDIMENSION_IMAGEN = 'cover' as const;
 
 type Props = {
   poi: PoiVista;
@@ -23,8 +23,9 @@ type Props = {
 };
 
 /**
- * Tarjeta del directorio. Es UN solo elemento accesible con etiqueta completa
- * ("nombre, categoría, estado, costo") y pista "Ver la ficha del lugar" (tarea 6).
+ * Tarjeta de lugar. Es UN solo elemento accesible con etiqueta
+ * completa; usa foto cacheada cuando existe y una alternativa de categoría si
+ * aún no se ha descargado.
  */
 function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
   const estado = estadoDeHorario(poi.horario, ahora ?? new Date());
@@ -38,36 +39,42 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
       onPress={() => onPress(poi.id)}
       testID={testID ?? TESTID.tarjeta}
     >
-      <Tarjeta>
-        <View style={estilos.filaTitulo}>
-          <Text allowFontScaling style={estilos.nombre}>
-            {poi.nombre}
-          </Text>
-          {poi.destacado ? (
-            <View style={estilos.destacado}>
-              <Icono color={colores.terracotaTexto} name={ICONOS.destacado} size={14} />
-              <Text allowFontScaling style={estilos.destacadoTexto}>
-                {t('catalogo.destacado')}
+      <View style={estilos.tarjeta}>
+        <View style={[estilos.foto, poi.categoria.slug === 'hospedaje' ? estilos.fotoHospedaje : null]}>
+          {poi.fotos[0] !== undefined ? (
+            <Image
+              accessible={false}
+              resizeMode={REDIMENSION_IMAGEN}
+              source={{ uri: poi.fotos[0] }}
+              style={estilos.imagen}
+            />
+          ) : (
+            <View style={estilos.sinFoto}>
+              <Icono
+                color={colores.azulProfundo}
+                name={iconoDeCategoria(poi.categoria.slug)}
+                size={28}
+              />
+            </View>
+          )}
+          {poi.puntuacionVisible !== null ? (
+            <View style={estilos.calificacion}>
+              <Icono color={colores.terracota} name={ICONOS.destacado} size={10} />
+              <Text allowFontScaling style={estilos.textoCalificacion}>
+                {poi.puntuacionVisible.toFixed(1)}
               </Text>
             </View>
           ) : null}
         </View>
-
-        <Text allowFontScaling style={estilos.categoria}>
-          {poi.categoria.nombre}
-        </Text>
-
-        <EstadoAbierto accesible={false} estado={estado} />
-
-        <View style={estilos.filaDatos}>
+        <View style={estilos.detalle}>
+          <Text allowFontScaling numberOfLines={2} style={estilos.nombre}>
+            {poi.nombre}
+          </Text>
           <Text allowFontScaling style={estilos.dato}>
             {formatearCosto(poi.costoPromedio)}
           </Text>
-          <Text allowFontScaling style={estilos.dato}>
-            {textoResenas(poi.puntuacionVisible, poi.numResenas)}
-          </Text>
         </View>
-      </Tarjeta>
+      </View>
     </Pressable>
   );
 }
@@ -76,42 +83,65 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
 export const PoiTarjeta = memo(PoiTarjetaBase);
 
 const estilos = StyleSheet.create({
-  filaTitulo: {
+  tarjeta: {
+    padding: 0,
+    gap: 0,
+    borderRadius: radio.boton,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+    overflow: 'hidden',
+  },
+  foto: {
+    height: 96,
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: colores.verdeSuave,
+  },
+  fotoHospedaje: {
+    height: 104,
+  },
+  imagen: {
+    width: '100%',
+    height: '100%',
+  },
+  sinFoto: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calificacion: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: espacio.sm,
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: radio.chip,
+    backgroundColor: colores.superficie,
+  },
+  textoCalificacion: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700',
+    color: colores.textoPrimario,
+  },
+  detalle: {
+    minHeight: 76,
+    justifyContent: 'space-between',
+    gap: espacio.xs,
+    padding: espacio.sm,
   },
   nombre: {
-    ...tipografia.subtitulo,
+    ...tipografia.secundario,
+    fontWeight: '700',
     color: colores.textoPrimario,
     flexShrink: 1,
   },
-  destacado: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacio.xs,
-    paddingHorizontal: espacio.sm,
-    paddingVertical: espacio.xs,
-    borderRadius: radio.chip,
-    backgroundColor: colores.avisoFondo,
-  },
-  destacadoTexto: {
-    ...tipografia.pie,
-    fontWeight: '700',
-    color: colores.terracotaTexto,
-  },
-  categoria: {
-    ...tipografia.secundario,
-    color: colores.textoSecundario,
-  },
-  filaDatos: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: espacio.sm,
-  },
   dato: {
-    ...tipografia.secundario,
+    ...tipografia.pie,
     color: colores.textoPrimario,
   },
 });

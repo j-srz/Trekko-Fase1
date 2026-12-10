@@ -61,6 +61,16 @@ export class ParametrosItinerarioDto {
   @IsOptional()
   @Matches(PATRON_HORA)
   horaInicio?: string;
+
+  @ApiPropertyOptional({ enum: ['combinado', 'aire_libre', 'bajo_techo'] })
+  @IsOptional()
+  @IsIn(['combinado', 'aire_libre', 'bajo_techo'])
+  ambiente?: 'combinado' | 'aire_libre' | 'bajo_techo';
+
+  @ApiPropertyOptional({ enum: ['auto', 'publico', 'a_pie'] })
+  @IsOptional()
+  @IsIn(['auto', 'publico', 'a_pie'])
+  medioTransporte?: 'auto' | 'publico' | 'a_pie';
 }
 
 export class TrasladoParadaDto {
@@ -170,6 +180,8 @@ export class AdvertenciaItinerarioDto {
     enum: [
       'PRESUPUESTO_EXCEDIDO',
       'DURACION_EXCEDIDA',
+      'PRESUPUESTO_LIMITADO',
+      'DURACION_LIMITADA',
       'SIN_CANDIDATOS',
       'POI_CERRADO_OMITIDO',
     ],
@@ -177,12 +189,16 @@ export class AdvertenciaItinerarioDto {
   @IsIn([
     'PRESUPUESTO_EXCEDIDO',
     'DURACION_EXCEDIDA',
+    'PRESUPUESTO_LIMITADO',
+    'DURACION_LIMITADA',
     'SIN_CANDIDATOS',
     'POI_CERRADO_OMITIDO',
   ])
   codigo!:
     | 'PRESUPUESTO_EXCEDIDO'
     | 'DURACION_EXCEDIDA'
+    | 'PRESUPUESTO_LIMITADO'
+    | 'DURACION_LIMITADA'
     | 'SIN_CANDIDATOS'
     | 'POI_CERRADO_OMITIDO';
 

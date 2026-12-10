@@ -1,0 +1,321 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
+<title>Trekko - San José de Gracia</title>
+<!-- Tailwind CSS v3 with plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              navy: '#0b375b',
+              navyDark: '#07253d',
+              green: '#00a86b',
+              greenDark: '#008f5a',
+              greenLight: '#e6f7f0',
+              grayBg: '#f8fafc',
+              subtext: '#50677c'
+            }
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Custom Styles -->
+<style data-purpose="scrollbar-and-helpers">
+    /* Hide horizontal scrollbar for pills & carousel while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Native iOS tap feeling */
+    button, a {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+  </style>
+<style data-purpose="shadows-and-card">
+    .ios-card-shadow {
+      box-shadow: 0 4px 18px rgba(11, 55, 91, 0.07);
+    }
+    .floating-bar-shadow {
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+    }
+  </style>
+<!-- END: Custom Styles -->
+</head>
+<body class="bg-brand-grayBg text-slate-800 antialiased font-sans flex justify-center min-h-screen">
+<!-- Mobile Screen Canvas (iPhone width standard: 390px, responsive up to max-w-md) -->
+<div class="w-full max-w-[390px] min-h-screen bg-brand-grayBg relative flex flex-col pb-32">
+<!-- BEGIN: HeaderSection -->
+<header class="pt-12 px-5 pb-3 bg-white border-b border-slate-100 sticky top-0 z-30">
+<!-- Location and notifications row -->
+<div class="flex items-center justify-between mb-3" data-purpose="header-top-bar">
+<div class="flex items-center space-x-1.5 cursor-pointer">
+<svg class="w-4 h-4 text-brand-green" fill="currentColor" viewBox="0 0 20 20">
+<path clip-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" fill-rule="evenodd"></path>
+</svg>
+<span class="text-xs uppercase tracking-wider font-semibold text-slate-400">Pueblo Mágico</span>
+<span class="text-sm font-bold text-brand-navy flex items-center gap-0.5">
+            San José de Gracia
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+</svg>
+</span>
+</div>
+<!-- Notification Bell with Active Dot -->
+<button aria-label="Notificaciones" class="relative p-2 rounded-full bg-slate-50 text-brand-navy hover:bg-slate-100 transition-colors" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-green rounded-full"></span>
+</button>
+</div>
+<!-- Search Input Bar -->
+<div class="relative" data-purpose="search-box">
+<span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"></path>
+</svg>
+</span>
+<input class="w-full pl-10 pr-4 py-2.5 bg-slate-100 border-none rounded-xl text-sm placeholder-slate-400 text-brand-navy focus:bg-white focus:ring-2 focus:ring-brand-green focus:outline-none transition-all" placeholder="Buscar destinos, rutas, hospedajes..." type="search">
+</div>
+</header>
+<!-- END: HeaderSection -->
+<main class="flex-1 px-4 space-y-6 pt-3">
+<!-- BEGIN: CategoryFilters -->
+<section data-purpose="category-pills">
+<div class="flex items-center space-x-2.5 overflow-x-auto no-scrollbar py-1">
+<button class="px-4 py-2 bg-brand-navy text-white rounded-full text-xs font-semibold whitespace-nowrap shadow-sm">
+            Todas
+          </button>
+<button class="px-4 py-2 bg-white text-slate-600 rounded-full text-xs font-medium whitespace-nowrap border border-slate-200 hover:border-slate-300">
+            Rutas
+          </button>
+<button class="px-4 py-2 bg-white text-slate-600 rounded-full text-xs font-medium whitespace-nowrap border border-slate-200 hover:border-slate-300">
+            Destinos
+          </button>
+<button class="px-4 py-2 bg-white text-slate-600 rounded-full text-xs font-medium whitespace-nowrap border border-slate-200 hover:border-slate-300">
+            Hospedajes
+          </button>
+<button class="px-4 py-2 bg-white text-slate-600 rounded-full text-xs font-medium whitespace-nowrap border border-slate-200 hover:border-slate-300">
+            Festividades
+          </button>
+</div>
+</section>
+<!-- END: CategoryFilters -->
+<!-- BEGIN: FeaturedHero -->
+<!-- Highlighted destination matching the app's visual style -->
+<section data-purpose="featured-banner">
+<div class="bg-white rounded-2xl overflow-hidden ios-card-shadow border border-slate-100 relative group cursor-pointer">
+<div class="relative h-44 overflow-hidden">
+<img alt="Tarde en San José de Gracia" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA0gin8v9TQnh96iNwdRDHdQOIpIdmgP_iI0UxUfrwJRX0VV87Kti-YPK6n3ycyq6S7EA74MzB5o6D9okIMI2kNtZChFAyYmEDxZioEeAx-jxIPZpmQ9Zi-w5g5GNwZ9dmlfFiL7JjcOUs_zQUsQrf8KOsreKafLqrOsmHGxfR3UXwffoisAByHjzHFmJLfLORR4tzrPSZTIgkjSTOQ4tjF-csZO7780uZsYUXlQt3I">
+<div class="absolute top-3 left-3 bg-brand-green text-white text-[11px] font-bold px-2.5 py-1 rounded-md shadow-sm">
+              DESTACADO
+            </div>
+<div class="absolute bottom-3 left-3 right-3 flex justify-between items-center text-white">
+<span class="bg-black/40 backdrop-blur-md px-2 py-0.5 rounded text-[11px] font-medium flex items-center gap-1">
+<svg class="w-3 h-3 text-amber-300 fill-amber-300" viewBox="0 0 20 20">
+<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"></path>
+</svg>
+                4.9 / 5.0 (99+)
+              </span>
+<span class="bg-black/40 backdrop-blur-md px-2 py-0.5 rounded text-[11px] font-medium">
+                ~ 1.7km
+              </span>
+</div>
+</div>
+<div class="p-3.5">
+<h2 class="text-base font-bold text-brand-navy">Tarde en San José de Gracia</h2>
+<p class="text-xs text-brand-subtext mt-1 line-clamp-2">
+              Disfruta de una agradable tarde a un precio muy económico en el centro histórico y conoce más de su cultura.
+            </p>
+<div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+<span class="text-xs font-semibold text-brand-green">Aprox $200</span>
+<span class="text-xs font-semibold text-brand-navy flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                Ver detalle
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+</svg>
+</span>
+</div>
+</div>
+</div>
+</section>
+<!-- END: FeaturedHero -->
+<!-- BEGIN: PlanRouteCTA -->
+<!-- Interactive Quick action banner -->
+<section data-purpose="quick-action-cta">
+<div class="bg-gradient-to-r from-brand-navy to-brand-navyDark text-white p-4 rounded-2xl flex items-center justify-between shadow-sm">
+<div>
+<h3 class="text-sm font-bold">¿Listo para una aventura?</h3>
+<p class="text-xs text-slate-300 mt-0.5">Diseña tu recorrido a tu medida</p>
+</div>
+<button class="bg-brand-green hover:bg-brand-greenDark active:scale-95 transition-all text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-md flex items-center gap-1.5 whitespace-nowrap">
+<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+</svg>
+            Planear ruta
+          </button>
+</div>
+</section>
+<!-- END: PlanRouteCTA -->
+<!-- BEGIN: PopularRoutesSection -->
+<section data-purpose="popular-routes">
+<div class="flex items-center justify-between mb-3">
+<h2 class="text-base font-bold text-brand-navy">Rutas populares</h2>
+<a class="text-xs font-semibold text-brand-green hover:underline" href="#">Ver todas</a>
+</div>
+<!-- Route Card replicating the Snapshot structure -->
+<article class="bg-white rounded-2xl p-3.5 ios-card-shadow border border-slate-100 flex flex-col space-y-3">
+<div class="flex gap-3">
+<div class="w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 bg-slate-100">
+<img alt="Ruta Centro Histórico" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA0gin8v9TQnh96iNwdRDHdQOIpIdmgP_iI0UxUfrwJRX0VV87Kti-YPK6n3ycyq6S7EA74MzB5o6D9okIMI2kNtZChFAyYmEDxZioEeAx-jxIPZpmQ9Zi-w5g5GNwZ9dmlfFiL7JjcOUs_zQUsQrf8KOsreKafLqrOsmHGxfR3UXwffoisAByHjzHFmJLfLORR4tzrPSZTIgkjSTOQ4tjF-csZO7780uZsYUXlQt3I">
+</div>
+<div class="flex-1 flex flex-col justify-between">
+<div>
+<span class="text-[10px] font-bold text-brand-green uppercase tracking-wide">Ruta guiada</span>
+<h3 class="text-sm font-bold text-brand-navy leading-tight mt-0.5">Centro &amp; Presa Plutarco Elías</h3>
+<p class="text-[11px] text-brand-subtext mt-1">5 destinos • 1+ personas</p>
+</div>
+<div class="flex items-center justify-between pt-1">
+<span class="text-xs font-bold text-brand-green">Aprox $200</span>
+<span class="text-[11px] font-medium text-slate-400">~ 1.7km</span>
+</div>
+</div>
+</div>
+<!-- Micro itinerary Preview snippet -->
+<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100 flex items-start gap-2.5">
+<!-- Timeline dot indicator -->
+<div class="flex flex-col items-center pt-1">
+<span class="w-2.5 h-2.5 rounded-full border-2 border-brand-green bg-white"></span>
+<span class="w-0.5 h-4 bg-brand-green/40"></span>
+<span class="w-2 h-2 rounded-full bg-brand-green"></span>
+</div>
+<div class="text-[11px] flex-1">
+<p class="font-semibold text-brand-navy">Centro de San José de Gracia</p>
+<p class="text-slate-500 line-clamp-1">Punto de partida hacia el mirador y Cristo Roto.</p>
+</div>
+</div>
+</article>
+</section>
+<!-- END: PopularRoutesSection -->
+<!-- BEGIN: AccommodationsSection -->
+<section data-purpose="lodging-recommendations">
+<div class="flex items-center justify-between mb-3">
+<div>
+<h2 class="text-base font-bold text-brand-navy">Hospedajes recomendados</h2>
+<p class="text-[11px] text-slate-400">Estancias cerca del lago y naturaleza</p>
+</div>
+<a class="text-xs font-semibold text-brand-green hover:underline" href="#">Ver más</a>
+</div>
+<div class="grid grid-cols-1 gap-3.5">
+<!-- Lodging Item from Snapshot 4 -->
+<article class="bg-white rounded-2xl overflow-hidden ios-card-shadow border border-slate-100 flex">
+<div class="w-32 h-32 flex-shrink-0 relative">
+<img alt="Cabaña a orilla del lago" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrY7QTDg6SUBrFJtk9j_Gxb4bwbfz4HpPorCUVA-FqaTKWyguxHcSjcrVaEzsRdjQ4hdoYnwlerR_TD6vh89pUwW8qDoTaxQLGLXIU1I8lmcuDCXgcudg8wH3wNted7n2bo0xD7hmhG05xoxWbYkGWhhbvbiEPhykHCvHjW19Qp4wjrlK2ucZOpkug-uU2HyELBaJ-RMgA7DJF56Y3cIELjx6RWjsBhyBjlpcWw438">
+<span class="absolute top-2 left-2 bg-black/50 backdrop-blur-sm text-white text-[10px] font-semibold px-1.5 py-0.5 rounded">
+                ★ 4.2
+              </span>
+</div>
+<div class="p-3 flex-1 flex flex-col justify-between">
+<div>
+<h3 class="text-xs font-bold text-brand-navy line-clamp-1">Cabaña a orilla del lago</h3>
+<p class="text-[11px] text-brand-subtext mt-0.5">Hasta 8 personas • Terraza y asador</p>
+<p class="text-[10px] text-slate-400 mt-1 line-clamp-2">Entorno completamente ecológico con vista panorámica.</p>
+</div>
+<div class="flex items-baseline justify-between pt-2 border-t border-slate-50">
+<div>
+<span class="text-[10px] text-slate-400">Desde</span>
+<span class="text-xs font-bold text-brand-green block leading-none">$1,200 <span class="text-[9px] font-normal text-slate-500">/noche</span></span>
+</div>
+<button class="bg-brand-green text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg hover:bg-brand-greenDark transition-colors">
+                  Reservar
+                </button>
+</div>
+</div>
+</article>
+</div>
+</section>
+<!-- END: AccommodationsSection -->
+<!-- BEGIN: EventsSection -->
+<section data-purpose="local-events">
+<div class="flex items-center justify-between mb-3">
+<h2 class="text-base font-bold text-brand-navy">Próximos eventos y fiestas</h2>
+<a class="text-xs font-semibold text-brand-green hover:underline" href="#">Calendario</a>
+</div>
+<!-- Event Card from Snapshot 5 -->
+<article class="bg-white rounded-2xl overflow-hidden ios-card-shadow border border-slate-100">
+<div class="relative h-28">
+<img alt="Feria Regional del Maíz" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuABmOXL43rp0-ZWz8wLCwPhVr3icaD0jaiyl81Z7ofLK1GN28FOaZJ4PdXm9lBApStsag4-sGfVVncp1-a_d6hGkIdNuOeFG1QwrYC4IaNfGrcQlHIt2uBrPzZoSZtU9MM8VXUZG9qU3HkAWecmKavoC9uqNN8ppYsZHEFz5Ach0k216zAnUT8m_5k-0KI_7avM3krB5Y5UqnN5qGYwBsGIYoQQUTumhadoC7g6n518">
+<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+<div class="absolute bottom-2 left-3 right-3 text-white flex justify-between items-end">
+<div>
+<span class="text-[10px] uppercase font-bold tracking-wider text-emerald-300">Fiesta Patronal</span>
+<h3 class="text-sm font-bold text-white">Feria Regional del Maíz</h3>
+</div>
+<span class="text-[10px] bg-white/20 backdrop-blur-md px-2 py-0.5 rounded font-medium">Del 8 al 10 de Marzo</span>
+</div>
+</div>
+<div class="p-3 flex items-center justify-between">
+<div class="flex items-center space-x-2">
+<div class="w-6 h-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-brand-navy">
+                G
+              </div>
+<span class="text-[11px] font-medium text-brand-subtext">Gobierno de San José de Gracia</span>
+</div>
+<span class="text-xs font-bold text-brand-green bg-brand-greenLight px-2 py-0.5 rounded">Gratuita</span>
+</div>
+</article>
+</section>
+<!-- END: EventsSection -->
+</main>
+<!-- BEGIN: FloatingBottomNavigation -->
+<!-- Distinctive pill bar + detached round profile button matching the snapshot -->
+<nav aria-label="Navegación principal" class="fixed bottom-5 left-0 right-0 z-40 flex justify-center items-center pointer-events-none px-4">
+<div class="w-full max-w-[390px] flex items-center justify-between pointer-events-auto px-4">
+<!-- Main Navigation Capsule -->
+<div class="bg-white/95 backdrop-blur-md rounded-full floating-bar-shadow border border-slate-100 flex items-center p-1.5 space-x-1 flex-1 max-w-[270px] justify-between">
+<!-- Tab: Inicio (Active) -->
+<a aria-current="page" class="flex flex-col items-center justify-center py-1.5 px-4 rounded-full bg-slate-100 text-brand-navy min-w-[70px] transition-all" href="#">
+<svg class="w-5 h-5 text-brand-navy" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+<span class="text-[10px] font-bold mt-0.5">Inicio</span>
+</a>
+<!-- Tab: Grupos -->
+<a class="flex flex-col items-center justify-center py-1.5 px-3 rounded-full text-slate-500 hover:text-brand-navy transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+</svg>
+<span class="text-[10px] font-medium mt-0.5">Grupos</span>
+</a>
+<!-- Tab: Mapa -->
+<a class="flex flex-col items-center justify-center py-1.5 px-3 rounded-full text-slate-500 hover:text-brand-navy transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+</svg>
+<span class="text-[10px] font-medium mt-0.5">Mapa</span>
+</a>
+</div>
+<!-- Standalone Circular Profile Button (matching reference) -->
+<a aria-label="Perfil de usuario" class="w-12 h-12 bg-white rounded-full floating-bar-shadow border border-slate-100 flex items-center justify-center text-slate-600 hover:text-brand-navy active:scale-95 transition-all" href="#">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+<path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+</svg>
+</a>
+</div>
+</nav>
+<!-- END: FloatingBottomNavigation -->
+</div>
+
+
+</body></html>

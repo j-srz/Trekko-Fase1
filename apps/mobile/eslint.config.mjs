@@ -45,7 +45,7 @@ export default [
         {
           noStrings: true,
           // Valores técnicos (nombres de ruta y estilos de barra), nunca texto de UI.
-          allowedStrings: ['/inicio', 'grupos', 'inicio', 'mapa', 'perfil', 'dark', 'light'],
+          allowedStrings: ['/inicio', 'directorio', 'inicio', 'itinerario', 'mapa', 'perfil', 'dark', 'light'],
         },
       ],
     },

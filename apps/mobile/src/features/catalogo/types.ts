@@ -89,6 +89,7 @@ export const VARIANTE = {
   primario: 'primario',
   secundario: 'secundario',
   texto: 'texto',
+  danger: 'danger',
 } as const satisfies Record<string, VarianteBoton>;
 
 export const TIPO_BANNER = {
@@ -112,6 +113,13 @@ export const RENDIMIENTO_LISTA = {
   actualizacionMs: 50,
 } as const;
 
+/** Paginación visible del Directorio; los resultados siguen viniendo de la caché local. */
+export const PAGINACION_DIRECTORIO = {
+  iniciales: 20,
+  lote: 20,
+  umbral: 0.5,
+} as const;
+
 /** Plataforma con recorte de celdas fuera de pantalla (FRONT-07). */
 export const PLATAFORMA_ANDROID = 'android';
 
@@ -126,7 +134,40 @@ export const ICONOS = {
   llamar: 'call-outline',
   verificado: 'shield-checkmark-outline',
   puntoSeguro: 'shield-outline',
+  /** Lupa del buscador (DESIGN.md §6.6). */
+  buscador: 'search-outline',
+  /** Botón "volver" circular de la ficha (DESIGN.md §6.2). */
+  volver: 'arrow-back-outline',
+  ubicacion: 'location-outline',
+  mapa: 'map-outline',
+  siguiente: 'chevron-forward',
 } as const;
+
+/** Tono del placeholder «sin foto» en tarjetas de ubicación (DESIGN.md §6.7). */
+export const TONO_SIN_FOTO = 'neutro' as const;
+export const TONO_SIN_FOTO_VERDE = 'verde' as const;
+
+/**
+ * Icono por categoría para tarjetas y placeholders sin foto (DESIGN.md §6.7).
+ * Los nombres coinciden con `PRESENTACION_CATEGORIA` del mapa (FRONT-05).
+ */
+export const ICONO_CATEGORIA = {
+  restaurante: 'restaurant-outline',
+  hospedaje: 'bed-outline',
+  artesania: 'color-palette-outline',
+  atractivo: 'camera-outline',
+  aventura: 'walk-outline',
+  guia: 'people-outline',
+} as const;
+
+export const ICONO_CATEGORIA_RESPALDO = 'location-outline' as const;
+
+/** Icono de una categoría por su slug, con respaldo genérico. */
+export function iconoDeCategoria(
+  slug: string,
+): (typeof ICONO_CATEGORIA)[keyof typeof ICONO_CATEGORIA] | typeof ICONO_CATEGORIA_RESPALDO {
+  return ICONO_CATEGORIA[slug as keyof typeof ICONO_CATEGORIA] ?? ICONO_CATEGORIA_RESPALDO;
+}
 
 /** Identificadores estables para las pruebas de pantalla. */
 export const TESTID = {
@@ -151,6 +192,7 @@ export const TESTID = {
   fichaErrorEnlace: 'poi-ficha-error-enlace',
   fichaCargando: 'poi-ficha-cargando',
   fichaVacia: 'poi-ficha-vacia',
+  fichaGuardar: 'poi-ficha-guardar',
 } as const;
 
 export function testIdCategoria(slug: string): string {

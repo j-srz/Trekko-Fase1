@@ -1,0 +1,174 @@
+<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+<title>Detalle de Hospedaje - Cabaña a orilla del lago</title>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              navy: '#0b375b',
+              teal: '#00a86b',
+              lightGray: '#f8fafc',
+              slateText: '#1e3a5f'
+            }
+          },
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Custom Styles -->
+<style data-purpose="custom-layout">
+    /* Hide scrollbar for clean app appearance */
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      display: none;
+    }
+    * {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style data-purpose="shadows">
+    .floating-nav-shadow {
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.12), 0 2px 6px -1px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+<!-- END: Custom Styles -->
+</head>
+<body class="bg-slate-100 flex justify-center items-start min-h-screen text-slate-800 font-sans antialiased">
+<!-- BEGIN: MobileContainer -->
+<!-- iPhone 390px mobile wrapper container with realistic iOS proportions -->
+<div class="relative w-full max-w-[390px] min-h-screen bg-white shadow-2xl flex flex-col justify-between overflow-x-hidden pb-4">
+<!-- Scrollable Content Area -->
+<main class="w-full flex-1 px-5 pt-3 pb-36">
+<!-- BEGIN: HeroImage -->
+<!-- Lodging main photo with rounded corners and back navigation icon -->
+<section class="relative w-full aspect-[4/3] rounded-3xl overflow-hidden shadow-sm mb-5" data-purpose="hero-gallery">
+<img alt="Cabaña a orilla del lago" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrY7QTDg6SUBrFJtk9j_Gxb4bwbfz4HpPorCUVA-FqaTKWyguxHcSjcrVaEzsRdjQ4hdoYnwlerR_TD6vh89pUwW8qDoTaxQLGLXIU1I8lmcuDCXgcudg8wH3wNted7n2bo0xD7hmhG05xoxWbYkGWhhbvbiEPhykHCvHjW19Qp4wjrlK2ucZOpkug-uU2HyELBaJ-RMgA7DJF56Y3cIELjx6RWjsBhyBjlpcWw438">
+<!-- Back Floating Circular Button -->
+<button aria-label="Regresar" class="absolute top-4 left-4 w-11 h-11 bg-white/95 rounded-full flex items-center justify-center shadow-md active:scale-95 transition-transform" type="button">
+<svg class="w-5 h-5 text-slate-800" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+<polyline points="15 18 9 12 15 6"></polyline>
+</svg>
+</button>
+</section>
+<!-- END: HeroImage -->
+<!-- BEGIN: PropertyOverview -->
+<!-- Property Title, Ratings and Key Specifications -->
+<section class="mb-4" data-purpose="property-info">
+<h1 class="text-2xl font-bold tracking-tight text-[#0b375b] leading-tight mb-1.5">
+          Cabaña a orilla del lago
+        </h1>
+<div class="text-[17px] font-bold text-[#0b375b] mb-1">
+          4.2 / 5.0 99+ Reseñas
+        </div>
+<div class="text-[15px] font-medium text-[#103b5f]/90 leading-relaxed">
+<p>San José de Gracia ~ 1.7km</p>
+<p>Hasta 8 personas</p>
+</div>
+</section>
+<!-- END: PropertyOverview -->
+<!-- Divider line -->
+<div class="w-full h-[1px] bg-slate-100 mb-4"></div>
+<!-- BEGIN: PropertyDescription -->
+<!-- Informative bio paragraph about amenities, capacity, and ambiance -->
+<section class="mb-6" data-purpose="description-text">
+<p class="text-[14.5px] leading-relaxed text-[#103b5f] text-justify font-normal">
+          Disfruta de una estancia privada, segura y relajante en un entorno completamente ecológico. Nuestra cabaña está totalmente equipada y cuenta con todas las amenidades necesarias para garantizar tu confort: habitaciones amplias, cocina completa, baño con agua caliente y una terraza con área de asador y fogata, ideal para disfrutar de la convivencia al aire libre.
+        </p>
+</section>
+<!-- END: PropertyDescription -->
+<!-- BEGIN: HostSection -->
+<!-- Details about the host with avatar and quote -->
+<section class="mt-6" data-purpose="host-profile">
+<h2 class="text-[19px] font-bold text-[#0b375b] mb-3">
+          Tu anfitrión
+        </h2>
+<!-- Host Header: Profile Picture & Handles -->
+<div class="flex items-center space-x-3 mb-3">
+<!-- Host Avatar Placeholder circle -->
+<div class="w-12 h-12 rounded-full bg-slate-100 flex-shrink-0 flex items-center justify-center border border-slate-200 shadow-inner">
+<span class="text-slate-300 font-semibold text-lg">JD</span>
+</div>
+<div>
+<h3 class="text-base font-semibold text-[#0b375b] leading-tight">
+              Javier Delgado
+            </h3>
+<span class="text-sm font-medium text-slate-500">
+              @soyJavierDelgado
+            </span>
+</div>
+</div>
+<!-- Host Description Quote -->
+<p class="text-[14px] leading-relaxed text-[#103b5f] font-normal text-justify">
+          "¡Hola! Soy Javier Delgado. Me apasiona la naturaleza, la tranquilidad y compartir la belleza de San José de Gracia con mis huéspedes. Como tu anfitrión, mi prioridad es brindarte una estancia cómoda, segura e inolvidable. Estoy siempre disponible para darte las mejores recomendaciones locales y asegurarme de que te sientas como en casa."
+        </p>
+</section>
+<!-- END: HostSection -->
+</main>
+<!-- BEGIN: StickyFooterActions -->
+<!-- Fixed floating bottom container grouping price/CTA and the navigation tabs -->
+<div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] px-4 pb-3 pt-2 bg-gradient-to-t from-white via-white/95 to-white/0 pointer-events-none z-30">
+<!-- Booking CTA Panel -->
+<div class="pointer-events-auto flex items-center justify-between mb-3 px-1">
+<!-- Price Display -->
+<div class="flex flex-col leading-tight">
+<span class="text-[13px] font-medium text-[#00a86b]">Desde</span>
+<span class="text-[16px] font-bold text-[#00a86b]">$1,200 <span class="text-xs font-normal">/noche</span></span>
+</div>
+<!-- Reserve CTA Button -->
+<button class="bg-[#00a86b] active:bg-[#00925d] text-white font-medium text-[15px] px-6 py-3.5 rounded-2xl shadow-sm transition duration-150 ease-in-out" type="button">
+          Ver fechas disponibles
+        </button>
+</div>
+<!-- BEGIN: BottomNavigation -->
+<!-- Floating Navigation Bar and Profile Button -->
+<div class="pointer-events-auto flex items-center justify-between gap-3 pt-1">
+<!-- Main Navigation Capsule -->
+<nav aria-label="Navegación principal" class="flex-1 bg-white rounded-full h-14 px-2 flex items-center justify-between floating-nav-shadow border border-slate-100">
+<!-- Active Tab: Inicio -->
+<a class="flex flex-col items-center justify-center bg-slate-100 text-[#0b375b] h-11 px-5 rounded-full" href="#">
+<svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+<path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-bold">Inicio</span>
+</a>
+<!-- Tab: Grupos -->
+<a class="flex flex-col items-center justify-center text-slate-500 hover:text-[#0b375b] px-3" href="#">
+<svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+<path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-medium">Grupos</span>
+</a>
+<!-- Tab: Mapa -->
+<a class="flex flex-col items-center justify-center text-slate-500 hover:text-[#0b375b] px-4" href="#">
+<svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+<path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[10px] font-medium">Mapa</span>
+</a>
+</nav>
+<!-- User Profile Circle Floating Button -->
+<a aria-label="Perfil del usuario" class="w-14 h-14 bg-white rounded-full flex items-center justify-center floating-nav-shadow border border-slate-100 flex-shrink-0 text-slate-600 hover:text-[#0b375b]" href="#">
+<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+<path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</a>
+</div>
+<!-- END: BottomNavigation -->
+</div>
+<!-- END: StickyFooterActions -->
+</div>
+<!-- END: MobileContainer -->
+
+
+</body></html>
