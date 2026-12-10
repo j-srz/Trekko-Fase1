@@ -161,6 +161,15 @@ Reglas de UI:
 - Fotos: solo por URL (`POST /media`), sin cámara ni subida.
 - El explorador tiene `app/ficha/[id]` (servicio/actividad), `app/prestador-publico/[id]`, reseñas con semilla marcada, favoritos, «Ya estuve aquí» (check-in → reseña → aporte, online, `opId` idempotente) y «Usar como base» en rutas.
 
+### 5.2 Ruteo y modo de transporte (Ola 3)
+
+- El formulario de itinerario ofrece **Auto**, **Caminando** y **Bicicleta** y envía `modoTransporte`; los itinerarios antiguos con `medioTransporte` se leen igual (`a_pie → caminando`).
+- El resultado y el detalle muestran el modo, la distancia total y, por parada, metros/minutos/costo y la insignia **«Estimado»** cuando no hubo matriz real.
+- El mapa dibuja la polyline de Valhalla si existe; si no, una línea recta punteada entre paradas.
+- El detalle de un itinerario guardado se dibuja **sin red** desde `propuesta_json` y las coordenadas cacheadas de los POIs; no hay migración WatermelonDB nueva.
+- El detalle de ruta pide `GET /rutas/:id` solo con conexión para obtener polylines; sin red usa la copia local y la línea recta.
+- Comparar dos modos en la misma ficha (p. ej. coche vs caminando) queda pendiente de un contrato que devuelva ambos perfiles por par.
+
 ## 6. Mapa y ubicación
 
 - Provider Google en Android; Apple Maps en iOS si no hay clave.

@@ -153,7 +153,7 @@ Un bloque se considera terminado cuando:
 | 0 | 🟨 Local | Consolidación y commits listos; pendiente remoto, CI, EAS y aprobación |
 | 1 | 🟨 Local | Bloques B1–B6 implementados; pendiente validación humana y device |
 | 2 | 🟨 Local | B1–B6 implementados y verificados en local; pendiente validación en device, 30 POIs reales y aprobación humana |
-| 3 | ⬜ Pendiente | Depende de Ola 2 |
+| 3 | 🟨 Local | B1–B3 implementados y verificados en local; pendiente APK/device, comparativa de dos perfiles y job del worker |
 | 4 | ⬜ Pendiente | Depende de Ola 3 |
 
 > Actualizar esta tabla al cerrar cada ola.

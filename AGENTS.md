@@ -6,6 +6,8 @@ Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a l
 
 > **Actualización 2026-12-10 — Ola 2:** `step/OLA-2` quedó **fusionada en `main` localmente** con `--no-ff` (sin push). Implementa prestador, servicios/actividades/rentas, tarifas, reseñas/aportes y autoría de rutas. La migración a `ficha` fue **aditiva** en esta ola: `poi` conserva su forma, `ficha` se enlaza por `ficha_id` con el mismo UUID, hay vista `v_poi_api` y triggers `poi → ficha`; el rename/repoint destructivo queda para Ola 4. `trekko_dev` se migró forward (con respaldo previo en `%TEMP%\trekko_dev_pre_ola2.dump`): 10 POIs → 10 fichas, 29 media y `ruta_poi` backfilleados, sin UUIDs perdidos. Verificación: API 32 suites/326 + núcleo 3/19, móvil 85/417 + `expo export`, admin 8 pruebas + build. Ola 1 y Ola 2 siguen **🟨** por validación en device y datos reales.
 
+> **Actualización 2026-12-10 — Ola 3:** `step/OLA-3` quedó **fusionada en `main` localmente** con `--no-ff` (sin push). Valhalla 3.9.3 autoalojado con extracto de Aguascalientes `osm-2026-12-10`; `config_generador`, `traslado` (FK a `poi.ficha_id`), worker CLI de matriz y polylines, y el generador usa traslados reales con `modoTransporte` (`auto|caminando|bicicleta`). `trekko_dev` migrada forward: 270 traslados (90 por perfil) y 21 polylines de pares usados; 8 usuarios, 10 POIs, 10 fichas, 2 rutas intactos. Verificación: API 37 suites/360 + núcleo 5/29, móvil 87/431 + `expo export`, admin 8 pruebas + build. Ola 3 sigue **🟨** por validación en device/APK y por la comparativa de dos perfiles pendiente.
+
 ## Fuente de verdad y flujo de trabajo
 
 - Las specs están en `docs/specs/` (no en `/specs`). Precedencia: spec original → contratos → `01_REGLAS_GLOBALES_Y_ESTRUCTURA.md` → archivo del paso.
@@ -24,11 +26,11 @@ corepack pnpm install
 corepack pnpm --filter api typecheck
 corepack pnpm --filter api lint          # ESLint 10 (flat config)
 corepack pnpm --filter api lint:arch     # dependency-cruiser: fronteras de módulos
-corepack pnpm --filter api test          # 32 suites / 326 pruebas del API + 3 suites / 19 del núcleo (requiere db:up)
+corepack pnpm --filter api test          # 37 suites / 360 pruebas del API + 5 suites / 29 del núcleo (requiere db:up)
 corepack pnpm --filter api build
 corepack pnpm --filter api start:dev      # API en :3000; Swagger en /docs
 corepack pnpm --filter api seed:dev       # seeds DB-03/04 en trekko_dev (falla con NODE_ENV=production)
-corepack pnpm --filter @trekko/itinerario-core test   # núcleo puro: 3 suites / 19 pruebas
+corepack pnpm --filter @trekko/itinerario-core test   # núcleo puro: 5 suites / 29 pruebas
 corepack pnpm --filter @trekko/itinerario-core lint
 corepack pnpm --filter api test:db
 corepack pnpm --filter api exec jest --runInBand test/db-base.e2e-spec.ts   # un solo archivo
@@ -40,7 +42,7 @@ Comandos del móvil (`apps/mobile`, Expo SDK 58):
 ```powershell
 corepack pnpm --filter mobile lint          # ESLint 9 (flat config + fronteras)
 corepack pnpm --filter mobile typecheck     # tsc --noEmit
-corepack pnpm --filter mobile test          # Jest 30 + RNTL (417 pruebas; 85 suites)
+corepack pnpm --filter mobile test          # Jest 30 + RNTL (431 pruebas; 87 suites)
 corepack pnpm --filter mobile start         # Metro / dev client
 corepack pnpm --filter mobile exec expo prebuild --platform android --no-install
 corepack pnpm --filter mobile exec expo run:android   # build local en el AVD
@@ -72,6 +74,14 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - Las migraciones usan SQL crudo en `up/down`, nombre `<epoch-ms>-<PascalCase>.ts`, y el glob de `data-source.ts` carga `*.{ts,js}`.
 
 ## Trampas conocidas
+
+- **OLA-3 — Valhalla:** dev publica `127.0.0.1:8002` (loopback) para que el API del host lo alcance; **prod no publica nada** y solo se llega por `http://valhalla:8002`. El servidor no debe exponerse a la LAN. `/status` es el healthcheck.
+- **OLA-3 — extracto:** el `.osm.pbf`, los tiles y el `tar` viven en `infra/valhalla/data/` (ignorado). `version_red=osm-2026-12-10`; al actualizar el extracto hay que subir la versión y recalcular `traslado`. La atribución ODbL debe seguir visible.
+- **OLA-3 — `traslado`:** las FK son a `poi.ficha_id` (no `poi.id` ni `ficha.id`), PK `(origen_id,destino_id,perfil)`, perfiles `auto|caminando|bicicleta`. El worker es **CLI** (`cli:traslados`), no corre en la petición; `--polylines` solo calcula pares consecutivos usados por rutas/itinerarios.
+- **OLA-3 — configuración:** `config_generador` es la fuente real (`tarifa_km_mxn=5`, `factor_sinuosidad=1.35`, `factor_duracion_ruteo=1.15`, `buffer_parada_min=10`). Los `ITINERARIO_*` del entorno quedan como fallback; no volver a cablear la tarifa/factor en código.
+- **OLA-3 — generador:** solo lee `traslado`; **nunca** llama a Valhalla. Si falta el par usa haversine ×1.35 ÷ velocidad y marca `estimado=true`. `modoTransporte` gana sobre el legacy `medioTransporte` (`a_pie→caminando`; `publico` conserva respaldo).
+- **OLA-3 — p95:** la prueba de 300 POIs + matriz (89 700 filas) exige <3 s. Si se toca el generador, vigilar la carga de matriz en una sola consulta y no hacer lookup por par.
+- **OLA-3 — móvil:** los campos nuevos de ruteo viajan en `propuesta_json` (no hay migración WatermelonDB). El detalle dibuja polyline si existe y línea recta si no; `GET /rutas/:id` solo aporta polylines con red. La comparativa de dos perfiles (coche vs caminando) sigue pendiente de contrato.
 
 - **OLA-2 — `ficha` no destructiva:** en Ola 2 `poi` conserva su PK y todas sus columnas; `ficha` es el supertipo (mismo UUID) y `poi.ficha_id` lo enlaza. No hay `poi_legacy` ni repunte destructivo de `media`/`ruta_poi`/`itinerario_parada`: esas tablas tienen `ficha_id` **nullable** con backfill. El rename/repoint destructivo, la retirada de `v_poi_api` y de las columnas legacy quedan para Ola 4. No asumir que `poi` ya es solo el subtipo.
 - **OLA-2 — fuente canónica de lugares:** mientras dure la transición, un trigger (`trg_poi_ficha_upsert`, BEFORE INSERT/UPDATE OF columnas mapeadas) mantiene `ficha` desde `poi`, y `trg_poi_ficha_delete` la borra. `ficha.calificacion*` puede ser sobrescrita por un UPDATE de `poi`; `recalcular_calificacion` es la única vía prevista para reputación. B5/Ola 4 deben invertir la dirección.
