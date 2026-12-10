@@ -1,13 +1,17 @@
 import bcrypt from 'bcrypt';
 import { dataSource } from '../src/database/data-source';
-import { ejecutarSeed, type ResumenSeed } from '../src/database/seeds';
+import {
+  ejecutarSeedDemo,
+  ejecutarSeedDev,
+  type ResumenSeed,
+} from '../src/database/seeds';
 import { CATEGORIAS_F1 } from '../src/database/seeds/categorias';
 import { leerMunicipiosCsv, MUNICIPIOS_F1 } from '../src/database/seeds/municipios';
 import {
   construirPoisF1,
   TOTAL_POIS_POR_MUNICIPIO,
 } from '../src/database/seeds/pois';
-import { CORREO_SISTEMA } from '../src/database/seeds/usuarios';
+import { CORREO_SISTEMA, PERFILES_DEV } from '../src/database/seeds/usuarios';
 
 /**
  * DB-03 — seeds base de Fase 1 con catálogo ampliado (CAT-01).
@@ -55,6 +59,9 @@ interface FilaPoi {
   horario: Record<string, [string, string][]>;
   fotos: string[];
   destacado: boolean;
+  es_ejemplo: boolean;
+  num_resenas: number;
+  puntuacion_visible: string | null;
   lat: number;
   lng: number;
   centro_lat: number;
@@ -63,6 +70,7 @@ interface FilaPoi {
 
 let resumenPrimera: ResumenSeed;
 let resumenSegunda: ResumenSeed;
+let resumenDev: ResumenSeed;
 let hashAdminPrimera = '';
 let hashAdminSegunda = '';
 let hashSistema = '';
@@ -93,12 +101,22 @@ describe('DB-03 — seeds base de Fase 1', () => {
       CORREO_ADMIN,
       CORREO_SISTEMA,
     ]);
+    await dataSource.query('DELETE FROM usuario WHERE correo = ANY($1::citext[])', [
+      PERFILES_DEV.map((perfil) => perfil.correo),
+    ]);
     await dataSource.query(
       'DELETE FROM poi WHERE municipio_id IN (SELECT id FROM municipio WHERE clave = ANY($1))',
       [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
     );
 
-    resumenPrimera = await ejecutarSeed(dataSource);
+    resumenDev = await ejecutarSeedDev(dataSource);
+    const poisTrasDev = await contar(
+      'SELECT count(*)::int AS total FROM poi WHERE municipio_id IN (SELECT id FROM municipio WHERE clave = ANY($1))',
+      [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+    );
+    expect(poisTrasDev).toBe(0);
+
+    resumenPrimera = await ejecutarSeedDemo(dataSource);
 
     const trasPrimera = await dataSource.query<Array<{ hash_password: string | null }>>(
       'SELECT hash_password FROM usuario WHERE correo = $1',
@@ -106,7 +124,7 @@ describe('DB-03 — seeds base de Fase 1', () => {
     );
     hashAdminPrimera = trasPrimera[0]?.hash_password ?? '';
 
-    resumenSegunda = await ejecutarSeed(dataSource);
+    resumenSegunda = await ejecutarSeedDemo(dataSource);
 
     const trasSegunda = await dataSource.query<Array<{ hash_password: string | null }>>(
       'SELECT hash_password FROM usuario WHERE correo = $1',
@@ -136,6 +154,9 @@ describe('DB-03 — seeds base de Fase 1', () => {
           CORREO_ADMIN,
           CORREO_SISTEMA,
         ]);
+        await dataSource.query('DELETE FROM usuario WHERE correo = ANY($1::citext[])', [
+          PERFILES_DEV.map((perfil) => perfil.correo),
+        ]);
       } finally {
         await dataSource.destroy();
       }
@@ -146,7 +167,8 @@ describe('DB-03 — seeds base de Fase 1', () => {
     const anterior = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
-      await expect(ejecutarSeed(dataSource)).rejects.toThrow(/production/i);
+      await expect(ejecutarSeedDev(dataSource)).rejects.toThrow(/production/i);
+      await expect(ejecutarSeedDemo(dataSource)).rejects.toThrow(/production/i);
     } finally {
       if (anterior === undefined) {
         delete process.env.NODE_ENV;
@@ -182,6 +204,32 @@ describe('DB-03 — seeds base de Fase 1', () => {
       expect(fila?.lng).toBeCloseTo(esperado.lng, 6);
       expect(fila?.srid).toBe(4326);
     }
+  });
+
+  it('siembra los 5 destinos con la clave INEGI correcta', async () => {
+    const filas = await dataSource.query<
+      Array<{ slug: string; muni: string; clave_inegi: string }>
+    >(
+      `
+        SELECT d.slug, m.clave AS muni, m.clave_inegi
+        FROM destino d
+        JOIN municipio m ON m.id = d.municipio_id
+        WHERE d.slug = ANY($1)
+        ORDER BY d.slug
+      `,
+      [MUNICIPIOS_F1.map((municipio) => municipio.clave)],
+    );
+
+    expect(filas).toHaveLength(5);
+    expect(filas).toEqual(
+      expect.arrayContaining([
+        { slug: 'aguascalientes', muni: 'aguascalientes', clave_inegi: '01001' },
+        { slug: 'calvillo', muni: 'calvillo', clave_inegi: '01003' },
+        { slug: 'real-de-asientos', muni: 'real-de-asientos', clave_inegi: '01002' },
+        { slug: 'san-jose-de-gracia', muni: 'san-jose-de-gracia', clave_inegi: '01008' },
+        { slug: 'pabellon-de-hidalgo', muni: 'pabellon-de-hidalgo', clave_inegi: '01007' },
+      ]),
+    );
   });
 
   it('siembra las 6 categorías con su tipo de gasto', async () => {
@@ -247,9 +295,31 @@ describe('DB-03 — seeds base de Fase 1', () => {
     }
   });
 
+  it('crea los seis perfiles de desarrollo sin duplicarlos', async () => {
+    const correos = [
+      CORREO_ADMIN,
+      CORREO_SISTEMA,
+      ...PERFILES_DEV.map((perfil) => perfil.correo),
+    ];
+    const filas = await dataSource.query<Array<{ correo: string }>>(
+      'SELECT correo FROM usuario WHERE correo = ANY($1::citext[])',
+      [correos],
+    );
+
+    expect(filas).toHaveLength(6);
+    expect(filas.map((fila) => fila.correo).sort()).toEqual(
+      [...correos].sort(),
+    );
+  });
+
   it('es idempotente: la segunda corrida no duplica ni reescribe contraseñas', async () => {
-    expect(resumenPrimera.admin).toBe('creado');
-    expect(resumenPrimera.sistema).toBe('creado');
+    expect(resumenDev.admin).toBe('creado');
+    expect(resumenDev.sistema).toBe('creado');
+    expect(resumenDev.pois.total).toBe(0);
+    expect(resumenDev.destinos).toBe(5);
+
+    expect(resumenPrimera.admin).toBe('existente');
+    expect(resumenPrimera.sistema).toBe('existente');
     expect(resumenPrimera.pois.insertados).toBe(POIS_SEED.length);
     expect(resumenPrimera.pois.total).toBe(POIS_SEED.length);
 
@@ -273,6 +343,11 @@ describe('DB-03 — seeds base de Fase 1', () => {
       ]),
     ).toBe(6);
     expect(
+      await contar('SELECT count(*)::int AS total FROM destino WHERE slug = ANY($1)', [
+        MUNICIPIOS_F1.map((municipio) => municipio.clave),
+      ]),
+    ).toBe(5);
+    expect(
       await contar('SELECT count(*)::int AS total FROM usuario WHERE correo IN ($1, $2)', [
         CORREO_ADMIN,
         CORREO_SISTEMA,
@@ -280,7 +355,7 @@ describe('DB-03 — seeds base de Fase 1', () => {
     ).toBe(2);
   });
 
-  it('siembra 100 POIs por municipio, sin datos demo y con fotos públicas', async () => {
+  it('seed:demo siembra 100 POIs por municipio, marcados como ejemplo y sin reseñas', async () => {
     const filas = await dataSource.query<FilaPoi[]>(
       `
         SELECT
@@ -293,6 +368,9 @@ describe('DB-03 — seeds base de Fase 1', () => {
           p.horario,
           p.fotos,
           p.destacado,
+          p.es_ejemplo,
+          p.num_resenas,
+          p.puntuacion_visible::text,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
           ST_Y(m.centroide) AS centro_lat,
@@ -324,17 +402,17 @@ describe('DB-03 — seeds base de Fase 1', () => {
     expect(nombres.size).toBe(filas.length);
 
     for (const fila of filas) {
-      // Sin prefijos ni marcas de demostración.
+      // Sin prefijos ni marcas de demostración en el nombre.
       expect(fila.nombre.startsWith('[DEMO]')).toBe(false);
       expect(fila.nombre.toLowerCase()).not.toContain('[demo]');
       expect(fila.verificado_en_campo).toBe(false);
       expect(fila.contacto).toEqual({});
+      expect(fila.es_ejemplo).toBe(true);
+      expect(fila.num_resenas).toBe(0);
+      expect(fila.puntuacion_visible).toBeNull();
 
-      // Fotos públicas válidas (Lorem Picsum, imágenes libres).
-      expect(fila.fotos.length).toBeGreaterThanOrEqual(2);
-      for (const foto of fila.fotos) {
-        expect(foto).toMatch(/^https:\/\//);
-      }
+      // Sin fotos inventadas: el catálogo demo deja media/fotos vacías.
+      expect(fila.fotos).toEqual([]);
 
       const costo = Number(fila.costo_promedio);
       expect(costo).toBeGreaterThanOrEqual(0);

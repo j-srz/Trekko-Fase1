@@ -1,0 +1,6 @@
+slug,nombre,municipio_clave,clave_inegi,es_pueblo_magico,zoom_mapa
+aguascalientes,Aguascalientes,aguascalientes,01001,false,14
+calvillo,Calvillo,calvillo,01003,true,13
+real-de-asientos,Real de Asientos,real-de-asientos,01002,true,14
+san-jose-de-gracia,San José de Gracia,san-jose-de-gracia,01008,true,13
+pabellon-de-hidalgo,Pabellón de Hidalgo,pabellon-de-hidalgo,01007,true,14

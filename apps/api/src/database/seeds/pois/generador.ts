@@ -209,11 +209,9 @@ function valorDeterminista(
   return redondear(minimo + (maximo - minimo) * fraccion, paso);
 }
 
-function fotosDe(clave: string, indice: number): string[] {
-  return [
-    `https://picsum.photos/seed/trekko-${clave}-${indice}/800/600`,
-    `https://picsum.photos/seed/trekko-${clave}-${indice}-b/800/600`,
-  ];
+function fotosDe(_clave: string, _indice: number): string[] {
+  // Los datos de demostración no usan fotos inventadas de terceros.
+  return [];
 }
 
 function ubicacionDe(
@@ -255,7 +253,6 @@ function aSemilla(
   const duracion =
     datos.duracionVisitaMin ??
     valorDeterminista(indice, 23, valores.duracionMin, valores.duracionMax, 15);
-  const calificacion = Number((3.8 + (((indice * 13 + 5) % 12) / 10)).toFixed(1));
 
   return {
     nombre: '',
@@ -273,9 +270,10 @@ function aSemilla(
     contacto: {},
     destacado: indice < 6 || indice % 17 === 0,
     puntoSeguro: indice % 13 === 0,
-    calificacionPromedio: calificacion,
-    numResenas: 5 + ((indice * 29) % 240),
-    puntuacionVisible: calificacion,
+    // Sin reseñas inventadas: el catálogo de demostración no tiene reputación.
+    calificacionPromedio: null,
+    numResenas: 0,
+    puntuacionVisible: null,
     verificadoEnCampo: false,
   };
 }

@@ -1,91 +1,41 @@
 import 'reflect-metadata';
 import 'dotenv/config';
-import type { DataSource } from 'typeorm';
 import { dataSource } from '../data-source';
-import { leerMunicipiosCsv, sembrarMunicipios } from './municipios';
-import { CATEGORIAS_F1, sembrarCategorias } from './categorias';
-import { leerCredencialesAdmin, sembrarUsuarios } from './usuarios';
-import { sembrarPois, type ResultadoPois } from './pois';
-import {
-  sembrarRutasOriginals,
-  type ResultadoRutasOriginals,
-} from './rutas-originals';
+import { ejecutarSeedDev, type ResumenSeed } from './operaciones';
+
+export {
+  ejecutarSeedCatalogos,
+  ejecutarSeedDemo,
+  ejecutarSeedDev,
+  ejecutarSeedPerfiles,
+  type ResumenCatalogos,
+  type ResumenSeed,
+} from './operaciones';
 
 /**
- * DB-03 — Semillas base de Fase 1 (catálogo ampliado, CAT-01).
+ * OLA-1-B5 — `seed:dev` deja de sembrar POIs.
  *
- * Orden: municipios (CSV de INEGI) → categorías → usuarios → POIs → rutas.
- * Todo corre en una transacción: si algo falla no queda una carga a medias.
- *
- * Uso: `corepack pnpm --filter api seed:dev`
- * Bloqueado cuando `NODE_ENV=production` (§5.2 y §7).
+ * Solo crea los seis perfiles y los catálogos (municipios, destinos y
+ * categorías). El catálogo sintético se ejecuta explícitamente con
+ * `seed:demo`, siempre con `es_ejemplo = true`.
  */
-
-export interface ResumenSeed {
-  municipios: number;
-  categorias: number;
-  admin: 'creado' | 'existente';
-  sistema: 'creado' | 'existente';
-  pois: ResultadoPois;
-  /** DB-04: rutas Trekko Originals sembradas sobre el catálogo. */
-  rutasOriginals: ResultadoRutasOriginals;
-}
-
-/**
- * Ejecuta el seed sobre un `DataSource` ya inicializado (la CLI lo abre; las
- * pruebas pasan el de `trekko_test`). No abre ni cierra conexiones.
- */
-export async function ejecutarSeed(ds: DataSource): Promise<ResumenSeed> {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'seed:dev está bloqueado con NODE_ENV=production: los seeds de desarrollo nunca se ejecutan en producción.',
-    );
-  }
-
-  // Se validan antes de abrir transacción: un .env incompleto no toca la BD.
-  const credenciales = leerCredencialesAdmin();
-  const municipios = leerMunicipiosCsv();
-
-  const { usuarios, pois, rutasOriginals } = await ds.transaction(async (manager) => {
-    await sembrarMunicipios(manager, municipios);
-    await sembrarCategorias(manager, CATEGORIAS_F1);
-    const usuariosSembrados = await sembrarUsuarios(manager, credenciales);
-    const poisSembrados = await sembrarPois(manager, municipios);
-    // DB-04: depende del catálogo y del usuario sistema.
-    const rutasSembradas = await sembrarRutasOriginals(manager);
-
-    return {
-      usuarios: usuariosSembrados,
-      pois: poisSembrados,
-      rutasOriginals: rutasSembradas,
-    };
-  });
-
-  return {
-    municipios: municipios.length,
-    categorias: CATEGORIAS_F1.length,
-    admin: usuarios.admin,
-    sistema: usuarios.sistema,
-    pois,
-    rutasOriginals,
-  };
+export async function ejecutarSeed(ds: typeof dataSource): Promise<ResumenSeed> {
+  return ejecutarSeedDev(ds);
 }
 
 async function principal(): Promise<void> {
   await dataSource.initialize();
   try {
-    const resumen = await ejecutarSeed(dataSource);
+    const resumen = await ejecutarSeedDev(dataSource);
     process.stdout.write(
       [
-        'Seed DB-03 completado:',
+        'Seed dev completado (sin POIs):',
         `  municipios: ${resumen.municipios}`,
+        `  destinos: ${resumen.destinos}`,
         `  categorias: ${resumen.categorias}`,
         `  admin: ${resumen.admin}`,
         `  sistema: ${resumen.sistema}`,
-        `  POIs: ${resumen.pois.total} ` +
-          `(insertados: ${resumen.pois.insertados}, existentes: ${resumen.pois.existentes})`,
-        `  Rutas Originals: ${resumen.rutasOriginals.total} ` +
-          `(insertadas: ${resumen.rutasOriginals.insertadas}, existentes: ${resumen.rutasOriginals.existentes})`,
+        `  perfiles nuevos: ${resumen.perfiles}`,
         '',
       ].join('\n'),
     );

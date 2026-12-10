@@ -23,9 +23,24 @@ export interface CredencialesAdmin {
 export interface ResultadoUsuarios {
   admin: 'creado' | 'existente';
   sistema: 'creado' | 'existente';
+  /** Perfiles de rol distintos de admin/sistema creados en esta corrida. */
+  perfiles: number;
 }
 
 export const CORREO_SISTEMA = 'sistema@trekko.local';
+
+/** Los seis perfiles de desarrollo (docs/sistema/10_DATOS_SEEDS_OPERACION.md). */
+export const PERFILES_DEV: readonly {
+  correo: string;
+  nombre: string;
+  roles: string[];
+  modo: string;
+}[] = [
+  { correo: 'explorador@trekko.local', nombre: 'Perfil Explorador', roles: ['explorador'], modo: 'explorador' },
+  { correo: 'creador@trekko.local', nombre: 'Perfil Creador', roles: ['explorador', 'creador'], modo: 'creador' },
+  { correo: 'anfitrion@trekko.local', nombre: 'Perfil Anfitrion', roles: ['explorador', 'anfitrion'], modo: 'anfitrion' },
+  { correo: 'institucional@trekko.local', nombre: 'Perfil Institucional', roles: ['explorador', 'institucional'], modo: 'institucional' },
+];
 
 const COSTO_BCRYPT_POR_DEFECTO = 12;
 const COSTO_MINIMO = 10;
@@ -125,5 +140,22 @@ export async function sembrarUsuarios(
     sistema = 'creado';
   }
 
-  return { admin, sistema };
+  // Perfiles de desarrollo con la misma contraseña configurada para el admin.
+  // `ON CONFLICT DO NOTHING` conserva cualquier contraseña ya existente.
+  const hashPerfiles = await bcrypt.hash(credenciales.password, credenciales.costoBcrypt);
+  let perfiles = 0;
+  for (const perfil of PERFILES_DEV) {
+    const creadas = await manager.query<Array<{ id: string }>>(
+      `
+        INSERT INTO usuario (nombre, correo, hash_password, roles, modo_activo, acepto_aviso_en)
+        VALUES ($1, $2, $3, $4::rol_usuario[], $5::rol_usuario, now())
+        ON CONFLICT (correo) DO NOTHING
+        RETURNING id
+      `,
+      [perfil.nombre, perfil.correo, hashPerfiles, perfil.roles, perfil.modo],
+    );
+    perfiles += creadas.length;
+  }
+
+  return { admin, sistema, perfiles };
 }

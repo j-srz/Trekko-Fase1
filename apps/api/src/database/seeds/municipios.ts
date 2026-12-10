@@ -13,6 +13,7 @@ import type { EntityManager } from 'typeorm';
  */
 export interface MunicipioSeed {
   clave: string;
+  claveInegi: string;
   nombre: string;
   esPuebloMagico: boolean;
   lat: number;
@@ -21,6 +22,7 @@ export interface MunicipioSeed {
 
 interface MunicipioF1 {
   clave: string;
+  claveInegi: string;
   nombre: string;
   esPuebloMagico: boolean;
 }
@@ -31,11 +33,11 @@ interface MunicipioF1 {
  * (decisión DB03-03).
  */
 export const MUNICIPIOS_F1: readonly MunicipioF1[] = [
-  { clave: 'aguascalientes', nombre: 'Aguascalientes', esPuebloMagico: false },
-  { clave: 'calvillo', nombre: 'Calvillo', esPuebloMagico: true },
-  { clave: 'real-de-asientos', nombre: 'Real de Asientos', esPuebloMagico: true },
-  { clave: 'san-jose-de-gracia', nombre: 'San José de Gracia', esPuebloMagico: true },
-  { clave: 'pabellon-de-hidalgo', nombre: 'Pabellón de Hidalgo', esPuebloMagico: true },
+  { clave: 'aguascalientes', claveInegi: '01001', nombre: 'Aguascalientes', esPuebloMagico: false },
+  { clave: 'calvillo', claveInegi: '01003', nombre: 'Calvillo', esPuebloMagico: true },
+  { clave: 'real-de-asientos', claveInegi: '01002', nombre: 'Real de Asientos', esPuebloMagico: true },
+  { clave: 'san-jose-de-gracia', claveInegi: '01008', nombre: 'San José de Gracia', esPuebloMagico: true },
+  { clave: 'pabellon-de-hidalgo', claveInegi: '01007', nombre: 'Pabellón de Hidalgo', esPuebloMagico: true },
 ];
 
 /** Ruta del CSV junto a este archivo (funciona en `tsx` y en `dist`). */
@@ -153,15 +155,17 @@ export async function sembrarMunicipios(
   for (const municipio of municipios) {
     await manager.query(
       `
-        INSERT INTO municipio (clave, nombre, es_pueblo_magico, centroide)
-        VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326))
+        INSERT INTO municipio (clave, clave_inegi, nombre, es_pueblo_magico, centroide)
+        VALUES ($1, $2, $3, $4, ST_SetSRID(ST_MakePoint($5, $6), 4326))
         ON CONFLICT (clave) DO UPDATE
-          SET nombre = EXCLUDED.nombre,
+          SET clave_inegi = EXCLUDED.clave_inegi,
+              nombre = EXCLUDED.nombre,
               es_pueblo_magico = EXCLUDED.es_pueblo_magico,
               centroide = EXCLUDED.centroide
       `,
       [
         municipio.clave,
+        municipio.claveInegi,
         municipio.nombre,
         municipio.esPuebloMagico,
         // PostGIS: longitud primero (01 §4).
