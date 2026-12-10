@@ -49,12 +49,12 @@ La secuencia válida es `typecheck → lint → lint:arch → test → build`.
 
 | Paquete | Suites | Pruebas |
 |---|---|---|
-| API | 28 | 261 |
+| API | 29 | 273 |
 | Núcleo de itinerarios | 3 | 19 |
-| Móvil | 68 | 341 |
-| Admin | 2 | 3 |
+| Móvil | 69 | 345 |
+| Admin | 2 | 4 |
 
-> Los conteos pueden variar al agregar pruebas. Lo importante es que la suite completa pase.
+> Corte tras Ola 1 (2026-12-09). Los conteos pueden variar al agregar pruebas. Lo importante es que la suite completa pase.
 
 ---
 

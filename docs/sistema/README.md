@@ -2,7 +2,7 @@
 
 **Versión:** 2.0 (2026-12-09)
 **Estado:** documentación canónica del sistema; reemplaza como referencia de lectura a `docs/specs/`, que se conserva como historial de pasos.
-**Base de datos de desarrollo:** vacía por decisión del equipo; solo contiene perfiles de usuario (ver `10_DATOS_SEEDS_OPERACION.md`).
+**Base de datos de desarrollo:** piloto cargado (6 perfiles, 10 POIs y 2 rutas); ver `10_DATOS_SEEDS_OPERACION.md`.
 
 ---
 
@@ -58,7 +58,7 @@ Si hay contradicción, mandan el PDF y este conjunto; después las decisiones re
 | Backend Fase 1 | 🟡 Completo en código; se amplía con prestador, servicios, tarifas y reseñas |
 | App móvil Fase 1 | 🟡 Funcional; pendiente onboarding de prestador y device |
 | Panel admin | 🟡 Tramo parcial (sin reportes ni afiliados) |
-| Base de datos | ✅ Esquema migrado; **datos vacíos** salvo perfiles |
+| Base de datos | ✅ Esquema migrado + Ola 1 |
 | Fase 2 | ⬜ No iniciada (eventos siguen en F2) |
 | Entrega (git/CI/build) | 🔴 `main` atrasado, sin remoto y sin build en tiendas |
 

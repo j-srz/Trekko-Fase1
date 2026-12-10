@@ -527,3 +527,17 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 |---|---|---|
 | QA-H2-RV-01 | Ejecutar la revalidaciÃ³n en `step/SEC-01` y documentar la desviaciÃ³n, sin cambiar de rama ni alterar los cambios locales. | Aprobado por el humano despuÃ©s de que Git rechazara el cambio a `step/QA-01` para proteger modificaciones preexistentes. El intento de cambio fue abortado sin alterar el worktree. |
 | QA-H2-RV-02 | Conservar el reporte inicial y crear un reporte separado de seguimiento. | El reporte inicial registra el estado anterior a SEC-01; no se reescriben los hallazgos histÃ³ricos. H2 sigue NO APROBADO por criterios operativos y manuales pendientes. |
+
+## OLA-1 — Verdad y contacto (2026-12-09)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| OLA1-01 | Los 10 POIs del piloto se conservan con `es_ejemplo = false`; solo `seed:demo` marca `true`. | La guía suponía una base vacía, pero el humano cargó un piloto real con fuente documentada (`docs/datos/piloto/pois.csv`). Marcarlo como ejemplo habría mentido en la dirección opuesta. |
+| OLA1-02 | `poi.destino_id` es `NOT NULL`; un trigger completa el destino desde `municipio` y crea el destino si el municipio es nuevo (pruebas/CLI). | Evita tocar todos los inserts históricos de pruebas y garantiza que ningún POI quede sin destino. |
+| OLA1-03 | `calificacion_promedio` deja de ser `NOT NULL DEFAULT 0`; el `down` no restaura promedios inventados. | El reset de reputación es intencional: sin reseñas no hay promedio. |
+| OLA1-04 | El contacto se resuelve `columnas de poi ? poi.contacto (JSON) ? negocio.contacto`; `PoiDetalle.contactoOrigen` indica `"lugar"` o `"negocio"`. | La ficha debe decir de dónde viene el número; el JSON se conserva una versión por compatibilidad. |
+| OLA1-05 | El esquema móvil v3 agrega `contacto_origen` además de `es_ejemplo` y `destino_id`. | Sin esa columna la app no puede indicar el origen del contacto offline. |
+| OLA1-06 | `seed:dev` = perfiles + catálogos; `seed:demo` = catálogo sintético con `es_ejemplo = true`; `seed:perfiles` y `seed:catalogos` son independientes. | Cumple la separación pedida y evita repoblar datos sintéticos sin querer. |
+| OLA1-07 | Los datos de demostración ya no generan reseñas ni fotos de Picsum; las fotos quedan vacías. | Evita reputación inventada y URLs de terceros; la UI muestra “Sin fotos aún”. |
+| OLA1-08 | El importador acepta `municipio_clave`, `destino_slug` o `clave_inegi` en la tercera columna. | Permite capturar con el catálogo nuevo sin romper los CSV existentes. |
+| OLA1-09 | El admin expone `esEjemplo`/`destinoId` y filtra por ambos; la tabla muestra “Ejemplo” o “Real”. | Hace visible la honestidad del dato en el panel interno. |

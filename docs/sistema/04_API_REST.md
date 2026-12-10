@@ -103,6 +103,25 @@ Reglas:
 
 **Login** devuelve `{ usuario, tokens }`, donde `tokens` contiene `accessToken`, `accessExpiraEn` y `refreshToken`.
 
+**POI (OLA-1)** — E-08 y E-10 añaden `destinoId` y `esEjemplo`; E-09 añade además `contactoOrigen`, sin cambiar las formas existentes:
+
+```json
+{
+  "id": "uuid",
+  "nombre": "Plaza Principal",
+  "municipioId": 4,
+  "destinoId": 4,
+  "esEjemplo": false,
+  "puntuacionVisible": null,
+  "enlaces": { "whatsapp": "https://wa.me/524491234567" }
+}
+```
+
+- `puntuacionVisible` es `null` si `numResenas = 0`; no se inventa un promedio.
+- `enlaces` se construye desde las columnas `telefono`/`whatsapp`; si faltan, desde `poi.contacto` y luego desde `negocio.contacto`.
+- `PoiDetalle.contacto` aplica la precedencia lugar → negocio y `contactoOrigen` indica `"lugar"`, `"negocio"` o `null`.
+- `GET /admin/pois` acepta `esEjemplo=true|false` y `destinoId=<id>` además de `activo` y `q`.
+
 **Generar itinerario**
 
 ```json

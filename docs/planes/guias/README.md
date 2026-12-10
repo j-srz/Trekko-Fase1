@@ -151,7 +151,7 @@ Un bloque se considera terminado cuando:
 | Ola | Estado | Nota |
 |---|---|---|
 | 0 | 🟨 Local | Consolidación y commits listos; pendiente remoto, CI, EAS y aprobación |
-| 1 | ⬜ Pendiente | Base vacía + perfiles ya creados |
+| 1 | 🟨 Local | Bloques B1–B6 implementados; pendiente validación humana y device |
 | 2 | ⬜ Pendiente | Depende de Ola 1 |
 | 3 | ⬜ Pendiente | Depende de Ola 2 |
 | 4 | ⬜ Pendiente | Depende de Ola 3 |

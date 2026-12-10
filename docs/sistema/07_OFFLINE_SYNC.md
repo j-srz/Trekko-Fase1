@@ -16,14 +16,14 @@
 
 ## 2. Base local (WatermelonDB)
 
-**Versión actual del esquema:** 2
+**Versión actual del esquema:** 3
 **Tablas:** 9
 
 | Tabla | Propósito | Notas |
 |---|---|---|
 | `municipios` | Catálogo | `clave`, nombre, pueblo mágico, centroide |
 | `categorias` | Catálogo | `slug`, nombre, `tipo_gasto`, icono |
-| `pois` | Resumen + detalle cacheado | `actualizado_en`, contacto/horario/fotos JSON, `activo` |
+| `pois` | Resumen + detalle cacheado | `actualizado_en`, `es_ejemplo`, `destino_id`, `contacto_origen`, contacto/horario/fotos JSON, `activo` |
 | `rutas` | Rutas publicadas | `tipo`, `estado`, título, descripción |
 | `ruta_paradas` | Paradas de ruta | nombre, categoría, costo |
 | `itinerarios` | Itinerarios locales | `op_id`, `servidor_id`, `estado_sync`, `motivo_rechazo` |
@@ -35,10 +35,11 @@
 - Toda escritura pasa por `database.write`.
 - Las suscripciones se cancelan al desmontar cada hook.
 - `PoiLocalRepo.guardarResumen` y `guardarDetalle` actualizan/crean sin tocar `actualizado_en` (esa marca es del delta).
+- La migración v2→v3 es aditiva: añade `es_ejemplo`, `destino_id` y `contacto_origen`; no borra filas.
 
-### Migraciones futuras: v3 en Ola 1 y v4 en Ola 4
+### Migraciones futuras: v4 en Ola 2/4
 
-Agregar `es_ejemplo`, `destino_id`, `media`, `servicios`, `actividades`, `tarifas`, `prestadores` y `duracion_observada`. La migración debe ser incremental y probada con datos existentes. Los aportes y reseñas se encolan como operaciones con `opId`.
+Agregar `media`, `servicios`, `actividades`, `tarifas`, `prestadores` y `duracion_observada` cuando la API deje de enviar esos datos como JSON. Los aportes y reseñas se encolan como operaciones con `opId`.
 
 ---
 
