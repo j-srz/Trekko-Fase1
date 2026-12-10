@@ -1,0 +1,40 @@
+{
+  "version_red": "osm-2026-12-10",
+  "fuente": {
+    "proveedor": "Geofabrik",
+    "url": "https://download.geofabrik.de/north-america/mexico-latest.osm.pbf",
+    "md5_geofabrik": "04f507c8a67f81dc0ea738d2e0d8cd99",
+    "last_modified": "Wed, 09 Dec 2026 23:42:24 GMT",
+    "verificado_en": "2026-12-10T18:29:30Z",
+    "tamano_bytes": 650276196,
+    "sha256": "b2c42d9d1f70aaa34c907cc63c1f88466f48721beb1ab8732918292c86a598fd"
+  },
+  "extracto": {
+    "archivo": "aguascalientes.osm.pbf",
+    "metodo": "osmium extract --strategy simple --bbox -102.924177,21.572266,-101.785289,22.509590",
+    "buffer_grados": 0.05,
+    "bbox_solicitado": {
+      "min_lat": 21.572266,
+      "min_lng": -102.924177,
+      "max_lat": 22.509590,
+      "max_lng": -101.785289
+    },
+    "bbox_oficial_sin_buffer": {
+      "min_lat": 21.622266,
+      "min_lng": -102.874177,
+      "max_lat": 22.45959,
+      "max_lng": -101.835289
+    },
+    "tamano_bytes": 5401938,
+    "sha256": "3edaca87b0b8b471f793074525616e9f2c171d2659819d6a0a1dba2abce4a550",
+    "datos_hasta": "2026-12-07T21:44:40Z",
+    "nodos": 548547,
+    "vias": 85291,
+    "relaciones": 390
+  },
+  "valhalla": {
+    "imagen": "ghcr.io/valhalla/valhalla:3.9.3",
+    "perfiles": ["auto", "pedestrian", "bicycle"]
+  },
+  "licencia": "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)"
+}

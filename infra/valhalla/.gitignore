@@ -1,0 +1,10 @@
+# Datos OSM y artefactos de Valhalla (OLA-3-B1).
+#
+# El extracto .osm.pbf, los tiles y el tar pesan cientos de MB y se regeneran
+# con descargar-extracto.sh / generar-tiles.sh. Nunca se versionan.
+data/
+*.pbf
+*.pbf.md5
+*.tar
+*.sqlite
+valhalla_tiles/

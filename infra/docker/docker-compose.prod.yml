@@ -45,6 +45,43 @@ services:
       - no-new-privileges:true
     # Sin `ports`: la BD NUNCA se publica (prohibido 0.0.0.0:5432).
 
+  # Motor de ruteo (OLA-3-B1). Los tiles se generan UNA vez en el VPS con
+  # infra/valhalla/descargar-extracto.sh + generar-tiles.sh antes del despliegue
+  # (el .osm.pbf y los tiles no se versionan). Sin `ports`: solo la red interna
+  # lo alcanza como http://valhalla:8002; Nginx no lo expone.
+  valhalla:
+    image: ghcr.io/valhalla/valhalla:3.9.3
+    container_name: trekko-valhalla-prod
+    restart: unless-stopped
+    command: ["valhalla_service", "/data/valhalla.json", "2"]
+    volumes:
+      - ../valhalla/data:/data:ro
+    expose:
+      - "8002"
+    networks:
+      - interna
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:8002/status",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    cpus: 2.0
+
   api:
     image: ${API_IMAGE:-trekko-api:local}
     build:

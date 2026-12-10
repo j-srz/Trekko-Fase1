@@ -1948,3 +1948,60 @@
 - Listado administrativo de reseñas ocultas para poder mostrarlas después de recargar (hoy solo se conservan en la sesión del panel).
 - Búsqueda de fichas por texto/destino en la API (`GET /admin/fichas`).
 - Validación manual del panel en navegador real y a11y con lector de pantalla.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - OLA-3-B1 / infraestructura Valhalla y extracto OSM de Aguascalientes.**
+
+## Qué se agregó o cambió
+- `infra/docker/docker-compose.dev.yml`: servicio `valhalla` con la imagen fija `ghcr.io/valhalla/valhalla:3.9.3`, bind mount `../valhalla/data:/data`, **`ports: ["127.0.0.1:8002:8002"]` solo en loopback** (para el API del host), `expose 8002` en la red `trekko_interna_dev`, healthcheck `GET /status`, `restart: unless-stopped`, `mem_limit: 1g` y `cpus: 2.0`.
+- `infra/docker/docker-compose.prod.yml`: mismo servicio en `trekko_interna`, **sin `ports`**, mount `:ro`, `read_only: true`, `tmpfs /tmp` y los mismos límites. El compose de producción se validó y el servicio se levantó aislado (`up -d --no-deps valhalla`) para probar el modo solo lectura; después se retiró el contenedor y la red de prueba.
+- `infra/valhalla/` (nuevo):
+  - `descargar-extracto.sh`: descarga Geofabrik México, verifica MD5, recorta con osmium al bbox oficial + 0.05° y escribe `extracto.json`.
+  - `generar-tiles.sh`: genera `valhalla.json`, `valhalla_tiles/` y `valhalla_tiles.tar` con `valhalla_build_tiles`/`valhalla_build_extract`.
+  - `verificar.sh`: `/status`, rutas auto/peatón/bici y matriz 2×2 desde un contenedor en la red interna.
+  - `pruebas/*.json`: peticiones con coordenadas reales de `docs/datos/piloto/pois.csv`; `pruebas/resumen.py` resume las respuestas.
+  - `extracto.json`: metadata verificable (fuente, fecha, bbox, MD5/SHA-256, conteos, licencia).
+  - `.gitignore`: excluye `data/`, PBF, tar, sqlite y tiles.
+- `infra/README.md`: nueva sección §10 (arranque, extracto, tiles, evidencia, red interna, límites de matriz y troubleshooting) y fila de `valhalla` en la tabla de componentes.
+- `docs/DECISIONES.md`: decisiones OLA3B1-01…10.
+
+## Motivo
+- Habilitar la matriz de traslados reales de Ola 3 con auto, peatón y bicicleta sin exponer el motor y sin versionar datos de cientos de MB. El loopback de dev permite que el worker de B2 (API en el host) llame a Valhalla sin publicar el puerto a la LAN.
+
+## Archivos afectados
+- `infra/docker/docker-compose.dev.yml`
+- `infra/docker/docker-compose.prod.yml`
+- `infra/valhalla/**` (nuevo)
+- `infra/README.md`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Extracto y versiones
+- Fuente: `https://download.geofabrik.de/north-america/mexico-latest.osm.pbf` (MD5 `04f507c8a67f81dc0ea738d2e0d8cd99`, verificado).
+- Recorte: `--strategy simple --bbox -102.924177,21.572266,-101.785289,22.509590` (bbox INEGI + 0.05°).
+- Extracto: 5 401 938 bytes; SHA-256 `3edaca87b0b8b471f793074525616e9f2c171d2659819d6a0a1dba2abce4a550`; datos OSM hasta `2026-12-07T21:44:40Z`; 548 547 nodos, 85 291 vías, 390 relaciones.
+- `version_red = osm-2026-12-10`.
+- Valhalla `3.9.3` (digest `sha256:cf618cca…7e9d`); tiles: 28 065 664 bytes en 31 archivos + tar de 28 078 080 bytes; construcción ~256–278 s con concurrencia 2 y ~190 MiB de RSS máximo.
+- Licencia ODbL 1.0, atribución a OpenStreetMap.
+
+## Verificación
+- `docker compose -f infra/docker/docker-compose.dev.yml config --quiet`: OK.
+- `docker compose -f infra/docker/docker-compose.prod.yml config --quiet`: OK.
+- `docker compose … up -d valhalla` (dev) y `up -d --no-deps valhalla` (prod): `healthy`; `/status` responde `3.9.3`.
+- `docker port trekko-valhalla-dev` → `127.0.0.1:8002`; `curl http://127.0.0.1:8002/status` → 200 desde el host. No hay binding `0.0.0.0`.
+- Prod: `HostConfig.PortBindings = {}` (sin `ports`).
+- Rutas Calvillo → Presa La Codorniz: auto 22.123 km/22.3 min; peatón 20.679 km/243.4 min; bici 21.929 km/74.5 min.
+- Matriz auto 2×2 con distancias/tiempos > 0; matriz 10×10: las 90 celdas fuera de la diagonal devuelven tiempo > 0 (cobertura de los 10 POIs).
+- Los scripts `descargar-extracto.sh` y `generar-tiles.sh` se ejecutaron completos desde Git Bash; el segundo reprodujo los tiles.
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`: sigue con 10 POIs, 10 fichas y 2 rutas; no se ejecutaron migraciones, `seed:dev` ni `seed:demo`.
+- No se agregaron dependencias ni se modificó API, móvil, admin ni `docs/sistema/`.
+- El PBF y los tiles no entran a git (`infra/valhalla/data/` ignorado).
+
+## Pendientes
+- B2: usar la URL de Valhalla por configuración: `http://127.0.0.1:8002` en desarrollo (loopback) y `http://valhalla:8002` en prod/red interna.
+- Aprovisionar los tiles en el VPS antes del despliegue; no viajan en la imagen.
+- Al actualizar el extracto, subir `version_red` y recalcular traslados.
+- No se construyeron las bases opcionales `admin.sqlite`/`tz_world.sqlite`; no son necesarias para `route`/`matrix`.
