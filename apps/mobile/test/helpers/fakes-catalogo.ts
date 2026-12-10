@@ -13,6 +13,7 @@ export function crearPoiVista(parcial: Partial<PoiVista> = {}): PoiVista {
   contador += 1;
   return {
     id: parcial.id ?? `poi-${contador}`,
+    tipo: parcial.tipo ?? 'lugar',
     nombre: parcial.nombre ?? `Lugar ${contador}`,
     categoria: parcial.categoria ?? { id: 1, slug: 'comida', nombre: 'Comida' },
     municipioId: parcial.municipioId ?? 1,

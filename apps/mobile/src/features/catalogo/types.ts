@@ -13,6 +13,8 @@ import type { TipoBanner, VarianteBoton } from '@/shared/ui';
 /** POI tal como lo pinta la app (resumen + detalle cacheado opcional). */
 export interface PoiVista {
   id: string;
+  /** OLA-4-B2: tipo de ficha (lugar, evento, actividad, servicio). */
+  tipo: 'lugar' | 'evento' | 'actividad' | 'servicio';
   nombre: string;
   categoria: { id: number; slug: string; nombre: string };
   municipioId: number;
@@ -35,6 +37,9 @@ export interface PoiVista {
   negocio: NegocioRef | null;
 }
 
+/** Tipos del directorio (OLA-4-B2). `todos` no filtra. */
+export type TipoDirectorio = 'todos' | 'lugar' | 'actividad' | 'servicio';
+
 /** Filtros de Inicio; todos operan sobre la caché local. */
 export interface FiltrosPoi {
   q: string;
@@ -42,6 +47,7 @@ export interface FiltrosPoi {
   costoMax: number | null;
   municipioId: number | null;
   tiempoMaxMin: number | null;
+  tipo: TipoDirectorio;
 }
 
 export const FILTROS_INICIALES: FiltrosPoi = {
@@ -50,7 +56,28 @@ export const FILTROS_INICIALES: FiltrosPoi = {
   costoMax: null,
   municipioId: null,
   tiempoMaxMin: null,
+  tipo: 'todos',
 };
+
+/** Chips de tipo del directorio (OLA-4-B2). */
+export const TIPOS_DIRECTORIO: {
+  valor: TipoDirectorio;
+  etiqueta: string;
+  testID: string;
+}[] = [
+  { valor: 'todos', etiqueta: cadenas.catalogo.filtros.todos, testID: 'filtro-tipo-todos' },
+  { valor: 'lugar', etiqueta: cadenas.catalogo.filtros.lugares, testID: 'filtro-tipo-lugar' },
+  {
+    valor: 'actividad',
+    etiqueta: cadenas.catalogo.filtros.actividades,
+    testID: 'filtro-tipo-actividad',
+  },
+  {
+    valor: 'servicio',
+    etiqueta: cadenas.catalogo.filtros.servicios,
+    testID: 'filtro-tipo-servicio',
+  },
+];
 
 export interface OpcionTiempo {
   minutos: number | null;

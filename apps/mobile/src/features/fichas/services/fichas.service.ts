@@ -19,6 +19,8 @@ import type {
 } from '@trekko/contracts';
 
 import { clienteApi } from '@/core/api';
+import { esErrorDeRed } from '@/core/api/error-api';
+import { FichaLocalRepo } from '@/core/db/repositorios';
 
 import type { FichaVista, OfertaLugar } from '../types';
 import { TIPO_OFERTA } from '../types';
@@ -32,8 +34,35 @@ export interface PuertoClienteFichas {
   post<T>(ruta: string, cuerpo?: unknown): Promise<T>;
 }
 
+/** Caché v4 de fichas (OLA-4-B2). Opcional para las pruebas antiguas. */
+export interface PuertoCacheFichas {
+  guardarDetalle(detalle: FichaDetalle): Promise<void>;
+  guardarTarifas(fichaId: string, tarifas: Tarifa[]): Promise<void>;
+  guardarPrestador(prestador: PrestadorDetalle): Promise<void>;
+  obtenerTarifas(fichaId: string): Promise<Tarifa[]>;
+  obtenerFicha(id: string): Promise<{ detalleJson: string | null } | null>;
+  obtenerPrestador(
+    id: string,
+  ): Promise<{
+    id: string;
+    tipo: string;
+    nombre: string;
+    descripcion: string | null;
+    telefono: string | null;
+    whatsapp: string | null;
+    correoContacto: string | null;
+    sitioWeb: string | null;
+    instagram: string | null;
+    idiomasJson: string | null;
+    verificado: boolean;
+    estado: string;
+    actualizadoEn: number;
+  } | null>;
+}
+
 export interface DependenciasFichas {
   cliente: PuertoClienteFichas;
+  cache?: PuertoCacheFichas;
 }
 
 /** Contrato que consumen los hooks (sustituible por un doble). */
@@ -147,17 +176,36 @@ export class FichasService implements ServicioFichas {
       const detalle = await this.deps.cliente.get<FichaDetalle>(
         RUTAS_API_FICHAS.ficha(id),
       );
+      await this.deps.cache?.guardarDetalle(detalle);
       return aFichaVista(detalle);
     } catch (error) {
       if (esNoEncontrado(error)) {
         return null;
       }
-      throw error;
+      if (!esErrorDeRed(error)) {
+        throw error;
+      }
+      const cache = await this.deps.cache?.obtenerFicha(id);
+      if (!cache?.detalleJson) {
+        throw error;
+      }
+      return aFichaVista(JSON.parse(cache.detalleJson) as FichaDetalle);
     }
   }
 
-  listarTarifas(fichaId: string): Promise<Tarifa[]> {
-    return this.deps.cliente.get<Tarifa[]>(RUTAS_API_FICHAS.tarifas(fichaId));
+  async listarTarifas(fichaId: string): Promise<Tarifa[]> {
+    try {
+      const tarifas = await this.deps.cliente.get<Tarifa[]>(
+        RUTAS_API_FICHAS.tarifas(fichaId),
+      );
+      await this.deps.cache?.guardarTarifas(fichaId, tarifas);
+      return tarifas;
+    } catch (error) {
+      if (!esErrorDeRed(error)) {
+        throw error;
+      }
+      return (await this.deps.cache?.obtenerTarifas(fichaId)) ?? [];
+    }
   }
 
   async obtenerDuracion(fichaId: string): Promise<DuracionObservada | null> {
@@ -197,14 +245,39 @@ export class FichasService implements ServicioFichas {
 
   async obtenerPrestador(prestadorId: string): Promise<PrestadorDetalle | null> {
     try {
-      return await this.deps.cliente.get<PrestadorDetalle>(
+      const prestador = await this.deps.cliente.get<PrestadorDetalle>(
         RUTAS_API_FICHAS.prestador(prestadorId),
       );
+      await this.deps.cache?.guardarPrestador(prestador);
+      return prestador;
     } catch (error) {
       if (esNoEncontrado(error)) {
         return null;
       }
-      throw error;
+      if (!esErrorDeRed(error)) {
+        throw error;
+      }
+      const cache = await this.deps.cache?.obtenerPrestador(prestadorId);
+      if (!cache) {
+        throw error;
+      }
+      return {
+        id: cache.id,
+        tipo: cache.tipo as PrestadorDetalle['tipo'],
+        nombre: cache.nombre,
+        descripcion: cache.descripcion,
+        telefono: cache.telefono,
+        whatsapp: cache.whatsapp,
+        correoContacto: cache.correoContacto,
+        sitioWeb: cache.sitioWeb,
+        instagram: cache.instagram,
+        idiomas: JSON.parse(cache.idiomasJson ?? '[]') as string[],
+        verificado: cache.verificado,
+        estado: cache.estado as PrestadorDetalle['estado'],
+        servicios: [],
+        creadoEn: new Date(cache.actualizadoEn).toISOString(),
+        actualizadoEn: new Date(cache.actualizadoEn).toISOString(),
+      };
     }
   }
 
@@ -219,6 +292,7 @@ export class FichasService implements ServicioFichas {
 
 const dependenciasPorDefecto: DependenciasFichas = {
   cliente: clienteApi,
+  cache: new FichaLocalRepo(),
 };
 
 export const fichasService = new FichasService();

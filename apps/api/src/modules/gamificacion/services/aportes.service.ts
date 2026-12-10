@@ -33,6 +33,17 @@ export class AportesService {
     usuario: UsuarioAutenticado,
     dto: CrearAportePeticion,
   ): Promise<Aporte> {
+    // OLA-4: el `opId` del reintento devuelve el aporte ya creado.
+    if (dto.opId) {
+      const previo = await this.aportes.buscarPorOpId(dto.opId);
+      if (previo) {
+        if (previo.usuario_id !== usuario.id) {
+          throw datosInvalidos('opId', 'La operación pertenece a otro usuario.');
+        }
+        return aAporte(previo);
+      }
+    }
+
     if (!(await this.fichas.existeFicha(dto.fichaId))) {
       throw noEncontradoFicha();
     }
@@ -57,6 +68,7 @@ export class AportesService {
       texto: dto.texto ?? null,
       duracionMin: dto.duracionMin ?? null,
       fotos: dto.fotos ?? [],
+      opId: dto.opId ?? null,
     });
     return aAporte(fila);
   }

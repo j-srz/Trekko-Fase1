@@ -16,8 +16,8 @@
 
 ## 2. Base local (WatermelonDB)
 
-**Versión actual del esquema:** 3
-**Tablas:** 9
+**Versión actual del esquema:** 4
+**Tablas:** 19
 
 | Tabla | Propósito | Notas |
 |---|---|---|
@@ -30,6 +30,15 @@
 | `itinerario_paradas` | Paradas | día, orden, tiempos, costos |
 | `cola_sync` | Operaciones pendientes | `opId`, tipo, datos, estado, intentos |
 | `meta_sync` | Marcas | última sync de POIs y global |
+| `fichas` | Modelo final (supertipo) | tipo, categoría, destino, precios, duración, contacto, `detalle_json` |
+| `lugares` | Subtipo lugar | ubicación, dirección, horario y fotos JSON |
+| `servicios` | Subtipo servicio | prestador, clase, modalidad, precio, punto de encuentro |
+| `actividades` | Subtipo actividad | lugar/servicio, modo, dificultad, sendero |
+| `tarifas` | Boletos por ficha | `es_base` incluido |
+| `prestadores` | Resumen de prestador | contacto e idiomas en JSON |
+| `media` | Galería por ficha | portada y orden |
+| `horarios` | Horario normalizado | día ISO 1–7 y rangos |
+| `aportes` / `resenas` | Contenido propio | `op_id`, `estado_sync` |
 
 - El `id` local del itinerario **es** el `opId` de `cola_sync`.
 - Toda escritura pasa por `database.write`.
@@ -37,9 +46,9 @@
 - `PoiLocalRepo.guardarResumen` y `guardarDetalle` actualizan/crean sin tocar `actualizado_en` (esa marca es del delta).
 - La migración v2→v3 es aditiva: añade `es_ejemplo`, `destino_id` y `contacto_origen`; no borra filas.
 
-### Migraciones futuras: v4 en Ola 2/4
+### Migración v3→v4 (OLA-4-B2)
 
-Agregar `media`, `servicios`, `actividades`, `tarifas`, `prestadores` y `duracion_observada` cuando la API deje de enviar esos datos como JSON. Los aportes y reseñas se encolan como operaciones con `opId`.
+Es **aditiva**: añade `tipo` a `pois`, `modo_transporte`/`distancia_total_m` a `itinerarios` y crea las diez tablas del modelo final. No borra POIs, rutas ni itinerarios. `duracion_observada` sigue sin cachearse (se consulta en `GET /fichas/:id/duracion`); queda como pendiente.
 
 ---
 
@@ -56,6 +65,18 @@ GET /pois?actualizadoDesde=<marca>&page=N&limit=50
 - Se avanza la marca con el máximo `actualizadoEn` recibido.
 - Se guarda en `meta_sync` (`pois`).
 - Las páginas se aplican en una transacción local.
+
+### 3.1.1 Pull de fichas, servicios y actividades
+
+- El delta de `GET /pois` alimenta `pois` y, además, `fichas`/`lugares` (tipo
+  `lugar`) con `actualizado_en`/`eliminado_en`.
+- `GET /servicios` y `GET /actividades` se paginan completos (50 × 10 páginas)
+  y se reemplaza la caché de cada tipo. **El API aún no expone delta por
+  `actualizado_en` para ofertas**; es un pendiente de backend.
+- Las tarifas se cachean al abrir `GET /fichas/:id/tarifas`; sin red se leen de
+  `tarifas`.
+- Ficha, media, horario y prestador se cachean al abrir su detalle y se usan
+  como respaldo offline.
 
 ### 3.2 Pull de rutas
 
@@ -81,6 +102,10 @@ POST /sync { operaciones: [...hasta 100...] }
   - `duplicada` → marcar `ok` con el resultado original.
   - `rechazada` → marcar `rechazada` con `motivo`.
 - Un fallo al actualizar el itinerario local no debe bloquear el resto del push.
+- **Reseñas y aportes** van a su endpoint REST (`POST /resenas`,
+  `POST /aportes`) con el `opId` del cliente; el servidor los deduplica por
+  `op_id`. Un `409` de reintento se marca `ok`. Si falla la red, la operación
+  vuelve a `pendiente` con el mismo `opId`.
 
 ### 3.4 Disparadores
 
@@ -136,6 +161,7 @@ Al cerrar sesión se eliminan:
 - `itinerarios`
 - `itinerario_paradas`
 - `cola_sync`
+- `aportes` y `resenas` propios (OLA-4-B2)
 
 Se conservan:
 
@@ -151,6 +177,7 @@ No ampliar la purga sin cambiar la decisión registrada.
 
 - El cuerpo de `/sync` está limitado a 1 MB y 100 operaciones.
 - El pull de POIs no tiene tope de páginas, pero sí `limit=50`; con 500 POIs son 10 páginas.
+- El pull de servicios/actividades no es delta: reemplaza la caché completa con tope de 10 páginas. Con muchas ofertas hará falta un endpoint delta en el API.
 - WatermelonDB usa `jsi: false`; no se ha validado el JSI síncrono en RN 0.88.
 - El flujo real de migración v1→v2 no se puede ejecutar en Jest (sin puente nativo); requiere device.
 - La sincronización multi-dispositivo de itinerarios es limitada: “Mis itinerarios” lista lo local.
@@ -168,8 +195,9 @@ No ampliar la purga sin cambiar la decisión registrada.
 
 ## 10. Objetivo v2
 
-- Delta de `ficha` con `actualizado_en`/`eliminado_en`.
-- `media`, servicios, actividades y tarifas en la caché.
-- `traslado_polyline` por parada para dibujar el itinerario completo sin red.
-- Sincronización de reseñas, aportes y check-in con `op_id` único.
-- `duracion_observada` viaja como dato agregado; el cliente no lo recalcula.
+- ✅ Delta de `ficha` con `actualizado_en`/`eliminado_en` (lugares vía E-10).
+- ✅ `media`, servicios, actividades y tarifas en la caché.
+- ✅ `traslado_polyline` por parada para dibujar el itinerario completo sin red (Ola 3).
+- ✅ Sincronización de reseñas y aportes con `op_id` único; el check-in ya era idempotente.
+- ⬜ Delta propio de servicios/actividades en el API.
+- ⬜ `duracion_observada` en caché (hoy se consulta online).

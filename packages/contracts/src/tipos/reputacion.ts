@@ -41,6 +41,8 @@ export interface CriterioResena {
 
 /** POST /resenas (E-31). */
 export interface CrearResenaPeticion {
+  /** UUID v4 del cliente; repetirlo devuelve la reseña existente (OLA-4). */
+  opId?: string;
   fichaId: string;
   /** Obligatorio para `origen='verificada'`; debe ser un check-in propio. */
   checkInId?: string;
@@ -65,6 +67,8 @@ export interface Resena {
 
 /** POST /aportes (E-52). */
 export interface CrearAportePeticion {
+  /** UUID v4 del cliente; repetirlo devuelve el aporte existente (OLA-4). */
+  opId?: string;
   fichaId: string;
   tipo: string;
   texto?: string;

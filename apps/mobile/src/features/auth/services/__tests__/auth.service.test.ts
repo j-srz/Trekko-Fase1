@@ -2,6 +2,7 @@ import type { RespuestaAuth } from '@trekko/contracts';
 
 const mockEliminarTodos = jest.fn();
 const mockLimpiar = jest.fn();
+const mockLimpiarContenido = jest.fn();
 
 jest.mock('@/core/api', () => ({
   clienteApi: { post: jest.fn(), patch: jest.fn() },
@@ -20,6 +21,9 @@ jest.mock('@/core/db/repositorios', () => ({
   })),
   ColaSyncRepo: jest.fn().mockImplementation(() => ({
     limpiar: mockLimpiar,
+  })),
+  ContenidoLocalRepo: jest.fn().mockImplementation(() => ({
+    limpiar: mockLimpiarContenido,
   })),
 }));
 

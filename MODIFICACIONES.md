@@ -2151,3 +2151,38 @@ Cerrar los contratos del modelo final y dejar de leer columnas heredadas sin apl
 - Las escrituras de admin/importador/lugares siguen tocando las columnas heredadas; el trigger las refleja en las tablas normalizadas. B3 invertirá esa dirección.
 - No se ejecutó `seed:dev` ni se aplicó `down` en `trekko_dev`.
 
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B2 (Móvil v4 y sync).**
+
+## Qué se agregó o cambió
+- **WatermelonDB v4** (`VERSION_ESQUEMA = 4`): `tipo` en `pois`; `modo_transporte`/`distancia_total_m` en `itinerarios`; tablas `fichas`, `lugares`, `servicios`, `actividades`, `tarifas`, `prestadores`, `media`, `horarios`, `aportes` y `resenas`. Migración `v3→v4` aditiva con `addColumns` + `createTable`.
+- **Repositorios**: `FichaLocalRepo` (fichas/subtipos, tarifas, prestador, media, horario, ofertas) y `ContenidoLocalRepo` (reseñas/aportes pendientes).
+- **Sync v4**: el delta de POIs alimenta también `fichas`/`lugares`; se añaden pull completos de `/servicios` y `/actividades`; tarifas y detalle se cachean al abrirlos; reseñas/aportes se reintentan por REST con `opId`.
+- **API**: `resena.op_id`/`aporte.op_id` (migración `IdempotenciaContenido`), `opId` en `CrearResenaPeticion`/`CrearAportePeticion`, deduplicación en los servicios y contratos.
+- **UI**: chips de tipo en el directorio (Todos/Lugar/Actividad/Servicio); servicios y actividades abren `app/ficha/[id]`; reseña/aporte offline muestra «guardado en el dispositivo»; la purga de logout incluye el contenido propio.
+- **Pruebas**: esquema local v4 y migración; pull de ofertas; cola de reseñas/aportes; fallback offline de ficha/tarifas; auth con la purga nueva.
+
+## Motivo
+Adoptar el modelo final en la caché móvil, mostrar los cuatro tipos en el directorio y cumplir «la reseña offline se sincroniza una sola vez».
+
+## Archivos afectados
+- `apps/mobile/src/core/db/{schema,migraciones}.ts`, `modelos/index.ts`, `modelos/modelos-final.ts`
+- `apps/mobile/src/core/db/repositorios/{ficha-local,contenido-local,index}.ts`
+- `apps/mobile/src/core/sync/{sync.service,index}.ts`
+- `apps/mobile/src/features/catalogo/{types,filtros}.ts`, `components/FiltrosPoi.tsx`, `services/catalogo.service.ts`
+- `apps/mobile/src/features/fichas/{services/fichas.service.ts,services/experiencia.service.ts,hooks/useExperiencia.ts}`
+- `apps/mobile/src/features/auth/services/auth.service.ts`
+- `apps/mobile/app/(tabs)/directorio.tsx`, `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/test/{esquema-local.test.ts,helpers/fakes-catalogo.ts}`, `src/features/auth/services/__tests__/auth.service.test.ts`
+- `apps/api/src/database/migrations/1796892000000-IdempotenciaContenido.ts`
+- `apps/api/src/modules/gamificacion/{dto/reputacion.dto.ts,repositories/resena.repository.ts,repositories/aporte.repository.ts,services/resenas.service.ts,services/aportes.service.ts}`
+- `packages/contracts/src/tipos/reputacion.ts`
+- `docs/sistema/{06_APP_MOVIL,07_OFFLINE_SYNC}.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- El pull de servicios/actividades es completo porque el API no tiene delta para esas ofertas (OLA4B2-04). No se inventó el endpoint.
+- La migración v4 no se puede ejecutar en Jest (sin puente WatermelonDB); `expo export` pasa y la validación en device queda pendiente.
+- No se tocó `trekko_dev` ni se ejecutó `seed:dev`.
+

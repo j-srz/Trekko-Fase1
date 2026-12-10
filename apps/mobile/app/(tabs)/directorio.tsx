@@ -48,9 +48,12 @@ export default function PantallaDirectorio() {
 
   const abrirPoi = useCallback(
     (id: string) => {
-      router.push(`/poi/${id}`);
+      const ficha = todos.find((item) => item.id === id);
+      // Los servicios y actividades se abren en la ficha genérica; los
+      // lugares conservan la pantalla de POI con horario y mapa.
+      router.push(ficha && ficha.tipo !== 'lugar' ? `/ficha/${id}` : `/poi/${id}`);
     },
-    [router],
+    [router, todos],
   );
 
   const firmaFiltros = JSON.stringify([

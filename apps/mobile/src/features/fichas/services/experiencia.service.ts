@@ -20,6 +20,8 @@ import type {
 import * as Crypto from 'expo-crypto';
 
 import { clienteApi } from '@/core/api';
+import { ContenidoLocalRepo } from '@/core/db/repositorios';
+import { syncService } from '@/core/sync';
 
 import { METODO_CHECKIN_MANUAL } from '../types';
 
@@ -29,9 +31,33 @@ export interface PuertoClienteExperiencia {
   delete<T>(ruta: string): Promise<T>;
 }
 
+/** Cola local de contenido (OLA-4-B2). Opcional para pruebas antiguas. */
+export interface PuertoContenidoLocal {
+  guardarResenaPendiente(datos: {
+    opId: string;
+    fichaId: string;
+    usuarioId: string | null;
+    checkInId: string | null;
+    calificacion: number;
+    texto: string | null;
+    origen: string;
+  }): Promise<void>;
+  guardarAportePendiente(datos: {
+    opId: string;
+    fichaId: string;
+    usuarioId: string | null;
+    tipo: string;
+    texto: string | null;
+    duracionMin: number | null;
+    fotos: string[];
+  }): Promise<void>;
+}
+
 export interface DependenciasExperiencia {
   cliente: PuertoClienteExperiencia;
   generarOpId: () => string;
+  contenido?: PuertoContenidoLocal;
+  encolar?: (tipo: string, datos: Record<string, unknown>, opId: string) => Promise<string>;
 }
 
 /** Contrato que consumen los hooks (sustituible por un doble). */
@@ -58,6 +84,21 @@ export interface ServicioExperiencia {
     tipo: string,
     texto: string,
     duracionMin?: number | null,
+  ): Promise<Aporte>;
+  /** Guarda una reseña sin red y la deja en `cola_sync` (OLA-4-B2). */
+  guardarResenaOffline?(
+    fichaId: string,
+    checkInId: string,
+    calificacion: number,
+    texto: string,
+    criterios: CriterioResena[],
+  ): Promise<Resena>;
+  /** Guarda un aporte sin red y lo deja en `cola_sync` (OLA-4-B2). */
+  guardarAporteOffline?(
+    fichaId: string,
+    tipo: string,
+    texto: string,
+    duracionMin: number | null,
   ): Promise<Aporte>;
 }
 
@@ -158,11 +199,100 @@ export class ExperienciaService implements ServicioExperiencia {
     }
     return this.deps.cliente.post<Aporte>(RUTAS_API_EXPERIENCIA.aportes, cuerpo);
   }
+
+  async guardarResenaOffline(
+    fichaId: string,
+    checkInId: string,
+    calificacion: number,
+    texto: string,
+    criterios: CriterioResena[],
+  ): Promise<Resena> {
+    const opId = this.nuevoOpId();
+    const limpio = texto.trim();
+    const cuerpo: Record<string, unknown> = {
+      fichaId,
+      checkInId,
+      calificacion,
+      origen: 'verificada',
+    };
+    if (limpio.length > 0) {
+      cuerpo.texto = limpio;
+    }
+    if (criterios.length > 0) {
+      cuerpo.criterios = criterios;
+    }
+    await this.deps.contenido?.guardarResenaPendiente({
+      opId,
+      fichaId,
+      usuarioId: null,
+      checkInId,
+      calificacion,
+      texto: limpio.length > 0 ? limpio : null,
+      origen: 'verificada',
+    });
+    if (this.deps.encolar) {
+      await this.deps.encolar('resena.crear', cuerpo, opId);
+    }
+    return {
+      id: opId,
+      usuarioId: '',
+      fichaId,
+      checkInId,
+      calificacion,
+      texto: limpio.length > 0 ? limpio : null,
+      origen: 'verificada',
+      oculta: false,
+      creadoEn: new Date().toISOString(),
+    };
+  }
+
+  async guardarAporteOffline(
+    fichaId: string,
+    tipo: string,
+    texto: string,
+    duracionMin: number | null,
+  ): Promise<Aporte> {
+    const opId = this.nuevoOpId();
+    const limpio = texto.trim();
+    const cuerpo: Record<string, unknown> = { fichaId, tipo };
+    if (limpio.length > 0) {
+      cuerpo.texto = limpio;
+    }
+    const duracion = duracionValida(duracionMin);
+    if (duracion !== undefined) {
+      cuerpo.duracionMin = duracion;
+    }
+    await this.deps.contenido?.guardarAportePendiente({
+      opId,
+      fichaId,
+      usuarioId: null,
+      tipo,
+      texto: limpio.length > 0 ? limpio : null,
+      duracionMin: duracion ?? null,
+      fotos: [],
+    });
+    if (this.deps.encolar) {
+      await this.deps.encolar('aporte.crear', cuerpo, opId);
+    }
+    return {
+      id: opId,
+      fichaId,
+      usuarioId: '',
+      tipo,
+      texto: limpio.length > 0 ? limpio : null,
+      duracionMin: duracion ?? null,
+      fotos: [],
+      estado: 'pendiente',
+      creadoEn: new Date().toISOString(),
+    };
+  }
 }
 
 const dependenciasPorDefecto: DependenciasExperiencia = {
   cliente: clienteApi,
   generarOpId: () => Crypto.randomUUID(),
+  contenido: new ContenidoLocalRepo(),
+  encolar: (tipo, datos, opId) => syncService.encolar(tipo, datos, opId),
 };
 
 export const experienciaService = new ExperienciaService();

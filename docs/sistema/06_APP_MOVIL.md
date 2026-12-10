@@ -159,7 +159,9 @@ Reglas de UI:
 - Lugares: dirección estructurada, ubicación manual o GPS en primer plano y editor de horario semanal (sin excepciones en móvil todavía).
 - Servicios/actividades/rentas y tarifas usan los endpoints E-49…E-51; la tarifa base única y los errores 400/409 se muestran con el mensaje del API.
 - Fotos: solo por URL (`POST /media`), sin cámara ni subida.
-- El explorador tiene `app/ficha/[id]` (servicio/actividad), `app/prestador-publico/[id]`, reseñas con semilla marcada, favoritos, «Ya estuve aquí» (check-in → reseña → aporte, online, `opId` idempotente) y «Usar como base» en rutas.
+- El explorador tiene `app/ficha/[id]` (servicio/actividad), `app/prestador-publico/[id]`, reseñas con semilla marcada, favoritos, «Ya estuve aquí» (check-in → reseña → aporte, `opId` idempotente) y «Usar como base» en rutas.
+- **OLA-4-B2:** el directorio filtra por **Lugar / Actividad / Servicio** sobre la caché v4; las tarjetas de servicios y actividades abren `app/ficha/[id]`.
+- **OLA-4-B2:** si la reseña o el aporte fallan por red, se guardan en `resenas`/`aportes` y en `cola_sync`; al recuperar señal se envían con su `opId` y el servidor no los duplica. El check-in sigue siendo online (requiere visita).
 
 ### 5.2 Ruteo y modo de transporte (Ola 3)
 
@@ -248,6 +250,6 @@ Las mutaciones (generar, guardar, usar ruta, eliminar, logout, ubicación) tiene
 2. `GOOGLE_MAPS_API_KEY` configurada.
 3. Validación en device: a11y, offline, arranque en frío y flujos nuevos de Ola 2.
 4. Grupos y Viaje Activo (Fase 2).
-5. Offline de check-in/reseñas/aportes y de las entidades del prestador (hoy online-only).
+5. Offline de check-in y de las entidades del prestador (hoy online-only); reseñas/aportes ya se encolan con `opId` (OLA-4-B2).
 6. Subida/borrado real de fotos y editor de área de cobertura GeoJSON.
 7. Build `preview` y tiendas; la APK vigente es anterior a Ola 2 y no soporta `ficha`.

@@ -748,3 +748,17 @@ desarrollo y `http://valhalla:8002` en producción/red interna.
 | OLA4B1-07 | `GET /pois` se documenta como alias deprecado de `GET /fichas?tipo=lugar`; no se crea `GET /fichas` en B1. | La guía permite «alias o deprecación documentada»; crear el endpoint sin contrato de paginación/delta habría inventado API. |
 | OLA4B1-08 | `RUTA_DERIVADA_INVALIDA` se reserva a rutas sin paradas; el resto de casos sigue respondiendo `NO_ENCONTRADO`/`SIN_PERMISO`. | Evita revelar la existencia de rutas ajenas y mantiene la semántica de los tests de linaje. |
 
+## OLA-4-B2 — Móvil v4 y sync (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B2-01 | Esquema local **v4 aditivo**: añade `tipo` a `pois`, `modo_transporte`/`distancia_total_m` a `itinerarios` y diez tablas (`fichas`, `lugares`, `servicios`, `actividades`, `tarifas`, `prestadores`, `media`, `horarios`, `aportes`, `resenas`). No borra ni migra filas existentes. | Cumple «v3→v4 sin pérdida» y conserva las pruebas de FRONT-02/04/06. |
+| OLA4B2-02 | La caché `fichas` desnormaliza `municipio_id` y `ubicacion_*` para que el directorio pueda listar servicios/actividades sin consultar el lugar en cada emisión. | WatermelonDB observa por tabla; resolver el lugar en cada cambio obligaría a suscripciones asíncronas y parpadeos. Es una proyección local, no un cambio del modelo del servidor. |
+| OLA4B2-03 | Los subtipos guardan los campos de listado y el detalle completo se conserva en `fichas.detalle_json`; el horario se normaliza en `horarios` y las fotos en `media`. | Evita duplicar decenas de columnas que la UI no consulta y mantiene el detalle offline fiel al contrato. |
+| OLA4B2-04 | El pull de servicios/actividades es **completo** (50 × 10 páginas), no delta: el API no expone `actualizadoDesde` para E-49/E-50. Se registra como pendiente de backend. | B2 no podía tocar `apps/api` según la guía; inventar un delta sin endpoint habría roto el contrato. |
+| OLA4B2-05 | Reseñas y aportes se reintentan por REST (`POST /resenas`, `POST /aportes`) desde `cola_sync` con el `opId` del cliente; el servidor los deduplica por `op_id` (índice único parcial). Un 409 se trata como éxito. | Evita añadir tipos nuevos a `/sync` y cumple «se sincroniza una sola vez» con reintentos seguros. |
+| OLA4B2-06 | `resena.op_id` y `aporte.op_id` son columnas nuevas nullable con índice único parcial; las filas históricas no se tocan. | Migración aditiva y reversible; el `down` solo elimina índices/columnas. |
+| OLA4B2-07 | El check-in sigue siendo online; solo la reseña y el aporte se encolan sin red. | El check-in verifica la visita y no debe inventarse; encolarlo sin GPS sería una reseña sin evidencia. |
+| OLA4B2-08 | La purga de logout elimina también `aportes` y `resenas` locales. | Son contenido del usuario y no deben enviarse con otra cuenta; se amplía F0303-05 de forma explícita. |
+| OLA4B2-09 | El directorio usa `PoiVista.tipo` y muestra chips Todos/Lugar/Actividad/Servicio; «evento» queda en el tipo pero sin datos porque no hay endpoint de eventos. | Cumple el filtro por tipo con lo que el API ya expone, sin inventar eventos. |
+

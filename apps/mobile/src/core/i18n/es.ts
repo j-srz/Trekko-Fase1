@@ -378,6 +378,10 @@ export const cadenas = {
       categorias: 'Categorías',
       municipio: 'Municipio',
       todos: 'Todos',
+      tipo: 'Tipo de ficha',
+      lugares: 'Lugares',
+      actividades: 'Actividades',
+      servicios: 'Servicios',
       costoMaximo: 'Costo máximo (MXN)',
       costoMaximoAyuda: 'Déjalo vacío para no limitar el costo',
       tiempoDisponible: 'Tiempo disponible',
@@ -519,6 +523,8 @@ export const cadenas = {
       requerida: 'Elige una calificación de 1 a 5.',
       calificacionTexto: 'de 5',
       aporteEnviado: 'Aporte enviado; se publicará tras la moderación.',
+      guardadaOffline:
+        'Guardado en el dispositivo. Se enviará una sola vez cuando recuperes conexión.',
     },
   },
   prestadorPublico: {
