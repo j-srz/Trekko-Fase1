@@ -44,4 +44,16 @@ export class ItinerarioParada {
     nullable: true,
   })
   trasladoCosto!: string | null;
+
+  @Column({ name: 'traslado_m', type: 'integer', nullable: true })
+  trasladoM!: number | null;
+
+  @Column({ name: 'traslado_polyline', type: 'text', nullable: true })
+  trasladoPolyline!: string | null;
+
+  @Column({ type: 'time', nullable: true })
+  salida!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  nota!: string | null;
 }

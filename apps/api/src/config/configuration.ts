@@ -27,6 +27,10 @@ export interface AppConfig {
     velocidadKmh: number;
     factorRuta: number;
   };
+  valhalla: {
+    url: string;
+    versionRed: string;
+  };
   poiBbox: {
     minLat: number;
     minLng: number;
@@ -76,6 +80,10 @@ export function crearConfiguracion(env?: Ambiente): AppConfig {
       tarifaKm: ambiente.ITINERARIO_TARIFA_KM,
       velocidadKmh: ambiente.ITINERARIO_VELOCIDAD_KMH,
       factorRuta: ambiente.ITINERARIO_FACTOR_RUTA,
+    },
+    valhalla: {
+      url: ambiente.VALHALLA_URL,
+      versionRed: ambiente.VALHALLA_VERSION_RED,
     },
     poiBbox: {
       minLat: ambiente.POI_BBOX_MIN_LAT,

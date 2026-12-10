@@ -13,6 +13,10 @@ export interface FilaItinerario {
   created_at: Date;
   origen_ruta_id: string | null;
   parametros: ItinerarioPropuesta;
+  /** Columnas de Ola 3 (pueden faltar en filas anteriores). */
+  distancia_total_m: number | null;
+  modo_transporte: string | null;
+  hora_inicio: string | null;
 }
 
 export interface DatosNuevoItinerario {
@@ -30,6 +34,14 @@ export interface DatosNuevoItinerario {
   advertencias: AdvertenciaItinerario[];
   origenRutaId: string | null;
   opId: string;
+  /** Ola 3: columnas normalizadas para consulta y jobs. */
+  modoTransporte: string | null;
+  horaInicio: string | null;
+  distanciaTotalM: number | null;
+  numDias: number;
+  origen: 'generador' | 'ruta';
+  /** `servidor` o `local`, tal como lo reporta la propuesta. */
+  generadoPor: string;
 }
 
 export interface ResultadoListadoItinerarios {
@@ -62,7 +74,10 @@ const COLUMNAS = `
   i.titulo,
   i.created_at,
   i.origen_ruta_id,
-  i.parametros
+  i.parametros,
+  i.distancia_total_m,
+  i.modo_transporte,
+  i.hora_inicio::text AS hora_inicio
 `;
 
 /**
@@ -89,12 +104,16 @@ export class ItinerarioRepository {
           INSERT INTO itinerario (
             usuario_id, titulo, municipio_id, fecha_viaje, presupuesto_mxn,
             duracion_solicitada_min, intereses, parametros, costo_total,
-            duracion_total_min, desglose, advertencias, origen_ruta_id, op_id
+            duracion_total_min, desglose, advertencias, origen_ruta_id, op_id,
+            hora_inicio, modo_transporte, origen, distancia_total_m, num_dias,
+            generado_por
           )
           VALUES (
             $1::uuid, $2, $3::smallint, $4::date, $5,
             $6, $7::text[], $8::jsonb, $9,
-            $10, $11::jsonb, $12::jsonb, $13::uuid, $14::uuid
+            $10, $11::jsonb, $12::jsonb, $13::uuid, $14::uuid,
+            $15::time, $16, $17, $18, $19::smallint,
+            $20
           )
           RETURNING id
         `,
@@ -113,6 +132,12 @@ export class ItinerarioRepository {
           JSON.stringify(datos.advertencias),
           datos.origenRutaId,
           datos.opId,
+          datos.horaInicio,
+          datos.modoTransporte,
+          datos.origen,
+          datos.distanciaTotalM,
+          datos.numDias,
+          datos.generadoPor,
         ],
       );
       const id = creados[0]?.id;
@@ -127,11 +152,12 @@ export class ItinerarioRepository {
               INSERT INTO itinerario_parada (
                 itinerario_id, dia, orden, poi_id, hora_llegada,
                 duracion_visita_min, costo, traslado_km, traslado_min,
-                traslado_costo
+                traslado_costo, traslado_m, traslado_polyline, salida
               )
               VALUES (
                 $1::uuid, $2::smallint, $3::smallint, $4::uuid, $5::time,
-                $6::smallint, $7, $8, $9::smallint, $10
+                $6::smallint, $7, $8, $9::smallint, $10,
+                $11::integer, $12, ($5::time + make_interval(mins => $6::int))::time
               )
             `,
             [
@@ -145,6 +171,11 @@ export class ItinerarioRepository {
               parada.traslado?.km ?? null,
               parada.traslado?.min ?? null,
               parada.traslado?.costoMxn ?? null,
+              parada.traslado?.m ??
+                (parada.traslado?.km === undefined
+                  ? null
+                  : Math.round(parada.traslado.km * 1000)),
+              parada.traslado?.polyline ?? null,
             ],
           );
         }

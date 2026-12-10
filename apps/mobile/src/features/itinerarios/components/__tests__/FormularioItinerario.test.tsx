@@ -86,17 +86,40 @@ describe('FormularioItinerario (asistente UI-01)', () => {
     expect(screen.getByRole('button', { name: cadenas.itinerarios.formulario.incluirHospedaje })).toBeOnTheScreen();
   });
 
-  it('paso 3: permite elegir transporte público', async () => {
+  it('paso 3: permite elegir caminando', async () => {
     const { props } = await renderFormulario({ paso: PASO.logistica });
 
     await fireEvent.press(
       screen.getByRole('button', {
-        name: cadenas.itinerarios.wizard.logistica.transporte,
+        name: cadenas.itinerarios.wizard.logistica.caminando,
       }),
     );
     expect(props.onCambiar).toHaveBeenCalledWith({
-      medioTransporte: 'publico',
+      modoTransporte: 'caminando',
     });
+  });
+
+  it('paso 3: permite elegir bicicleta y marca el modo activo', async () => {
+    const { props } = await renderFormulario({
+      paso: PASO.logistica,
+      valores: {
+        ...VALORES_INICIALES,
+        municipioId: 1,
+        fecha: '2026-12-01',
+        modoTransporte: 'bicicleta',
+      },
+    });
+
+    expect(screen.getByTestId('itinerario-modo-bicicleta').props.accessibilityState).toEqual({
+      selected: true,
+      disabled: false,
+    });
+    await fireEvent.press(
+      screen.getByRole('button', {
+        name: cadenas.itinerarios.wizard.logistica.auto,
+      }),
+    );
+    expect(props.onCambiar).toHaveBeenCalledWith({ modoTransporte: 'auto' });
   });
 
   it('paso 4: deshabilita el botón mientras genera', async () => {

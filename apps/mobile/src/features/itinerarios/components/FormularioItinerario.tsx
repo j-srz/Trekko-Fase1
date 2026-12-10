@@ -8,16 +8,18 @@ import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { Boton, Campo, Chip, Tarjeta } from '@/shared/ui';
 
+import { etiquetaModo } from '../formato';
 import {
   AMBIENTE,
   CAMPOS_POR_PASO,
-  MEDIO_TRANSPORTE,
+  MODO_TRANSPORTE,
   PASO,
   ROLES,
   REGION_VIVA,
   TECLADO,
   TESTID,
   testIdCategoria,
+  testIdModo,
   testIdMunicipio,
   VARIANTE,
 } from '../types';
@@ -77,12 +79,7 @@ function resumenLogistica(valores: ValoresFormulario): string {
       : valores.ambiente === 'bajo_techo'
         ? t('itinerarios.wizard.intereses.bajoTecho')
         : t('itinerarios.wizard.intereses.combinado');
-  const transporte =
-    valores.medioTransporte === 'publico'
-      ? t('itinerarios.wizard.logistica.transporte')
-      : valores.medioTransporte === 'a_pie'
-        ? t('itinerarios.wizard.logistica.aPie')
-        : t('itinerarios.wizard.logistica.auto');
+  const transporte = etiquetaModo(valores.modoTransporte);
   const hospedaje = valores.incluirHospedaje ? t('itinerarios.formulario.incluirHospedaje') : '—';
   return `${valores.presupuestoMxn || '—'} ${t('itinerarios.unidades.pesos')} · ${ambiente} · ${transporte} · ${hospedaje}`;
 }
@@ -172,10 +169,10 @@ export function FormularioItinerario({
   onGenerar,
 }: Props) {
   const ayudaTransporte =
-    valores.medioTransporte === 'publico'
-      ? t('itinerarios.wizard.logistica.transporteDetalle')
-      : valores.medioTransporte === 'a_pie'
-        ? t('itinerarios.wizard.logistica.aPieDetalle')
+    valores.modoTransporte === 'caminando'
+      ? t('itinerarios.wizard.logistica.caminandoDetalle')
+      : valores.modoTransporte === 'bicicleta'
+        ? t('itinerarios.wizard.logistica.bicicletaDetalle')
         : t('itinerarios.wizard.logistica.autoDetalle');
   const ayudaTransporteCompleta = `${ayudaTransporte} ${t('itinerarios.wizard.logistica.ayudaTransporte')}`;
 
@@ -349,18 +346,25 @@ export function FormularioItinerario({
           <View style={estilos.chipsEnvueltos}>
             <Chip
               etiqueta={t('itinerarios.wizard.logistica.auto')}
-              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.auto })}
-              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.auto}
+              onPress={() => onCambiar({ modoTransporte: MODO_TRANSPORTE.auto })}
+              seleccionado={valores.modoTransporte === MODO_TRANSPORTE.auto}
+              testID={testIdModo(MODO_TRANSPORTE.auto)}
             />
             <Chip
-              etiqueta={t('itinerarios.wizard.logistica.transporte')}
-              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.publico })}
-              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.publico}
+              etiqueta={t('itinerarios.wizard.logistica.caminando')}
+              onPress={() =>
+                onCambiar({ modoTransporte: MODO_TRANSPORTE.caminando })
+              }
+              seleccionado={valores.modoTransporte === MODO_TRANSPORTE.caminando}
+              testID={testIdModo(MODO_TRANSPORTE.caminando)}
             />
             <Chip
-              etiqueta={t('itinerarios.wizard.logistica.aPie')}
-              onPress={() => onCambiar({ medioTransporte: MEDIO_TRANSPORTE.aPie })}
-              seleccionado={valores.medioTransporte === MEDIO_TRANSPORTE.aPie}
+              etiqueta={t('itinerarios.wizard.logistica.bicicleta')}
+              onPress={() =>
+                onCambiar({ modoTransporte: MODO_TRANSPORTE.bicicleta })
+              }
+              seleccionado={valores.modoTransporte === MODO_TRANSPORTE.bicicleta}
+              testID={testIdModo(MODO_TRANSPORTE.bicicleta)}
             />
           </View>
         </Bloque>

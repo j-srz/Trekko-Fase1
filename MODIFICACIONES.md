@@ -1,4 +1,4 @@
-﻿# MODIFICACIONES — Bitácora de cambios y decisiones del agente
+# MODIFICACIONES — Bitácora de cambios y decisiones del agente
 
 > Regla: toda decisión, archivo o ajuste **no definido explícitamente** en `docs/specs/` se registra aquí antes o durante su implementación.
 > Este archivo es acumulativo: no se borran entradas anteriores.
@@ -1651,18 +1651,18 @@
 ## Fecha y Paso/Spec
 **2026-12-09 - Ola 2 / OLA-2-B1 (prestador y contacto heredado).**
 
-## Qu� se agreg� o cambi�
-- Migraci�n nueva `1796878184507-PrestadorContacto.ts` (no se edit� ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill expl�cito a `NULL`; trigger propio para `actualizado_en`.
-- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualizaci�n; valida la cuenta vinculada y otorga `anfitrion` si falta), funci�n pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
+## Qué se agregó o cambió
+- Migración nueva `1796878184507-PrestadorContacto.ts` (no se editó ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill explícito a `NULL`; trigger propio para `actualizado_en`.
+- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualización; valida la cuenta vinculada y otorga `anfitrion` si falta), función pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
 - `Negocio`/`NegocioRepository` aceptan `prestador_id`/`prestadorId` de forma interna; los DTO y contratos existentes de A-01/E-21 no cambian.
-- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin tel�fono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migraci�n.
+- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin teléfono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migración.
 
 ## Motivo
-- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de cat�logo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
+- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de catálogo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
 
 ## Estado de las bases
-- `trekko_dev`: migraci�n aplicada **solo hacia adelante**. No se ejecut� `down` ni se tocaron datos del piloto. Conteos antes y despu�s: 6 perfiles, 5 municipios, 5 destinos, 6 categor�as, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
-- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migraci�n aplicada.
+- `trekko_dev`: migración aplicada **solo hacia adelante**. No se ejecutó `down` ni se tocaron datos del piloto. Conteos antes y después: 6 perfiles, 5 municipios, 5 destinos, 6 categorías, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
+- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migración aplicada.
 
 ## Archivos afectados
 - `apps/api/src/database/migrations/1796878184507-PrestadorContacto.ts` (nuevo)
@@ -1948,3 +1948,175 @@
 - Listado administrativo de reseñas ocultas para poder mostrarlas después de recargar (hoy solo se conservan en la sesión del panel).
 - Búsqueda de fichas por texto/destino en la API (`GET /admin/fichas`).
 - Validación manual del panel en navegador real y a11y con lector de pantalla.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - OLA-3-B1 / infraestructura Valhalla y extracto OSM de Aguascalientes.**
+
+## Qué se agregó o cambió
+- `infra/docker/docker-compose.dev.yml`: servicio `valhalla` con la imagen fija `ghcr.io/valhalla/valhalla:3.9.3`, bind mount `../valhalla/data:/data`, **`ports: ["127.0.0.1:8002:8002"]` solo en loopback** (para el API del host), `expose 8002` en la red `trekko_interna_dev`, healthcheck `GET /status`, `restart: unless-stopped`, `mem_limit: 1g` y `cpus: 2.0`.
+- `infra/docker/docker-compose.prod.yml`: mismo servicio en `trekko_interna`, **sin `ports`**, mount `:ro`, `read_only: true`, `tmpfs /tmp` y los mismos límites. El compose de producción se validó y el servicio se levantó aislado (`up -d --no-deps valhalla`) para probar el modo solo lectura; después se retiró el contenedor y la red de prueba.
+- `infra/valhalla/` (nuevo):
+  - `descargar-extracto.sh`: descarga Geofabrik México, verifica MD5, recorta con osmium al bbox oficial + 0.05° y escribe `extracto.json`.
+  - `generar-tiles.sh`: genera `valhalla.json`, `valhalla_tiles/` y `valhalla_tiles.tar` con `valhalla_build_tiles`/`valhalla_build_extract`.
+  - `verificar.sh`: `/status`, rutas auto/peatón/bici y matriz 2×2 desde un contenedor en la red interna.
+  - `pruebas/*.json`: peticiones con coordenadas reales de `docs/datos/piloto/pois.csv`; `pruebas/resumen.py` resume las respuestas.
+  - `extracto.json`: metadata verificable (fuente, fecha, bbox, MD5/SHA-256, conteos, licencia).
+  - `.gitignore`: excluye `data/`, PBF, tar, sqlite y tiles.
+- `infra/README.md`: nueva sección §10 (arranque, extracto, tiles, evidencia, red interna, límites de matriz y troubleshooting) y fila de `valhalla` en la tabla de componentes.
+- `docs/DECISIONES.md`: decisiones OLA3B1-01…10.
+
+## Motivo
+- Habilitar la matriz de traslados reales de Ola 3 con auto, peatón y bicicleta sin exponer el motor y sin versionar datos de cientos de MB. El loopback de dev permite que el worker de B2 (API en el host) llame a Valhalla sin publicar el puerto a la LAN.
+
+## Archivos afectados
+- `infra/docker/docker-compose.dev.yml`
+- `infra/docker/docker-compose.prod.yml`
+- `infra/valhalla/**` (nuevo)
+- `infra/README.md`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Extracto y versiones
+- Fuente: `https://download.geofabrik.de/north-america/mexico-latest.osm.pbf` (MD5 `04f507c8a67f81dc0ea738d2e0d8cd99`, verificado).
+- Recorte: `--strategy simple --bbox -102.924177,21.572266,-101.785289,22.509590` (bbox INEGI + 0.05°).
+- Extracto: 5 401 938 bytes; SHA-256 `3edaca87b0b8b471f793074525616e9f2c171d2659819d6a0a1dba2abce4a550`; datos OSM hasta `2026-12-07T21:44:40Z`; 548 547 nodos, 85 291 vías, 390 relaciones.
+- `version_red = osm-2026-12-10`.
+- Valhalla `3.9.3` (digest `sha256:cf618cca…7e9d`); tiles: 28 065 664 bytes en 31 archivos + tar de 28 078 080 bytes; construcción ~256–278 s con concurrencia 2 y ~190 MiB de RSS máximo.
+- Licencia ODbL 1.0, atribución a OpenStreetMap.
+
+## Verificación
+- `docker compose -f infra/docker/docker-compose.dev.yml config --quiet`: OK.
+- `docker compose -f infra/docker/docker-compose.prod.yml config --quiet`: OK.
+- `docker compose … up -d valhalla` (dev) y `up -d --no-deps valhalla` (prod): `healthy`; `/status` responde `3.9.3`.
+- `docker port trekko-valhalla-dev` → `127.0.0.1:8002`; `curl http://127.0.0.1:8002/status` → 200 desde el host. No hay binding `0.0.0.0`.
+- Prod: `HostConfig.PortBindings = {}` (sin `ports`).
+- Rutas Calvillo → Presa La Codorniz: auto 22.123 km/22.3 min; peatón 20.679 km/243.4 min; bici 21.929 km/74.5 min.
+- Matriz auto 2×2 con distancias/tiempos > 0; matriz 10×10: las 90 celdas fuera de la diagonal devuelven tiempo > 0 (cobertura de los 10 POIs).
+- Los scripts `descargar-extracto.sh` y `generar-tiles.sh` se ejecutaron completos desde Git Bash; el segundo reprodujo los tiles.
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`: sigue con 10 POIs, 10 fichas y 2 rutas; no se ejecutaron migraciones, `seed:dev` ni `seed:demo`.
+- No se agregaron dependencias ni se modificó API, móvil, admin ni `docs/sistema/`.
+- El PBF y los tiles no entran a git (`infra/valhalla/data/` ignorado).
+
+## Pendientes
+- B2: usar la URL de Valhalla por configuración: `http://127.0.0.1:8002` en desarrollo (loopback) y `http://valhalla:8002` en prod/red interna.
+- Aprovisionar los tiles en el VPS antes del despliegue; no viajan en la imagen.
+- Al actualizar el extracto, subir `version_red` y recalcular traslados.
+- No se construyeron las bases opcionales `admin.sqlite`/`tz_world.sqlite`; no son necesarias para `route`/`matrix`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B2 (`config_generador`, `traslado`, worker y trigger).**
+
+## Qué se agregó o cambió
+- **Migración** `apps/api/src/database/migrations/1796883000000-TrasladosYGenerador.ts`:
+  - `config_generador (clave PK, valor numeric, descripcion, actualizado_en)` con trigger de actualización y las 8 filas de la spec: `tarifa_km_mxn=5.00`, `factor_duracion_ruteo=1.15`, `buffer_parada_min=10`, `hora_inicio_default_min=540`, `comida_ventana_ini_min=780`, `comida_ventana_fin_min=900`, `velocidad_estimada_kmh=40`, `factor_sinuosidad=1.35`.
+  - `traslado` con FK `origen_id`/`destino_id → poi(ficha_id)` (`ON DELETE CASCADE`), PK `(origen_id, destino_id, perfil)`, CHECK de origen≠destino y de perfiles, `distancia_m`/`duracion_s`, `ruta geometry(LineString,4326)`, `polyline`, `proveedor`, `version_red`, `obsoleto`, `calculado_en`, índices de obsoletos y de trazos pendientes.
+  - Vista `v_traslados_faltantes` (pares dirigidos × 3 perfiles sin fila vigente), documentada con el orden de magnitud (~269 100 pares con 300 POIs) y la paginación del worker.
+  - Trigger `poi_geo_cambio` (`AFTER UPDATE OF ubicacion, punto_ruteo` con guarda `IS DISTINCT FROM`) que marca `obsoleto=true` en los traslados del lugar.
+  - Funciones `traslado_costo(integer, text)` (auto km × tarifa; caminar/bici 0) y `traslado_estimado_min(uuid, uuid)` (haversine × 1.35 ÷ 40 km/h, `punto_ruteo` si existe).
+  - `down` en orden inverso; no toca `poi` ni `ficha`.
+- **Módulo** `apps/api/src/modules/traslados/**` (nuevo): tipos/perfiles y `costing`, repositorio SQL (cobertura, faltantes, puntos de ruteo, upsert idempotente, pares usados, guardar trazo, lectura puntual), cliente Valhalla (`sources_to_targets` y `route`, timeout, errores tipados), decodificador/codificador de polyline precisión 6 + WKT LineString, agrupador de lotes y `TrasladosService` (worker de matriz con reintento por origen y complemento con `/route`; worker de trazos solo para pares consecutivos usados), más `TrasladosModule`/`index.ts`.
+- **CLI** `apps/api/src/cli/traslados.command.ts` y script `cli:traslados` en `apps/api/package.json`: `--perfil=auto|caminando|bicicleta|todos`, `--limite=N`, `--polylines`; imprime cobertura y errores y sale con código 1 si la cobertura queda incompleta.
+- **Config** `VALHALLA_URL` (default `http://127.0.0.1:8002`) y `VALHALLA_VERSION_RED` (default `osm-2026-12-10`) en `env.schema.ts`, `configuration.ts` y `.env.example`.
+- **Pruebas** `apps/api/test/traslados.e2e-spec.ts` (config, PK/CHECK, trigger, costo, respaldo, worker idempotente/reanudable, trazos usados, down/up) y unitarias en `src/modules/traslados/__tests__/` (polyline, cliente Valhalla con `fetch` simulado, agrupación y lógica del worker).
+- **Ajuste de reversibilidad** en `test/anfitriones.e2e-spec.ts` y `test/db-esquema-f1.e2e-spec.ts`: se revierte la migración de Ola 3 antes del `down` aislado de B1/B2 y se reaplica después (registrado como OLA3B2-12). No se cambiaron aserciones.
+- **Documentación**: decisiones OLA3B2-01…13 en `docs/DECISIONES.md`.
+
+## Motivo
+- Implementar el bloque B2 de la Ola 3: matriz real de traslados por perfil sin llamar a Valhalla en la petición, configuración editable del generador, invalidación por cambio geográfico y trazos solo para los pares usados.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796883000000-TrasladosYGenerador.ts` (nuevo)
+- `apps/api/src/modules/traslados/**` (nuevo)
+- `apps/api/src/cli/traslados.command.ts` (nuevo) y `apps/api/package.json` (script)
+- `apps/api/src/config/env.schema.ts`, `apps/api/src/config/configuration.ts`, `apps/api/.env.example`
+- `apps/api/test/traslados.e2e-spec.ts` (nuevo)
+- `apps/api/test/anfitriones.e2e-spec.ts`, `apps/api/test/db-esquema-f1.e2e-spec.ts` (solo reversibilidad)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `typecheck`, `lint`, `lint:arch`, `build`: verdes.
+- `pnpm --filter api test`: **37 suites / 355 pruebas** + núcleo **3 suites / 19 pruebas** (antes 32/326 + 3/19).
+- `db-base` y `db-esquema-f1`: `up → down → up` limpio con la migración nueva incluida.
+- Evidencia con Valhalla 3.9.3 real en `trekko_test` (10 POIs reales temporales de `docs/datos/piloto/pois.csv`): 90/90 pares por perfil (270/270, 100 %) tras el complemento con `/route` para 15 celdas de bicicleta que la matriz devolvió nulas. Reejecutar no escribió nada. Trazos: 2 pares usados de una ruta temporal, `LineString` 4326 de 639 y 1598 puntos (22.04 km y 117.21 km), 0 pendientes; segunda corrida 0/0. Los datos temporales de `trekko_test` se eliminaron al terminar.
+- `trekko_dev` migrada forward con respaldo `%TEMP%\trekko_dev_pre_ola3.dump`: 270 traslados vigentes (90 por perfil, 0 obsoletos, 0 sin distancia). Usuarios 8, POIs 10, fichas 10, rutas 2 y media 29 intactos. Sin `seed:dev`/`seed:demo`.
+
+## Estado de las bases
+- `trekko_dev`: migración `TrasladosYGenerador1796883000000` aplicada (solo forward) y matriz completa para sus 10 POIs. No se revirtió nada.
+- `trekko_test`: esquema actualizado; sin datos de evidencia (se borraron POIs, ruta, usuario, destino, municipio y categoría temporales).
+
+## Pendientes
+- B3: registrar `TrasladosModule` en `AppModule` (fuera del alcance de B2) y leer `traslado` desde el generador.
+- Programar el worker (job/CLI) en el entorno que corresponda; hoy solo existe la CLI.
+- Recalcular la matriz cuando cambie `VALHALLA_VERSION_RED` (el upsert lo hace al ejecutar la CLI).
+- Los trazos de las rutas de `trekko_dev` no se calcularon en este bloque (solo la matriz); el generador de B3 puede lanzar `--polylines`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B3 (núcleo/API): generador con traslados reales y modo de transporte.**
+
+## Qué se agregó o cambió
+- **Contratos** (`packages/contracts`): `ModoTransporteItinerario` y `modoTransporte` opcional en `ParametrosItinerario`; `TrasladoParada` agrega `m`, `estimado` y `polyline` (conserva `km/min/costoMxn`); `ItinerarioPropuesta` agrega `distanciaTotalM`; `RutaParada` agrega `polyline`.
+- **Núcleo** (`packages/itinerario-core`): `EntradaGenerador.obtenerTramo` puro; `ConfigItinerario` con `factorSinuosidad`, `factorDuracionRuteo`, `bufferParadaMin` y `factorRuta` legacy; costos/velocidades por modo; buffer por parada; `estimado` en el respaldo; `distanciaTotalM`. Fixture regenerado y pruebas nuevas (`ruteo-traslados.spec.ts`, `fixture-paridad.spec.ts`). `tsconfig` habilita `resolveJsonModule` para leer el fixture sin APIs de Node (regla de pureza).
+- **API traslados (solo lectura)**: `TrasladoRepository.obtenerConfiguracion/listarMatriz/listarTramosDePares` y métodos equivalentes en `TrasladosService`; `TrasladosModule` sigue exportando solo el servicio (ahora también `claveTramo` y `FilaTramo`).
+- **API rutas/itinerarios**: `GenerarItinerarioDto` acepta `modoTransporte`; `ItinerarioGenerator` lee `config_generador`, arma la matriz del perfil y la pasa al núcleo; `ItinerariosService` persiste las columnas nuevas y devuelve la polyline; `RutasService.obtener` adjunta el trazo por parada; `RutasModule` importa `TrasladosModule`.
+- **Migración nueva** `1796890000000-ItinerariosRuteo.ts` (aditiva, con backfill y `down` simétrico).
+- **Pruebas**: se amplió `test/rutas.e2e-spec.ts` (auto vs caminando, polyline guardada/leída, trazo en `GET /rutas/:id`, spy de Valhalla y p95 con 300 POIs + matriz).
+- **Documentación**: `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md` (OLA3B3-01…08).
+
+## Motivo
+Implementar el bloque OLA-3-B3 del alcance núcleo/API: el generador debe leer `traslado`, respetar el modo elegido, estimar solo cuando falte la fila y no llamar a Valhalla en la petición. El móvil queda para su propio bloque.
+
+## Archivos afectados
+- `packages/contracts/src/tipos/itinerarios.ts`, `packages/contracts/src/tipos/rutas.ts`
+- `packages/itinerario-core/src/{config,generar-itinerario,index,tipos}.ts`, `tsconfig.json`, `__fixtures__/itinerario-servidor.json`, `__tests__/ruteo-traslados.spec.ts`, `__tests__/fixture-paridad.spec.ts`
+- `apps/api/src/database/migrations/1796890000000-ItinerariosRuteo.ts`
+- `apps/api/src/modules/traslados/{index,tipos}.ts`, `repositories/traslado.repository.ts`, `services/traslados.service.ts`
+- `apps/api/src/modules/rutas/rutas.module.ts`, `dto/{generar-itinerario,guardar-itinerario,ruta}.dto.ts`, `entities/{itinerario,itinerario-parada}.entity.ts`, `repositories/itinerario.repository.ts`, `services/{itinerario-generator,itinerarios,rutas}.service.ts`
+- `apps/api/test/rutas.e2e-spec.ts`
+- `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- No se tocó el worker de traslados ni la migración de B2. No se ejecutó `seed:dev`.
+- `trekko_dev` se migró forward con respaldo en `%TEMP%\trekko_dev_pre_ola3b3.dump`; conteos intactos (8 usuarios, 10 POIs, 10 fichas, 2 rutas, 29 media, 270 traslados).
+- La prueba de paridad móvil (`apps/mobile/.../generador-local.test.ts`) queda para el subagente móvil: el fixture cambió de cifras por diseño.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B3 (móvil): modo de transporte, tiempos/distancia, trazo y offline.**
+
+## Qué se agregó o cambió
+- **Formulario**: chips de `auto`/`caminando`/`bicicleta` (adiós a `auto/publico/a_pie`), `modoTransporte` en `ValoresFormulario` y en `POST /itinerarios/generar`; resumen y ayudas por modo.
+- **Compatibilidad legacy**: `modoDeParametros` lee `medioTransporte` en itinerarios viejos (`a_pie → caminando`, `publico` se conserva como etiqueta heredada).
+- **Resultado y detalle**: bloque de modo y `distanciaTotalM` (km con un decimal); cada parada muestra `m` (o `km` legacy), minutos, costo e insignia «Estimado» cuando `estimado=true`.
+- **Trazos**: nuevo `TrazadoMapa` con `Polyline` de `react-native-maps`; usa la polyline real o la línea recta entre paradas. El detalle de itinerario resuelve coordenadas de la caché local sin red; el detalle de ruta pide `GET /rutas/:id` solo con conexión y cae a la copia local sin ella.
+- **Polyline**: decodificador puro precisión 6 en `apps/mobile/src/features/itinerarios/services/polyline.ts` (vector real de Valhalla y vector manual).
+- **Offline**: `generarLocal` pasa `modoTransporte` al núcleo (respaldo sin matriz, `estimado=true`, velocidades 4.5/15 km/h); `generarDesdeRuta` usa `factorSinuosidad ?? factorRuta ?? 1.35` y añade `distanciaTotalM`, `m` y `estimado`.
+- **Pruebas**: formulario, resultado/detalle, línea recta de respaldo, polyline, itinerario offline con red caída, paridad con el fixture nuevo y copia de ruta con `m/estimado/distancia`.
+- **Documentación**: decisiones OLA3B3-M01…M07 en `docs/DECISIONES.md`.
+
+## Motivo
+Cerrar la parte móvil de Ola 3: elegir modo de transporte, mostrar tiempos/distancia reales o estimados y dibujar el recorrido guardado sin red, sin migrar WatermelonDB ni agregar endpoints.
+
+## Archivos afectados
+- `apps/mobile/src/features/itinerarios/{types,formato,validacion}.ts`
+- `apps/mobile/src/features/itinerarios/components/{FormularioItinerario,ResultadoItinerario,ParadaItem,TrazadoMapa}.tsx`
+- `apps/mobile/src/features/itinerarios/services/{generador-local.service,itinerarios.service,rutas.service,polyline}.ts`
+- `apps/mobile/src/features/itinerarios/hooks/{useRutas,useTrazadoItinerario}.ts`
+- `apps/mobile/app/itinerario/[id].tsx`, `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/test/configurar-pruebas.ts` (doble de `Polyline`)
+- Pruebas en `apps/mobile/src/features/itinerarios/**/__tests__/**`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- Sin migración WatermelonDB: los campos nuevos viven en `propuesta_json`; `VERSION_ESQUEMA` sigue en 3.
+- No se tocó la API, migraciones, admin ni `trekko_dev`. No se ejecutó `seed:dev`.
+- Pendiente de contrato: comparativa con ambos modos (ver OLA3B3-M06); pendiente de device: a11y, mapa real y APK nueva.
+

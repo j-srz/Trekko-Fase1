@@ -1,0 +1,8 @@
+{
+  "locations": [
+    { "lat": 21.8455, "lon": -102.7192 },
+    { "lat": 21.9997, "lon": -102.6675 }
+  ],
+  "costing": "pedestrian",
+  "directions_options": { "units": "kilometers", "language": "es-MX" }
+}

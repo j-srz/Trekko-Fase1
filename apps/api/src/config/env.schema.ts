@@ -34,6 +34,15 @@ export const POI_BBOX_POR_DEFECTO = {
   maxLng: -101.835289,
 } as const;
 
+/**
+ * Valhalla (OLA-3-B1/B2). El worker de traslados corre fuera de la petición y
+ * en desarrollo habla con el contenedor por el loopback publicado; en
+ * producción, por el alias interno de Compose (`http://valhalla:8002`).
+ * `VALHALLA_VERSION_RED` identifica el extracto (`infra/valhalla/extracto.json`).
+ */
+export const VALHALLA_URL_POR_DEFECTO = 'http://127.0.0.1:8002';
+export const VALHALLA_VERSION_RED_POR_DEFECTO = 'osm-2026-12-10';
+
 export const esquemaAmbiente = z.object({
   // Ejecución
   NODE_ENV: z
@@ -77,6 +86,15 @@ export const esquemaAmbiente = z.object({
   ITINERARIO_TARIFA_KM: z.coerce.number().positive().default(5),
   ITINERARIO_VELOCIDAD_KMH: z.coerce.number().positive().default(40),
   ITINERARIO_FACTOR_RUTA: z.coerce.number().positive().default(1.3),
+
+  // Valhalla (OLA-3): solo lo usa el worker de traslados, nunca la petición.
+  VALHALLA_URL: z
+    .url({ message: 'VALHALLA_URL debe ser una URL http(s) válida' })
+    .default(VALHALLA_URL_POR_DEFECTO),
+  VALHALLA_VERSION_RED: z
+    .string()
+    .min(1, { message: 'VALHALLA_VERSION_RED no puede estar vacía' })
+    .default(VALHALLA_VERSION_RED_POR_DEFECTO),
 
   // Caja geográfica para altas de POIs del panel interno (BACK-05).
   // Valores por defecto: extensión oficial del estado de Aguascalientes

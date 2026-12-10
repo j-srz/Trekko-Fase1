@@ -19,6 +19,12 @@ export class RutaParadaDto {
 
   @ApiProperty({ example: 0 })
   costoPromedio!: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Trazo del traslado desde la parada anterior (perfil auto).',
+  })
+  polyline?: string | null;
 }
 
 export class AutorRutaDto {

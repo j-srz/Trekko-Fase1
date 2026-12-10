@@ -25,7 +25,10 @@ interface Fixture {
   config: {
     tarifaKm: number;
     velocidadKmh: number;
-    factorRuta: number;
+    factorSinuosidad?: number;
+    factorDuracionRuteo?: number;
+    bufferParadaMin?: number;
+    factorRuta?: number;
     pesos: { interes: number; calificacion: number; costo: number };
     mediaGlobalC: number;
   };
@@ -38,6 +41,18 @@ interface Fixture {
 }
 
 const fixture = fixtureJson as unknown as Fixture;
+
+/**
+ * Configuración de BACK-04 para la Tabla 27: `factorRuta: 1` y sin las
+ * holguras de Ola 3 (`factorDuracionRuteo`/`bufferParadaMin`) que sí trae el
+ * fixture nuevo.
+ */
+const CONFIG_LEGACY = {
+  ...fixture.config,
+  factorRuta: 1,
+  factorDuracionRuteo: 1,
+  bufferParadaMin: 0,
+};
 
 function parametros(parcial: Partial<ParametrosItinerario> = {}): ParametrosItinerario {
   return {
@@ -94,7 +109,7 @@ describe('generador-local (FRONT-06)', () => {
       pois: POIS,
       categorias: CATEGORIAS,
       datosActualizadosA: null,
-      config: { ...fixture.config, factorRuta: 1 },
+      config: CONFIG_LEGACY,
     });
 
     expect(salida.propuesta.costoTotalMxn).toBe(650);
@@ -137,8 +152,52 @@ describe('generador-local (FRONT-06)', () => {
     );
   });
 
-  it('respeta el presupuesto cuando los POIs locales son demasiado caros', () => {
-    const caro: PoiLocalCandidato = {
+  it('usa el modo elegido sin matriz y marca todos los tramos como estimados', () => {
+    // Dos POIs cercanos para que ambos quepan incluso caminando.
+    const cercanos: PoiLocalCandidato[] = [
+      POIS[0]!,
+      { ...POIS[1]!, ubicacionLat: 21.89, ubicacionLng: -102.3 },
+    ];
+    const comun = {
+      pois: cercanos,
+      categorias: CATEGORIAS,
+      datosActualizadosA: null,
+      config: fixture.config,
+    };
+    const auto = generarLocal({
+      ...comun,
+      parametros: parametros({
+        modoTransporte: 'auto',
+        duracionHoras: 14,
+        presupuestoMxn: 5000,
+      }),
+    });
+    const caminando = generarLocal({
+      ...comun,
+      parametros: parametros({
+        modoTransporte: 'caminando',
+        duracionHoras: 14,
+        presupuestoMxn: 5000,
+      }),
+    });
+
+    expect(auto.propuesta.parametros.modoTransporte).toBe('auto');
+    expect(caminando.propuesta.parametros.modoTransporte).toBe('caminando');
+    expect(caminando.propuesta.duracionTotalMin).toBeGreaterThan(
+      auto.propuesta.duracionTotalMin,
+    );
+    expect(auto.propuesta.distanciaTotalM).toBeGreaterThan(0);
+    const tramos = auto.propuesta.dias
+      .flatMap((dia) => dia.paradas)
+      .flatMap((parada) => (parada.traslado === null ? [] : [parada.traslado]));
+    expect(tramos.length).toBeGreaterThan(0);
+    for (const tramo of tramos) {
+      expect(tramo.estimado).toBe(true);
+      expect(tramo.m).toBeGreaterThan(0);
+    }
+  });
+
+  it('respeta el presupuesto cuando los POIs locales son demasiado caros', () => {    const caro: PoiLocalCandidato = {
       ...(POIS[0] as PoiLocalCandidato),
       id: 'caro',
       nombre: 'Caro',
@@ -149,7 +208,7 @@ describe('generador-local (FRONT-06)', () => {
       pois: [caro],
       categorias: CATEGORIAS,
       datosActualizadosA: null,
-      config: { ...fixture.config, factorRuta: 1 },
+      config: CONFIG_LEGACY,
     });
 
     expect(salida.propuesta.dentroDePresupuesto).toBe(true);
@@ -232,7 +291,7 @@ describe('generador-local (FRONT-06)', () => {
       pois: todos,
       categorias: CATEGORIAS,
       datosActualizadosA: null,
-      config: { ...fixture.config, factorRuta: 1 },
+      config: CONFIG_LEGACY,
     });
 
     const ids = salida.propuesta.dias.flatMap((dia) =>
@@ -285,7 +344,7 @@ describe('generador-local (FRONT-06)', () => {
       fecha: '2026-12-01',
       horaInicio: '09:00',
       datosActualizadosA: null,
-      config: { ...fixture.config, factorRuta: 1 },
+      config: CONFIG_LEGACY,
     });
 
     expect(propuesta.dias[0]?.paradas.map((parada) => parada.poiId)).toEqual([
@@ -293,6 +352,11 @@ describe('generador-local (FRONT-06)', () => {
       'b-mirador',
     ]);
     expect(propuesta.dias[0]?.paradas[1]?.traslado).not.toBeNull();
+    const traslado = propuesta.dias[0]?.paradas[1]?.traslado;
+    expect(traslado?.m).toBeGreaterThan(0);
+    expect(traslado?.estimado).toBe(true);
+    expect(propuesta.parametros.modoTransporte).toBe('auto');
+    expect(propuesta.distanciaTotalM).toBe(traslado?.m);
     expect(propuesta.dentroDePresupuesto).toBe(true);
     expect(propuesta.origen).toBe('local');
   });

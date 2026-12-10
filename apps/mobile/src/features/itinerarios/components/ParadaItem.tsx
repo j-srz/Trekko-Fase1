@@ -4,7 +4,7 @@ import type { Parada } from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
 import { colores, espacio, tipografia } from '@/core/theme/tokens';
-import { Boton, Tarjeta } from '@/shared/ui';
+import { Boton, Insignia, Tarjeta } from '@/shared/ui';
 
 import {
   textoCostoParada,
@@ -12,13 +12,20 @@ import {
   textoLlegada,
   textoTrasladoParada,
 } from '../formato';
-import { ROLES, testIdParada, VARIANTE } from '../types';
+import {
+  ROLES,
+  testIdEstimado,
+  testIdParada,
+  VARIANTE,
+} from '../types';
 
 type Props = {
   parada: Parada;
   dia: number;
   onAbrirPoi?: (poiId: string) => void;
 };
+
+const TONO_AVISO = 'aviso' as const;
 
 /**
  * Una parada del resultado: hora, duración, costo y traslado. El punto verde
@@ -64,6 +71,14 @@ export function ParadaItem({ parada, dia, onAbrirPoi }: Props) {
               {textoTrasladoParada(parada.traslado)}
             </Text>
           </View>
+
+          {parada.traslado?.estimado === true ? (
+            <Insignia
+              etiqueta={t('itinerarios.parada.estimado')}
+              testID={testIdEstimado(dia, parada.poiId)}
+              tono={TONO_AVISO}
+            />
+          ) : null}
 
           {onAbrirPoi !== undefined ? (
             <Boton

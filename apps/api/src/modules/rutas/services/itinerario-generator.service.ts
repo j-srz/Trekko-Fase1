@@ -1,17 +1,30 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ItinerarioPropuesta } from '@trekko/contracts';
+import type {
+  ItinerarioPropuesta,
+  ModoTransporteItinerario,
+} from '@trekko/contracts';
 import {
   CONFIG_ITINERARIO_POR_DEFECTO,
   generarItinerario,
   MEDIA_GLOBAL_C_POR_DEFECTO,
+  type ConfigItinerario,
+  type ObtenerTramo,
 } from '@trekko/itinerario-core';
 import type { AppConfig } from '../../../config/configuration';
 import { esFechaCalendario } from '../../../common/utils/fechas';
 import { CatalogoService } from '../../catalogo';
+import {
+  claveTramo,
+  TrasladosService,
+  type FilaTramo,
+} from '../../traslados';
 import type { GenerarItinerarioDto } from '../dto/generar-itinerario.dto';
 
 const ZONA_MEXICO = 'America/Mexico_City';
+
+/** Modo interno: incluye `publico`, que sigue sin matriz (legacy). */
+type ModoGeneracion = ModoTransporteItinerario | 'publico';
 
 function hoyEnMexico(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -23,24 +36,50 @@ function hoyEnMexico(): string {
 }
 
 /**
- * Servicio Nest del generador (BACK-04 §6.2): obtiene candidatos con
- * `CatalogoService`, arma la configuración desde `ConfigService` y delega
- * TODA la lógica en `@trekko/itinerario-core`.
+ * Modo efectivo: `modoTransporte` gana; `a_pie` se mapea a `caminando` y
+ * `publico` se conserva como respaldo sin matriz (comportamiento previo).
+ */
+function modoDeDto(dto: GenerarItinerarioDto): ModoGeneracion {
+  if (dto.modoTransporte !== undefined) {
+    return dto.modoTransporte;
+  }
+  switch (dto.medioTransporte) {
+    case 'a_pie':
+      return 'caminando';
+    case 'publico':
+      return 'publico';
+    case 'auto':
+    default:
+      return 'auto';
+  }
+}
+
+/**
+ * Servicio Nest del generador (BACK-04 §6.2 + OLA-3-B3): obtiene candidatos
+ * con `CatalogoService`, arma la configuración desde `config_generador` (con
+ * respaldo en `ConfigService`) y delega TODA la lógica en
+ * `@trekko/itinerario-core`.
+ *
+ * La matriz de `traslado` se lee en UNA consulta por el perfil elegido y se
+ * pasa al núcleo como función pura. Nunca se llama a Valhalla en la petición.
  */
 @Injectable()
 export class ItinerarioGenerator {
   private readonly tarifaKm: number;
   private readonly velocidadKmh: number;
-  private readonly factorRuta: number;
+  private readonly factorSinuosidad: number;
 
   constructor(
     private readonly catalogo: CatalogoService,
+    private readonly traslados: TrasladosService,
     config: ConfigService<AppConfig, true>,
   ) {
     const itinerario = config.get('itinerario', { infer: true });
     this.tarifaKm = itinerario.tarifaKm;
     this.velocidadKmh = itinerario.velocidadKmh;
-    this.factorRuta = itinerario.factorRuta;
+    // El respaldo de `ConfigService` conserva el factor de BACK-04 si la BD no
+    // tuviera `factor_sinuosidad`.
+    this.factorSinuosidad = itinerario.factorRuta;
   }
 
   async generar(dto: GenerarItinerarioDto): Promise<ItinerarioPropuesta> {
@@ -98,14 +137,12 @@ export class ItinerarioGenerator {
           conPuntuacion.length
         : MEDIA_GLOBAL_C_POR_DEFECTO;
 
-    const config = {
-      ...CONFIG_ITINERARIO_POR_DEFECTO,
-      tarifaKm: this.tarifaKm,
-      velocidadKmh: this.velocidadKmh,
-      factorRuta: this.factorRuta,
-      pesos: { ...CONFIG_ITINERARIO_POR_DEFECTO.pesos },
-      mediaGlobalC,
-    };
+    const config = await this.configuracion(mediaGlobalC);
+    const modo = modoDeDto(dto);
+    const obtenerTramo = await this.obtenerTramoDeMatriz(
+      candidatos.map((candidato) => candidato.id),
+      modo,
+    );
 
     const resultado = generarItinerario({
       prefs: {
@@ -118,7 +155,12 @@ export class ItinerarioGenerator {
         incluirHospedaje,
         permitirDividirDias,
         ambiente: dto.ambiente,
-        medioTransporte: dto.medioTransporte,
+        ...(dto.modoTransporte === undefined
+          ? {}
+          : { modoTransporte: dto.modoTransporte }),
+        ...(dto.medioTransporte === undefined
+          ? {}
+          : { medioTransporte: dto.medioTransporte }),
       },
       candidatos: candidatos.map((candidato) => ({
         id: candidato.id,
@@ -133,9 +175,57 @@ export class ItinerarioGenerator {
         puntuacionVisible: candidato.puntuacionVisible,
       })),
       config,
+      ...(obtenerTramo === undefined ? {} : { obtenerTramo }),
     });
 
     return { ...resultado, origen: 'servidor' };
+  }
+
+  /**
+   * Configuración efectiva: `config_generador` manda; si falta una clave se usa
+   * `CONFIG_ITINERARIO_POR_DEFECTO` y, para tarifa/velocidad, el valor de
+   * `ConfigService`. No se fija `factorRuta` para que aplique
+   * `factorSinuosidad` (decisión OLA3B3-01).
+   */
+  private async configuracion(
+    mediaGlobalC: number,
+  ): Promise<ConfigItinerario> {
+    const valores = await this.traslados.obtenerConfiguracion();
+    return {
+      tarifaKm: valores['tarifa_km_mxn'] ?? this.tarifaKm,
+      velocidadKmh:
+        valores['velocidad_estimada_kmh'] ?? this.velocidadKmh,
+      factorSinuosidad:
+        valores['factor_sinuosidad'] ?? this.factorSinuosidad,
+      factorDuracionRuteo:
+        valores['factor_duracion_ruteo'] ??
+        CONFIG_ITINERARIO_POR_DEFECTO.factorDuracionRuteo,
+      bufferParadaMin:
+        valores['buffer_parada_min'] ??
+        CONFIG_ITINERARIO_POR_DEFECTO.bufferParadaMin,
+      pesos: { ...CONFIG_ITINERARIO_POR_DEFECTO.pesos },
+      mediaGlobalC,
+    };
+  }
+
+  /**
+   * Matriz del perfil en una sola consulta. `publico` no tiene perfil propio en
+   * `traslado`: el núcleo lo resuelve con el respaldo, como antes.
+   */
+  private async obtenerTramoDeMatriz(
+    ids: readonly string[],
+    modo: ModoGeneracion,
+  ): Promise<ObtenerTramo | undefined> {
+    if (modo === 'publico' || ids.length === 0) {
+      return undefined;
+    }
+    const matriz = await this.traslados.obtenerMatriz(ids, modo);
+    return (origenId, destinoId, modoSolicitado): FilaTramo | null => {
+      if (modoSolicitado === 'publico') {
+        return null;
+      }
+      return matriz.get(claveTramo(origenId, destinoId)) ?? null;
+    };
   }
 }
 

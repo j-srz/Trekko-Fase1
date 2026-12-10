@@ -2,11 +2,51 @@
  * Formato de itinerarios (FRONT-06). Solo combina valores con las cadenas de
  * `core/i18n/es.ts`; no contiene texto de UI propio.
  */
-import type { TrasladoParada } from '@trekko/contracts';
+import type {
+  ModoTransporteItinerario,
+  ParametrosItinerario,
+  TrasladoParada,
+} from '@trekko/contracts';
 
 import { t } from '@/core/i18n/es';
 
 import type { EstadoSyncItinerario, ItinerarioVista } from './types';
+
+/** `publico` solo existe en itinerarios guardados antes de Ola 3. */
+export type ModoTransporteVista = ModoTransporteItinerario | 'publico';
+
+/**
+ * Modo efectivo de una propuesta. Lee `modoTransporte` y, en itinerarios
+ * antiguos, mapea el legacy `medioTransporte` (`a_pie` → `caminando`).
+ */
+export function modoDeParametros(
+  parametros: ParametrosItinerario,
+): ModoTransporteVista {
+  if (parametros.modoTransporte !== undefined) {
+    return parametros.modoTransporte;
+  }
+  switch (parametros.medioTransporte) {
+    case 'a_pie':
+      return 'caminando';
+    case 'publico':
+      return 'publico';
+    case 'auto':
+    default:
+      return 'auto';
+  }
+}
+
+const CLAVE_MODO = {
+  auto: 'itinerarios.modo.auto',
+  caminando: 'itinerarios.modo.caminando',
+  bicicleta: 'itinerarios.modo.bicicleta',
+  publico: 'itinerarios.modo.publico',
+} as const;
+
+/** `Auto`, `Caminando`, `Bicicleta` o el legacy `Transporte público`. */
+export function etiquetaModo(modo: ModoTransporteVista): string {
+  return t(CLAVE_MODO[modo]);
+}
 
 /** Monto en pesos, sin decimales innecesarios (`$650`, `$66.67`). */
 export function formatearMxn(monto: number): string {
@@ -102,16 +142,40 @@ export function etiquetaSync(estado: EstadoSyncItinerario): string {
   }
 }
 
-/** Traslado de una parada: `13.3 km · 20 min · $66.67`. */
-export function textoTraslado(traslado: TrasladoParada | null): string {
-  if (traslado === null) {
-    return t('itinerarios.parada.sinTraslado');
+/** Kilómetros con un decimal: `13.3 km`, `1.0 km`. */
+export function formatearDistanciaKm(km: number): string {
+  const valor = Number.isFinite(km) && km >= 0 ? km : 0;
+  return `${valor.toFixed(1)} ${t('itinerarios.parada.km')}`;
+}
+
+/** Metros de Ola 3 a kilómetros con un decimal: `13333` → `13.3 km`. */
+export function formatearDistanciaM(metros: number): string {
+  return formatearDistanciaKm(metros / 1000);
+}
+
+/** `36.0 km`: distancia total de una propuesta de Ola 3. */
+export function textoDistanciaTotal(distanciaTotalM: number): string {
+  return formatearDistanciaM(distanciaTotalM);
+}
+
+/** Distancia de un traslado: usa `m` (Ola 3) o el `km` legacy. */
+export function textoDistanciaTraslado(traslado: TrasladoParada): string {
+  if (traslado.m !== undefined && Number.isFinite(traslado.m)) {
+    return formatearDistanciaM(traslado.m);
   }
   const km = Number.isInteger(traslado.km)
     ? String(traslado.km)
     : traslado.km.toFixed(1);
+  return `${km} ${t('itinerarios.parada.km')}`;
+}
+
+/** `13.3 km · 20 min · $66.67`: traslado de una parada. */
+export function textoTraslado(traslado: TrasladoParada | null): string {
+  if (traslado === null) {
+    return t('itinerarios.parada.sinTraslado');
+  }
   const partes = [
-    `${km} ${t('itinerarios.parada.km')}`,
+    textoDistanciaTraslado(traslado),
     `${Math.round(traslado.min)} ${t('itinerarios.parada.minutos')}`,
   ];
   if (traslado.costoMxn > 0) {

@@ -108,19 +108,22 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
   // Un doble toque en «Usar esta ruta» no debe crear dos itinerarios.
   const enCurso = useRef(false);
 
-  const cargar = useCallback(async (): Promise<void> => {
-    try {
-      const encontrada = await servicio.obtenerRuta(id);
-      setRuta(encontrada);
-      setError(
-        encontrada === null ? t('itinerarios.rutas.noEncontradaDetalle') : null,
-      );
-    } catch {
-      setError(t('comun.errorDetalle'));
-    } finally {
-      setCargando(false);
-    }
-  }, [id, servicio]);
+  const cargar = useCallback(
+    async (remoto = false): Promise<void> => {
+      try {
+        const encontrada = await servicio.obtenerRuta(id, { remoto });
+        setRuta(encontrada);
+        setError(
+          encontrada === null ? t('itinerarios.rutas.noEncontradaDetalle') : null,
+        );
+      } catch {
+        setError(t('comun.errorDetalle'));
+      } finally {
+        setCargando(false);
+      }
+    },
+    [id, servicio],
+  );
 
   useEffect(() => {
     let activo = true;
@@ -139,7 +142,7 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
           try {
             await servicio.sincronizar();
             if (activo) {
-              await cargar();
+              await cargar(true);
             }
           } catch (fallo) {
             if (!esErrorDeRed(fallo) && activo) {

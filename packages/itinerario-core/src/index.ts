@@ -6,7 +6,10 @@
 export { generarItinerario } from './generar-itinerario';
 export {
   CONFIG_ITINERARIO_POR_DEFECTO,
+  ITINERARIO_BUFFER_PARADA_MIN_POR_DEFECTO,
+  ITINERARIO_FACTOR_DURACION_RUTEO_POR_DEFECTO,
   ITINERARIO_FACTOR_RUTA_POR_DEFECTO,
+  ITINERARIO_FACTOR_SINUOSIDAD_POR_DEFECTO,
   ITINERARIO_TARIFA_KM_POR_DEFECTO,
   ITINERARIO_VELOCIDAD_KMH_POR_DEFECTO,
   MEDIA_GLOBAL_C_POR_DEFECTO,
@@ -33,8 +36,11 @@ export type {
   ConfigItinerario,
   EntradaGenerador,
   ItinerarioPropuestaNucleo,
+  ModoTramo,
+  ObtenerTramo,
   ParametrosGenerados,
   PesosItinerario,
   PoiCandidato,
   PreferenciasItinerario,
+  TramoRuteo,
 } from './tipos';

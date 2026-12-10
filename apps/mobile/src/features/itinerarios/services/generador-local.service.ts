@@ -157,6 +157,7 @@ function aPreferencias(
     presupuestoMxn: parametros.presupuestoMxn,
     intereses: [...parametros.intereses],
     ambiente: parametros.ambiente,
+    modoTransporte: parametros.modoTransporte,
     medioTransporte: parametros.medioTransporte,
     horaInicio: parametros.horaInicio ?? HORA_INICIO_POR_DEFECTO,
     incluirHospedaje: parametros.incluirHospedaje ?? false,
@@ -211,6 +212,9 @@ export function generarLocal(
  */
 export function generarDesdeRuta(entrada: EntradaRutaLocal): ItinerarioPropuesta {
   const config = entrada.config ?? CONFIG_ITINERARIO_POR_DEFECTO;
+  // Igual que el respaldo de Ola 3: `factorSinuosidad` gana y `factorRuta`
+  // queda como alias legacy de BACK-04.
+  const factorSinuosidad = config.factorSinuosidad ?? config.factorRuta ?? 1.35;
   const paradas = [...entrada.ruta.paradas].sort((a, b) => a.orden - b.orden);
   if (paradas.length === 0) {
     throw new ErrorRutaIncompleta();
@@ -247,7 +251,7 @@ export function generarDesdeRuta(entrada: EntradaRutaLocal): ItinerarioPropuesta
         haversineKm(
           { lat: anterior.ubicacionLat, lng: anterior.ubicacionLng },
           { lat: poi.ubicacionLat, lng: poi.ubicacionLng },
-        ) * config.factorRuta;
+        ) * factorSinuosidad;
       minutosViaje = (km / config.velocidadKmh) * 60;
       kmTotales += km;
     }
@@ -295,6 +299,8 @@ export function generarDesdeRuta(entrada: EntradaRutaLocal): ItinerarioPropuesta
               km: redondearDos(km),
               min: Math.round(minutosViaje),
               costoMxn: redondearDos(km * config.tarifaKm),
+              m: Math.round(km * 1000),
+              estimado: true,
             },
     };
   });
@@ -318,6 +324,7 @@ export function generarDesdeRuta(entrada: EntradaRutaLocal): ItinerarioPropuesta
       incluirHospedaje: false,
       permitirDividirDias: false,
       horaInicio: entrada.horaInicio,
+      modoTransporte: 'auto',
     },
     dias: [
       {
@@ -328,6 +335,7 @@ export function generarDesdeRuta(entrada: EntradaRutaLocal): ItinerarioPropuesta
     ],
     costoTotalMxn: costoTotal,
     duracionTotalMin: duracionTotal,
+    distanciaTotalM: Math.round(kmTotales * 1000),
     desglose,
     dentroDePresupuesto: true,
     advertencias: [],

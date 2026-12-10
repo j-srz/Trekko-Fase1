@@ -26,6 +26,55 @@ services:
       retries: 20
       start_period: 10s
 
+  # Motor de ruteo (OLA-3-B1). Lee los tiles de Aguascalientes generados con
+  # infra/valhalla/generar-tiles.sh. En desarrollo el API corre en el host, así
+  # que 8002 se publica SOLO en loopback (127.0.0.1) para que el worker de B2
+  # use http://127.0.0.1:8002. Desde otros contenedores de la red interna
+  # también responde como http://valhalla:8002. Nunca se publica en 0.0.0.0 ni
+  # a la LAN. En producción no hay `ports`: solo red interna.
+  valhalla:
+    image: ghcr.io/valhalla/valhalla:3.9.3
+    container_name: trekko-valhalla-dev
+    restart: unless-stopped
+    command: ["valhalla_service", "/data/valhalla.json", "2"]
+    volumes:
+      # Config (valhalla.json), extracto fuente y tiles. Ignorado por git.
+      - ../valhalla/data:/data
+    ports:
+      # Loopback únicamente: desarrollo local, nunca LAN/exterior.
+      - "127.0.0.1:8002:8002"
+    expose:
+      - "8002"
+    networks:
+      - interna
+    healthcheck:
+      # /status es el endpoint de estado de Valhalla (devuelve versión y
+      # tileset). Sirve como healthcheck real del servicio.
+      test:
+        [
+          "CMD",
+          "curl",
+          "-fsS",
+          "-o",
+          "/dev/null",
+          "http://127.0.0.1:8002/status",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    # Límites razonables para un extracto estatal pequeño.
+    mem_limit: 1g
+    cpus: 2.0
+    # `ports` de arriba solo en 127.0.0.1 (loopback de desarrollo).
+
+networks:
+  interna:
+    name: trekko_interna_dev
+    driver: bridge
+
 volumes:
   trekko_pgdata_dev:
     name: trekko_pgdata_dev

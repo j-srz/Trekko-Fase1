@@ -3,6 +3,7 @@ import type {
   AmbienteItinerario,
   ItinerarioPropuesta,
   MedioTransporteItinerario,
+  ModoTransporteItinerario,
   ParametrosItinerario,
   TipoGastoCategoria,
 } from '@trekko/contracts';
@@ -48,6 +49,9 @@ export interface PreferenciasItinerario {
   incluirHospedaje: boolean;
   permitirDividirDias: boolean;
   ambiente?: AmbienteItinerario;
+  /** Modo de Ola 3; gana sobre `medioTransporte` si llegan ambos. */
+  modoTransporte?: ModoTransporteItinerario;
+  /** @deprecated `a_pie` se mapea a `caminando`. */
   medioTransporte?: MedioTransporteItinerario;
 }
 
@@ -57,10 +61,43 @@ export interface PesosItinerario {
   costo: number;
 }
 
+/** Modo interno del generador (incluye el respaldo legacy `publico`). */
+export type ModoTramo = ModoTransporteItinerario | 'publico';
+
+/** Tramo de ruteo real (`traslado`) o respaldo. */
+export interface TramoRuteo {
+  distanciaM: number;
+  duracionS: number;
+  /** Trazo codificado, solo cuando el worker ya lo calculó. */
+  polyline?: string | null;
+}
+
+/**
+ * Función pura que entrega la matriz real al generador. Debe devolver `null`
+ * cuando no haya fila vigente para ese par/modo (el núcleo usa el respaldo).
+ * El API la construye con una sola consulta a `traslado`; el móvil puede no
+ * pasarla y trabajar con el respaldo.
+ */
+export type ObtenerTramo = (
+  origenId: string,
+  destinoId: string,
+  modo: ModoTramo,
+) => TramoRuteo | null;
+
 export interface ConfigItinerario {
   tarifaKm: number;
   velocidadKmh: number;
-  factorRuta: number;
+  /**
+   * @deprecated Factor de línea recta de BACK-04. Se conserva por
+   * compatibilidad: si está presente, gana sobre `factorSinuosidad`.
+   */
+  factorRuta?: number;
+  /** Factor de línea recta del respaldo (Ola 3). */
+  factorSinuosidad?: number;
+  /** Holgura sobre la duración de ruteo (Ola 3). */
+  factorDuracionRuteo?: number;
+  /** Minutos de holgura por parada (Ola 3); 0 por defecto. */
+  bufferParadaMin?: number;
   pesos: PesosItinerario;
   /** Calificación media usada cuando un POI no tiene puntuación visible. */
   mediaGlobalC: number;
@@ -70,6 +107,8 @@ export interface EntradaGenerador {
   prefs: PreferenciasItinerario;
   candidatos: PoiCandidato[];
   config: ConfigItinerario;
+  /** Matriz real opcional; sin ella se usa el respaldo haversine. */
+  obtenerTramo?: ObtenerTramo;
 }
 
 /**
