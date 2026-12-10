@@ -1,0 +1,4 @@
+nombre,categoria,municipio,direccion,lat,lng,telefono,whatsapp,horario,costo_promedio_mxn,duracion_min,descripcion,fotos,verificado_en_campo,fuente,autoriza_contacto
+"[EJEMPLO] Plaza Principal",atractivo,san-jose-de-gracia,"Plaza Principal s/n",22.1467,-102.5253,,,Lun-Dom 08:00-22:00,0,30,Plaza y kiosco del centro.,,no,Google Maps,no
+"[EJEMPLO] Presa",atractivo,san-jose-de-gracia,"Acceso por la carretera a la presa",22.1100,-102.5100,,,Lun-Dom 08:00-19:00,0,60,Presa y mirador natural.,,no,Google Maps,no
+"[EJEMPLO] Restaurante",restaurante,san-jose-de-gracia,"Camino a Boca de Tunel km 1.5",22.1180,-102.5180,,,Lun-Dom 09:00-20:00,200,90,Cocina tradicional y mariscos.,,no,Google Maps,no
