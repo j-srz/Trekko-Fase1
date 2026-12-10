@@ -78,7 +78,14 @@ export interface DependenciasRutas {
 export interface ServicioRutas {
   observarRutas(oyente: (rutas: RutaResumen[]) => void): () => void;
   obtenerRutas(): Promise<RutaResumen[]>;
-  obtenerRuta(id: string): Promise<RutaVista | null>;
+  /**
+   * Detalle de la ruta. Con `remoto: true` intenta `GET /rutas/:id` para traer
+   * las polylines de Ola 3; si falla, conserva la copia local.
+   */
+  obtenerRuta(
+    id: string,
+    opciones?: { remoto?: boolean },
+  ): Promise<RutaVista | null>;
   usarRuta(
     id: string,
     fecha: string,
@@ -134,9 +141,29 @@ function aResumen(ruta: Ruta): RutaResumen {
   };
 }
 
+type Coordenadas = Record<string, { lat: number; lng: number }>;
+
+function coordenadasDe(pois: readonly PoiLocalCandidato[]): Coordenadas {
+  const coordenadas: Coordenadas = {};
+  for (const poi of pois) {
+    if (
+      Number.isFinite(poi.ubicacionLat) &&
+      Number.isFinite(poi.ubicacionLng)
+    ) {
+      coordenadas[poi.id] = {
+        lat: poi.ubicacionLat,
+        lng: poi.ubicacionLng,
+      };
+    }
+  }
+  return coordenadas;
+}
+
 function aParadaVista(
   parada: import('@/core/db/modelos').RutaParada,
+  coordenadas: Coordenadas,
 ): ParadaRutaVista {
+  const punto = coordenadas[parada.poiId];
   return {
     poiId: parada.poiId,
     orden: parada.orden,
@@ -144,10 +171,14 @@ function aParadaVista(
     nombre: parada.nombre ?? parada.poiId,
     categoriaSlug: parada.categoriaSlug ?? 'otro',
     costoPromedio: parada.costoPromedio ?? 0,
+    ...(punto === undefined ? {} : { lat: punto.lat, lng: punto.lng }),
   };
 }
 
-function aVistaDesdeContrato(ruta: RutaContrato): RutaVista {
+function aVistaDesdeContrato(
+  ruta: RutaContrato,
+  coordenadas: Coordenadas,
+): RutaVista {
   return {
     id: ruta.id,
     tipo: normalizarTipo(ruta.tipo),
@@ -160,14 +191,19 @@ function aVistaDesdeContrato(ruta: RutaContrato): RutaVista {
     duracionMin: Number.isFinite(ruta.duracionMin) ? ruta.duracionMin : 0,
     usos: Number.isFinite(ruta.usos) ? ruta.usos : 0,
     publicadaEn: ruta.publicadaEn,
-    paradas: ruta.paradas.map((parada) => ({
-      poiId: parada.poiId,
-      orden: parada.orden,
-      duracionVisitaMin: parada.duracionVisitaMin,
-      nombre: parada.nombre,
-      categoriaSlug: parada.categoriaSlug,
-      costoPromedio: parada.costoPromedio,
-    })),
+    paradas: ruta.paradas.map((parada) => {
+      const punto = coordenadas[parada.poiId];
+      return {
+        poiId: parada.poiId,
+        orden: parada.orden,
+        duracionVisitaMin: parada.duracionVisitaMin,
+        nombre: parada.nombre,
+        categoriaSlug: parada.categoriaSlug,
+        costoPromedio: parada.costoPromedio,
+        polyline: parada.polyline ?? null,
+        ...(punto === undefined ? {} : { lat: punto.lat, lng: punto.lng }),
+      };
+    }),
   };
 }
 
@@ -187,25 +223,51 @@ export class RutasService implements ServicioRutas {
     return rutas.map(aResumen);
   }
 
-  async obtenerRuta(id: string): Promise<RutaVista | null> {
+  async obtenerRuta(
+    id: string,
+    opciones: { remoto?: boolean } = {},
+  ): Promise<RutaVista | null> {
     const local = await this.deps.rutaRepo.obtenerRuta(id);
-    if (local === null) {
-      // Una ruta recién derivada es un borrador propio que el pull de E-15 no
-      // publica. `GET /rutas/:id` la devuelve para el dueño autenticado.
-      return this.obtenerRutaRemota(id);
+    const base =
+      local === null ? null : await this.aVistaLocal(local);
+
+    if (opciones.remoto === true) {
+      const remota = await this.obtenerRutaRemota(id);
+      if (remota !== null) {
+        return remota;
+      }
     }
+
+    if (base !== null) {
+      return base;
+    }
+    // Una ruta recién derivada es un borrador propio que el pull de E-15 no
+    // publica. `GET /rutas/:id` la devuelve para el dueño autenticado.
+    return this.obtenerRutaRemota(id);
+  }
+
+  private async aVistaLocal(
+    local: import('@/core/db/repositorios').RutaLocalConParadas,
+  ): Promise<RutaVista> {
+    const pois = await this.deps.poiRepo.obtenerPoisActivos();
+    const coordenadas = coordenadasDe(pois);
     return {
       ...aResumen(local.ruta),
-      paradas: local.paradas.map(aParadaVista),
+      paradas: local.paradas.map((parada) =>
+        aParadaVista(parada, coordenadas),
+      ),
     };
   }
 
   private async obtenerRutaRemota(id: string): Promise<RutaVista | null> {
     try {
-      const remota = await this.deps.cliente.get<RutaContrato>(
-        `/rutas/${encodeURIComponent(id)}`,
-      );
-      return aVistaDesdeContrato(remota);
+      const [remota, pois] = await Promise.all([
+        this.deps.cliente.get<RutaContrato>(
+          `/rutas/${encodeURIComponent(id)}`,
+        ),
+        this.deps.poiRepo.obtenerPoisActivos(),
+      ]);
+      return aVistaDesdeContrato(remota, coordenadasDe(pois));
     } catch {
       // Sin red, 401 o 404: la pantalla muestra «no encontrada»/sin conexión.
       return null;
@@ -278,9 +340,12 @@ export class RutasService implements ServicioRutas {
       throw new ErrorRutaNoEncontrada();
     }
 
+    const coordenadas = coordenadasDe(pois);
     const ruta: RutaVista = {
       ...aResumen(local.ruta),
-      paradas: local.paradas.map(aParadaVista),
+      paradas: local.paradas.map((parada) =>
+        aParadaVista(parada, coordenadas),
+      ),
     };
     const propuesta = generarDesdeRuta({
       ruta,

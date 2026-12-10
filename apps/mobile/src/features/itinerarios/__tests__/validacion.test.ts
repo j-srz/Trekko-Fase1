@@ -32,7 +32,7 @@ describe('validación de itinerarios (FRONT-06)', () => {
       presupuestoMxn: 1500.5,
       intereses: ['atractivo'],
       ambiente: 'combinado',
-      medioTransporte: 'auto',
+      modoTransporte: 'auto',
       incluirHospedaje: false,
       permitirDividirDias: false,
       horaInicio: '09:00',

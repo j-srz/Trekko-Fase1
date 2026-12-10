@@ -9,11 +9,18 @@ import { Banner, Boton, Icono } from '@/shared/ui';
 import {
   etiquetaDuracion,
   etiquetaTotal,
+  etiquetaModo,
   formatearDuracion,
   formatearMxn,
+  modoDeParametros,
   textoAvisoLocal,
   textoDia,
+  textoDistanciaTotal,
 } from '../formato';
+import {
+  construirSegmentos,
+  type CoordenadaPoi,
+} from '../services/polyline';
 import {
   claveDia,
   claveParada,
@@ -27,6 +34,7 @@ import {
 import { AlertasItinerario } from './AlertasItinerario';
 import { DesgloseCosto } from './DesgloseCosto';
 import { ParadaItem } from './ParadaItem';
+import { TrazadoMapa } from './TrazadoMapa';
 
 type Props = {
   propuesta: ItinerarioPropuesta;
@@ -34,6 +42,8 @@ type Props = {
   candidatos?: number;
   /** POIs descartados por falta de datos (generación local). */
   omitidos?: number;
+  /** Coordenadas locales por POI para el trazo recto sin polyline. */
+  coordenadas?: Readonly<Record<string, CoordenadaPoi>>;
   onGuardar?: () => void;
   guardando?: boolean;
   guardado?: boolean;
@@ -50,6 +60,7 @@ export function ResultadoItinerario({
   propuesta,
   candidatos = 0,
   omitidos = 0,
+  coordenadas,
   onGuardar,
   guardando = false,
   guardado = false,
@@ -69,6 +80,21 @@ export function ResultadoItinerario({
   const hayTraslados = propuesta.dias.some((dia) =>
     dia.paradas.some((parada) => parada.traslado !== null),
   );
+  const modo = etiquetaModo(modoDeParametros(propuesta.parametros));
+  const distanciaM = propuesta.distanciaTotalM;
+  const segmentos = propuesta.dias.flatMap((dia) =>
+    construirSegmentos(
+      dia.paradas.map((parada) => ({
+        poiId: parada.poiId,
+        polyline: parada.traslado?.polyline,
+      })),
+      coordenadas ?? {},
+    ),
+  );
+  const etiquetaDistanciaTotal =
+    distanciaM === undefined
+      ? null
+      : `${t('itinerarios.resultado.distancia')}: ${textoDistanciaTotal(distanciaM)}`;
 
   return (
     <View
@@ -119,6 +145,32 @@ export function ResultadoItinerario({
         </View>
 
         <View accessible style={estilos.bloqueResumen}>
+          <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={20} />
+          <Text allowFontScaling style={estilos.etiqueta}>
+            {t('itinerarios.resultado.modo')}
+          </Text>
+          <Text allowFontScaling style={estilos.valor} testID={TESTID.resultadoModo}>
+            {modo}
+          </Text>
+        </View>
+
+        {distanciaM !== undefined && distanciaM > 0 ? (
+          <View
+            accessible
+            accessibilityLabel={etiquetaDistanciaTotal ?? undefined}
+            style={estilos.bloqueResumen}
+          >
+            <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={20} />
+            <Text allowFontScaling style={estilos.etiqueta}>
+              {t('itinerarios.resultado.distancia')}
+            </Text>
+            <Text allowFontScaling style={estilos.valor} testID={TESTID.resultadoDistancia}>
+              {textoDistanciaTotal(distanciaM)}
+            </Text>
+          </View>
+        ) : null}
+
+        <View accessible style={estilos.bloqueResumen}>
           <Text allowFontScaling style={estilos.valor}>
             {String(propuesta.dias.length)}
           </Text>
@@ -141,6 +193,19 @@ export function ResultadoItinerario({
         <Text allowFontScaling style={estilos.ayuda}>
           {t('itinerarios.resultado.estimacionTraslados')}
         </Text>
+      ) : null}
+
+      {segmentos.length > 0 ? (
+        <View style={estilos.mapa}>
+          <Text
+            accessibilityRole={ROLES.encabezado}
+            allowFontScaling
+            style={estilos.diaTitulo}
+          >
+            {t('itinerarios.resultado.mapa')}
+          </Text>
+          <TrazadoMapa segmentos={segmentos} testID={TESTID.resultadoMapa} />
+        </View>
       ) : null}
 
       <View style={estilos.presupuesto}>
@@ -301,6 +366,9 @@ const estilos = StyleSheet.create({
     color: colores.textoSecundario,
   },
   dia: {
+    gap: espacio.sm,
+  },
+  mapa: {
     gap: espacio.sm,
   },
   /** Contenedor del timeline del día, con línea guía verde continua. */

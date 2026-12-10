@@ -22,6 +22,10 @@ jest.mock('@/core/conectividad/use-conectividad', () => ({
   useConectividad: () => ({ conectado: true }),
 }));
 
+jest.mock('@/features/mapa/components/MapaPois', () => ({
+  mapaNativoDisponible: () => true,
+}));
+
 let mockEstadoRuta: {
   ruta: RutaVista | null;
   cargando: boolean;
@@ -59,6 +63,19 @@ const RUTA: RutaVista = {
       nombre: 'Presa',
       categoriaSlug: 'atractivo',
       costoPromedio: 100,
+      lat: 21.88,
+      lng: -102.3,
+    },
+    {
+      poiId: 'poi-2',
+      orden: 2,
+      duracionVisitaMin: 45,
+      nombre: 'Mirador',
+      categoriaSlug: 'atractivo',
+      costoPromedio: 50,
+      lat: 21.9,
+      lng: -102.3,
+      polyline: '??AC@B',
     },
   ],
 };
@@ -97,6 +114,11 @@ describe('detalle de ruta', () => {
     expect(screen.getByText('Un recorrido entre lugares del municipio.')).toBeOnTheScreen();
     expect(screen.getByText('Presa')).toBeOnTheScreen();
     expect(screen.getByTestId(TESTID.rutaFecha)).toBeOnTheScreen();
+    expect(screen.getByTestId(TESTID.rutaTrazado)).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(`${TESTID.rutaTrazado}-segmento-0`).props
+        .accessibilityLabel,
+    ).toContain('"latitude":0.000001');
     expect(screen.getByTestId(TESTID.rutaGuardar)).toBeOnTheScreen();
     expect(screen.getByTestId(TESTID.rutaIniciar)).toBeOnTheScreen();
     expect(screen.getAllByText('Trekko Originals').length).toBeGreaterThan(0);

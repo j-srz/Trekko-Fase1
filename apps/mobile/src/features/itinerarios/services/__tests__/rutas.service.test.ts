@@ -269,7 +269,50 @@ describe('RutasService (FRONT-06)', () => {
     expect(ruta?.titulo).toBe('Ruta Originals');
     expect(ruta?.paradas).toHaveLength(2);
     expect(ruta?.paradas[0]?.nombre).toBe('Plaza');
+    expect(ruta?.paradas[0]?.lat).toBeCloseTo(21.88);
     expect(ruta?.autor.nombre).toBe('Trekko');
+  });
+
+  it('con remoto=true adjunta la polyline de GET /rutas/:id sobre la copia local', async () => {
+    const { deps, cliente } = crearDeps();
+    cliente.get.mockResolvedValueOnce({
+      id: 'ruta-1',
+      tipo: 'original',
+      estado: 'publicada',
+      titulo: 'Ruta Originals',
+      municipioId: 1,
+      autor: { id: 'sistema', nombre: 'Trekko' },
+      costoEstimado: 100,
+      duracionMin: 150,
+      usos: 7,
+      paradas: [
+        {
+          poiId: 'poi-1',
+          orden: 1,
+          duracionVisitaMin: 60,
+          nombre: 'Plaza',
+          categoriaSlug: 'atractivo',
+          costoPromedio: 0,
+          polyline: null,
+        },
+        {
+          poiId: 'poi-2',
+          orden: 2,
+          duracionVisitaMin: 90,
+          nombre: 'Mirador',
+          categoriaSlug: 'atractivo',
+          costoPromedio: 50,
+          polyline: '??AC@B',
+        },
+      ],
+    });
+    const servicio = new RutasService(deps);
+
+    const ruta = await servicio.obtenerRuta('ruta-1', { remoto: true });
+
+    expect(cliente.get).toHaveBeenCalledWith('/rutas/ruta-1');
+    expect(ruta?.paradas[1]?.polyline).toBe('??AC@B');
+    expect(ruta?.paradas[1]?.lat).toBeCloseTo(21.9);
   });
 
   it('sin copia local consulta GET /rutas/:id para una ruta derivada propia', async () => {

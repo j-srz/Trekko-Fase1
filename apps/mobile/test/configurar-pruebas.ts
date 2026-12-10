@@ -99,10 +99,25 @@ jest.mock('react-native-maps', () => {
     );
   };
 
+  /**
+   * Polyline (Ola 3): conserva `coordinates` serializadas en la etiqueta para
+   * que las pruebas verifiquen el trazo real o la línea recta de respaldo.
+   */
+  const LineaFalsa = function LineaFalsa(props: {
+    testID?: string;
+    coordinates?: unknown;
+  }) {
+    return React.createElement(View, {
+      accessibilityLabel: `polyline:${JSON.stringify(props.coordinates ?? [])}`,
+      testID: props.testID,
+    });
+  };
+
   return {
     __esModule: true,
     default: MapaFalso,
     Marker: MarcadorFalso,
+    Polyline: LineaFalsa,
     PROVIDER_DEFAULT: undefined,
     PROVIDER_GOOGLE: 'google',
   };

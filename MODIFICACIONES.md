@@ -2085,3 +2085,38 @@ Implementar el bloque OLA-3-B3 del alcance núcleo/API: el generador debe leer `
 - No se tocó el worker de traslados ni la migración de B2. No se ejecutó `seed:dev`.
 - `trekko_dev` se migró forward con respaldo en `%TEMP%\trekko_dev_pre_ola3b3.dump`; conteos intactos (8 usuarios, 10 POIs, 10 fichas, 2 rutas, 29 media, 270 traslados).
 - La prueba de paridad móvil (`apps/mobile/.../generador-local.test.ts`) queda para el subagente móvil: el fixture cambió de cifras por diseño.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B3 (móvil): modo de transporte, tiempos/distancia, trazo y offline.**
+
+## Qué se agregó o cambió
+- **Formulario**: chips de `auto`/`caminando`/`bicicleta` (adiós a `auto/publico/a_pie`), `modoTransporte` en `ValoresFormulario` y en `POST /itinerarios/generar`; resumen y ayudas por modo.
+- **Compatibilidad legacy**: `modoDeParametros` lee `medioTransporte` en itinerarios viejos (`a_pie → caminando`, `publico` se conserva como etiqueta heredada).
+- **Resultado y detalle**: bloque de modo y `distanciaTotalM` (km con un decimal); cada parada muestra `m` (o `km` legacy), minutos, costo e insignia «Estimado» cuando `estimado=true`.
+- **Trazos**: nuevo `TrazadoMapa` con `Polyline` de `react-native-maps`; usa la polyline real o la línea recta entre paradas. El detalle de itinerario resuelve coordenadas de la caché local sin red; el detalle de ruta pide `GET /rutas/:id` solo con conexión y cae a la copia local sin ella.
+- **Polyline**: decodificador puro precisión 6 en `apps/mobile/src/features/itinerarios/services/polyline.ts` (vector real de Valhalla y vector manual).
+- **Offline**: `generarLocal` pasa `modoTransporte` al núcleo (respaldo sin matriz, `estimado=true`, velocidades 4.5/15 km/h); `generarDesdeRuta` usa `factorSinuosidad ?? factorRuta ?? 1.35` y añade `distanciaTotalM`, `m` y `estimado`.
+- **Pruebas**: formulario, resultado/detalle, línea recta de respaldo, polyline, itinerario offline con red caída, paridad con el fixture nuevo y copia de ruta con `m/estimado/distancia`.
+- **Documentación**: decisiones OLA3B3-M01…M07 en `docs/DECISIONES.md`.
+
+## Motivo
+Cerrar la parte móvil de Ola 3: elegir modo de transporte, mostrar tiempos/distancia reales o estimados y dibujar el recorrido guardado sin red, sin migrar WatermelonDB ni agregar endpoints.
+
+## Archivos afectados
+- `apps/mobile/src/features/itinerarios/{types,formato,validacion}.ts`
+- `apps/mobile/src/features/itinerarios/components/{FormularioItinerario,ResultadoItinerario,ParadaItem,TrazadoMapa}.tsx`
+- `apps/mobile/src/features/itinerarios/services/{generador-local.service,itinerarios.service,rutas.service,polyline}.ts`
+- `apps/mobile/src/features/itinerarios/hooks/{useRutas,useTrazadoItinerario}.ts`
+- `apps/mobile/app/itinerario/[id].tsx`, `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/test/configurar-pruebas.ts` (doble de `Polyline`)
+- Pruebas en `apps/mobile/src/features/itinerarios/**/__tests__/**`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- Sin migración WatermelonDB: los campos nuevos viven en `propuesta_json`; `VERSION_ESQUEMA` sigue en 3.
+- No se tocó la API, migraciones, admin ni `trekko_dev`. No se ejecutó `seed:dev`.
+- Pendiente de contrato: comparativa con ambos modos (ver OLA3B3-M06); pendiente de device: a11y, mapa real y APK nueva.
+

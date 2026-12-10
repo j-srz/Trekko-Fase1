@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,6 +11,8 @@ import {
   formatearMxn,
 } from '@/features/itinerarios/formato';
 import { useRuta } from '@/features/itinerarios/hooks/useRutas';
+import { construirSegmentos } from '@/features/itinerarios/services/polyline';
+import { TrazadoMapa } from '@/features/itinerarios/components/TrazadoMapa';
 import {
   claveParadaRuta,
   ICONOS,
@@ -19,7 +21,6 @@ import {
   TIPO_BANNER,
   VARIANTE,
 } from '@/features/itinerarios/types';
-import { TONO_SIN_FOTO } from '@/features/catalogo/types';
 import { esFechaCalendario, fechaLocalHoy } from '@/features/itinerarios/validacion';
 import {
   Banner,
@@ -72,6 +73,20 @@ export default function PantallaRuta() {
     });
   const [fecha, setFecha] = useState(fechaLocalHoy());
   const [errorFecha, setErrorFecha] = useState<string | undefined>(undefined);
+  const segmentos = useMemo(
+    () =>
+      ruta === null
+        ? []
+        : construirSegmentos(
+            ruta.paradas.map((parada) => ({
+              poiId: parada.poiId,
+              polyline: parada.polyline,
+              lat: parada.lat,
+              lng: parada.lng,
+            })),
+          ),
+    [ruta],
+  );
 
   const onUsar = async () => {
     const hoy = fechaLocalHoy();
@@ -355,14 +370,7 @@ export default function PantallaRuta() {
             >
               {t('itinerarios.rutas.mapaTitulo')}
             </Text>
-            {/* TODO: Conectar con DeepSeek - coordenadas por parada para trazar el recorrido. */}
-            <SinFoto
-              alto={210}
-              etiqueta={t('itinerarios.rutas.mapaProximamente')}
-              icono={ICONOS.ruta}
-              redondeado={radio.tarjeta}
-              tono={TONO_SIN_FOTO}
-            />
+            <TrazadoMapa segmentos={segmentos} testID={TESTID.rutaTrazado} />
           </Tarjeta>
 
           {conectado === false ? (

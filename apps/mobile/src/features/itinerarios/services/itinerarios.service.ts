@@ -103,6 +103,10 @@ export interface ServicioItinerarios {
   eliminarItinerario(id: string, conectado: boolean | null): Promise<void>;
   obtenerMunicipios(): Promise<MunicipioPublico[]>;
   obtenerCategorias(): Promise<CategoriaPublica[]>;
+  /** Coordenadas de la caché local para dibujar el trazo sin red. */
+  coordenadasPois(
+    ids: readonly string[],
+  ): Promise<Record<string, { lat: number; lng: number }>>;
   sincronizar(): Promise<void>;
   ultimaSincronizacion(): Promise<string | null>;
 }
@@ -264,6 +268,36 @@ export class ItinerariosService implements ServicioItinerarios {
 
   async obtenerCategorias(): Promise<CategoriaPublica[]> {
     return this.deps.catalogoRepo.obtenerCategorias();
+  }
+
+  /**
+   * Coordenadas locales de los POIs del itinerario. Solo lee WatermelonDB: el
+   * detalle de un itinerario guardado se dibuja sin red (OLA-3-B3 móvil).
+   */
+  async coordenadasPois(
+    ids: readonly string[],
+  ): Promise<Record<string, { lat: number; lng: number }>> {
+    if (ids.length === 0) {
+      return {};
+    }
+    const buscados = new Set(ids);
+    const pois = await this.deps.poiRepo.obtenerPoisActivos();
+    const coordenadas: Record<string, { lat: number; lng: number }> = {};
+    for (const poi of pois) {
+      if (!buscados.has(poi.id)) {
+        continue;
+      }
+      if (
+        Number.isFinite(poi.ubicacionLat) &&
+        Number.isFinite(poi.ubicacionLng)
+      ) {
+        coordenadas[poi.id] = {
+          lat: poi.ubicacionLat,
+          lng: poi.ubicacionLng,
+        };
+      }
+    }
+    return coordenadas;
   }
 
   async sincronizar(): Promise<void> {

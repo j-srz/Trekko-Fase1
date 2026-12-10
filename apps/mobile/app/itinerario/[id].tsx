@@ -8,6 +8,7 @@ import { colores, espacio, tipografia } from '@/core/theme/tokens';
 import { ResultadoItinerario } from '@/features/itinerarios/components/ResultadoItinerario';
 import { etiquetaSync, textoMotivo, tituloItinerario } from '@/features/itinerarios/formato';
 import { useItinerarioDetalle } from '@/features/itinerarios/hooks/useItinerarios';
+import { useTrazadoItinerario } from '@/features/itinerarios/hooks/useTrazadoItinerario';
 import {
   TESTID,
   TIPO_BANNER,
@@ -24,6 +25,7 @@ export default function PantallaItinerarioDetalle() {
   const itinerarioId = id ?? '';
   const { itinerario, cargando, error, eliminando, eliminar, recargar } =
     useItinerarioDetalle({ id: itinerarioId, conectado });
+  const coordenadas = useTrazadoItinerario(itinerario);
 
   const confirmarEliminar = () => {
     if (itinerario === null) {
@@ -107,6 +109,7 @@ export default function PantallaItinerarioDetalle() {
           </View>
 
           <ResultadoItinerario
+            coordenadas={coordenadas}
             propuesta={itinerario.propuesta}
             soloLectura
           />

@@ -9,7 +9,7 @@ import type {
   DesgloseCostos,
   AmbienteItinerario,
   ItinerarioPropuesta,
-  MedioTransporteItinerario,
+  ModoTransporteItinerario,
   MunicipioPublico,
   ParametrosItinerario,
 } from '@trekko/contracts';
@@ -36,7 +36,8 @@ export interface ValoresFormulario {
   presupuestoMxn: string;
   intereses: string[];
   ambiente: AmbienteItinerario;
-  medioTransporte: MedioTransporteItinerario;
+  /** Modo de Ola 3 (auto, caminando o bicicleta). */
+  modoTransporte: ModoTransporteItinerario;
   incluirHospedaje: boolean;
   permitirDividirDias: boolean;
 }
@@ -65,10 +66,10 @@ export const AMBIENTE = {
   bajoTecho: 'bajo_techo',
 } as const;
 
-export const MEDIO_TRANSPORTE = {
+export const MODO_TRANSPORTE = {
   auto: 'auto',
-  publico: 'publico',
-  aPie: 'a_pie',
+  caminando: 'caminando',
+  bicicleta: 'bicicleta',
 } as const;
 
 /** Campos que se revisan en cada paso, para mostrar sus errores en el resumen. */
@@ -94,6 +95,11 @@ export interface ParadaRutaVista {
   nombre: string;
   categoriaSlug: string;
   costoPromedio: number;
+  /** Coordenadas de la caché local, para el trazo recto sin polyline. */
+  lat?: number;
+  lng?: number;
+  /** Trazo real del par anterior; `null` en la primera o si falta. */
+  polyline?: string | null;
 }
 
 /** Alternativa real del catálogo local para un horario libre (Edición 03–04). */
@@ -193,6 +199,10 @@ export const TESTID = {
   resultado: 'itinerario-resultado',
   resultadoTotal: 'itinerario-resultado-total',
   resultadoDuracion: 'itinerario-resultado-duracion',
+  resultadoModo: 'itinerario-resultado-modo',
+  resultadoDistancia: 'itinerario-resultado-distancia',
+  resultadoMapa: 'itinerario-resultado-mapa',
+  rutaTrazado: 'ruta-trazado',
   guardar: 'itinerario-guardar',
   editar: 'itinerario-editar',
   avisoLocal: 'itinerario-aviso-local',
@@ -221,6 +231,21 @@ export const TESTID = {
 
 export function testIdCategoria(slug: string): string {
   return `itinerario-interes-${slug}`;
+}
+
+/** Chip del modo de transporte (Ola 3). */
+export function testIdModo(modo: string): string {
+  return `itinerario-modo-${modo}`;
+}
+
+/** Insignia «Estimado» de una parada (Ola 3). */
+export function testIdEstimado(dia: number, poiId: string): string {
+  return `itinerario-parada-estimado-${dia}-${poiId}`;
+}
+
+/** Segmento de trazo dibujado en el mapa (Ola 3). */
+export function testIdTrazadoSegmento(prefijo: string, indice: number): string {
+  return `${prefijo}-segmento-${indice}`;
 }
 
 export function testIdSugerencia(tipo: string): string {
