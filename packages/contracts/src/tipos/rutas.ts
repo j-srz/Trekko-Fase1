@@ -66,3 +66,21 @@ export interface CopiarRutaPeticion {
   horaInicio?: string;
   titulo?: string;
 }
+
+/** POST /rutas/:id/derivar (E-53). */
+export interface DerivarRutaPeticion {
+  /** Título de la ruta nueva; si falta se conserva el de la original. */
+  titulo?: string;
+}
+
+/** Parada de una ruta derivada (misma forma que E-16). */
+export interface RutaDerivada {
+  id: string;
+  rutaOrigenId: string;
+  /** `version` de la ruta original + 1. */
+  version: number;
+  esDerivada: boolean;
+  atribucion: string;
+  titulo: string;
+  paradas: ParadaRutaPeticion[];
+}

@@ -138,3 +138,16 @@ Al terminar entrega el reporte del §12 de la guía: rama, commits, migración, 
 - Ola 4: convergencia y limpieza.
 
 Los requisitos de diseño nuevos se posponen hasta cerrar las olas, como acordamos.
+
+---
+
+## 8. Addendum del coordinador (2026-12-09)
+
+Precisiones operativas para toda la ola:
+
+- **APK:** la vigente es de Ola 0. Quedará incompatible cuando el esquema migre a `ficha` (B2); no hay validación en device hasta que exista un build nuevo contra el API nuevo. No usar device/EAS como criterio de cierre de B1–B4.
+- **`trekko_test`:** es el único destino para `up → down → up`. Ahí se revierte y reaplica sin restricción.
+- **`trekko_dev`:** las migraciones aditivas (p. ej. `PrestadorContacto` de B1) pueden aplicarse hacia adelante. La migración a `ficha` (B2) **solo** se aplica a `trekko_dev` cuando el API nuevo (B5) esté listo, porque el API viejo puede romperse. Nunca se hace `down` en `trekko_dev`.
+- **Piloto:** no borrar 6 perfiles, 5 destinos, 6 categorías, 10 POIs ni 2 rutas.
+- **Ola 1:** sigue en 🟨. Faltan 30 POIs reales con contacto autorizado y la validación en device; no marcarla cerrada.
+- **Paralelismo:** nunca dos subagentes en el mismo worktree. Los bloques van en secuencia sobre `step/OLA-2`; si se paraleliza, usar worktrees y ramas separadas (`step/OLA-2-Bn`) y fusionar en `step/OLA-2`.

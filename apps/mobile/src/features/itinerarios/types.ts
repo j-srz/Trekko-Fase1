@@ -211,6 +211,8 @@ export const TESTID = {
   rutaTarjeta: 'itinerarios-ruta',
   rutaDetalle: 'ruta-detalle',
   rutaUsar: 'ruta-usar',
+  rutaDerivar: 'ruta-derivar',
+  rutaAtribucion: 'ruta-atribucion',
   rutaGuardar: 'ruta-guardar',
   rutaIniciar: 'ruta-iniciar',
   rutaFecha: 'ruta-fecha',

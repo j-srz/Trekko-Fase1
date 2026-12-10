@@ -271,4 +271,65 @@ describe('RutasService (FRONT-06)', () => {
     expect(ruta?.paradas[0]?.nombre).toBe('Plaza');
     expect(ruta?.autor.nombre).toBe('Trekko');
   });
+
+  it('sin copia local consulta GET /rutas/:id para una ruta derivada propia', async () => {
+    const { deps, cliente } = crearDeps();
+    (deps.rutaRepo as FakeRutaRepo).rutas = [];
+    cliente.get.mockResolvedValueOnce({
+      id: 'ruta-nueva',
+      tipo: 'comunitaria',
+      estado: 'borrador',
+      titulo: 'Copia propia',
+      descripcion: 'Derivada',
+      municipioId: 1,
+      autor: { id: 'usuario-1', nombre: 'Ana' },
+      costoEstimado: 50,
+      duracionMin: 60,
+      usos: 0,
+      paradas: [
+        {
+          poiId: 'poi-1',
+          orden: 1,
+          duracionVisitaMin: 60,
+          nombre: 'Plaza',
+          categoriaSlug: 'atractivo',
+          costoPromedio: 0,
+        },
+      ],
+    });
+    const servicio = new RutasService(deps);
+
+    const ruta = await servicio.obtenerRuta('ruta-nueva');
+
+    expect(cliente.get).toHaveBeenCalledWith('/rutas/ruta-nueva');
+    expect(ruta).toMatchObject({
+      id: 'ruta-nueva',
+      titulo: 'Copia propia',
+      estado: 'borrador',
+      tipo: 'comunitaria',
+    });
+    expect(ruta?.paradas).toHaveLength(1);
+  });
+
+  it('deriva una ruta con POST /rutas/:id/derivar', async () => {
+    const { deps, cliente } = crearDeps();
+    (cliente.post as jest.Mock).mockResolvedValueOnce({
+      id: 'ruta-nueva',
+      rutaOrigenId: 'ruta-1',
+      version: 2,
+      esDerivada: true,
+      atribucion: 'Basada en la ruta',
+      titulo: 'Copia',
+      paradas: [],
+    });
+    const servicio = new RutasService(deps);
+
+    const derivada = await servicio.derivarRuta('ruta-1', 'Copia');
+
+    expect(cliente.post).toHaveBeenCalledWith('/rutas/ruta-1/derivar', {
+      titulo: 'Copia',
+    });
+    expect(derivada.id).toBe('ruta-nueva');
+    expect(derivada.atribucion).toBe('Basada en la ruta');
+  });
 });

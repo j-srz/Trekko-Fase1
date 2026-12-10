@@ -58,6 +58,11 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   scheme: 'trekko',
+  /**
+   * App nativa de Fase 1: no hay soporte web (`react-native-web` no está
+   * instalado). Declararlo evita que `expo export` intente empaquetar web.
+   */
+  platforms: ['android', 'ios'],
   // Fase 1: tema claro único (decisión F0101-03).
   userInterfaceStyle: 'light',
   ios: {

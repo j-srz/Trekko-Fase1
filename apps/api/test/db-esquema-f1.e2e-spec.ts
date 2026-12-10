@@ -1,4 +1,7 @@
 import { dataSource } from '../src/database/data-source';
+import { FichaYLugar1796880177477 } from '../src/database/migrations/1796880177477-FichaYLugar';
+import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
+import { ReputacionYAportes1796882000000 } from '../src/database/migrations/1796882000000-ReputacionYAportes';
 
 /**
  * DB-02 — esquema de Fase 1 (usuarios, catálogo, negocios y POIs).
@@ -473,6 +476,444 @@ describe('DB-02 — usuarios, catálogo, negocios y POIs', () => {
       'idx_poi_ubicacion_geog',
     );
   });
+
+describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
+  let poiId = '';
+  let rutaId = '';
+  let itinerarioId = '';
+
+  beforeAll(async () => {
+    const pois = await dataSource.query<Array<{ id: string }>>(
+      `
+        INSERT INTO poi (
+          nombre, descripcion, categoria_id, municipio_id, ubicacion,
+          costo_promedio, duracion_visita_min, telefono, whatsapp, sitio_web,
+          contacto, calificacion_promedio, num_resenas, puntuacion_visible,
+          es_ejemplo, activo
+        )
+        VALUES (
+          $1, $2, $3, $4,
+          ST_SetSRID(ST_MakePoint(-102.701, 21.801), 4326),
+          125.50, 45, '+524491112233', '+524494445566', 'https://ejemplo.mx/b2',
+          '{"instagram":"@trekko_b2"}'::jsonb, 4.25, 3, 4.10, true, true
+        )
+        RETURNING id
+      `,
+      [
+        `[OLA2B2-${SUFIJO}] POI principal`,
+        'POI de prueba de ficha y lugar.',
+        categoriaId,
+        municipioId,
+      ],
+    );
+    poiId = pois[0]?.id ?? '';
+
+    await dataSource.query(
+      `INSERT INTO media (poi_id, url, orden, es_portada)
+       VALUES ($1, 'https://ejemplo.mx/b2-portada.jpg', 0, true)`,
+      [poiId],
+    );
+
+    const rutas = await dataSource.query<Array<{ id: string }>>(
+      `
+        INSERT INTO ruta (
+          autor_id, tipo, estado, titulo, municipio_id, costo_estimado,
+          duracion_min, publicada_en
+        )
+        VALUES ($1, 'comunitaria', 'publicada', $2, $3, 100, 60, now())
+        RETURNING id
+      `,
+      [usuarioId, `[OLA2B2-${SUFIJO}] Ruta`, municipioId],
+    );
+    rutaId = rutas[0]?.id ?? '';
+    await dataSource.query(
+      `INSERT INTO ruta_poi (ruta_id, poi_id, orden, duracion_visita_min)
+       VALUES ($1, $2, 1, 30)`,
+      [rutaId, poiId],
+    );
+
+    const itinerarios = await dataSource.query<Array<{ id: string }>>(
+      `
+        INSERT INTO itinerario (
+          usuario_id, titulo, municipio_id, fecha_viaje, presupuesto_mxn,
+          duracion_solicitada_min, parametros, costo_total, duracion_total_min,
+          desglose
+        )
+        VALUES ($1, $2, $3, '2026-12-10', 500, 240, '{}'::jsonb, 400, 200, '{}'::jsonb)
+        RETURNING id
+      `,
+      [usuarioId, `[OLA2B2-${SUFIJO}] Itinerario`, municipioId],
+    );
+    itinerarioId = itinerarios[0]?.id ?? '';
+    await dataSource.query(
+      `
+        INSERT INTO itinerario_parada (
+          itinerario_id, dia, orden, poi_id, hora_llegada, duracion_visita_min, costo
+        )
+        VALUES ($1, 1, 1, $2, '09:00', 45, 0)
+      `,
+      [itinerarioId, poiId],
+    );
+  });
+
+  it('asigna a cada POI su ficha con el mismo UUID y tipo lugar', async () => {
+    const sinFicha = await dataSource.query<Array<{ total: number }>>(
+      `
+        SELECT count(*)::int AS total
+        FROM poi p
+        LEFT JOIN ficha f ON f.id = p.id
+        WHERE f.id IS NULL
+          OR f.tipo <> 'lugar'
+          OR p.ficha_id <> p.id
+      `,
+    );
+    expect(sinFicha[0]?.total).toBe(0);
+
+    const fichas = await dataSource.query<
+      Array<Record<string, unknown>>
+    >(
+      `
+        SELECT
+          id, tipo, nombre, descripcion, categoria_id, destino_id,
+          precio_min::text AS precio_min,
+          precio_max::text AS precio_max,
+          costo_estimado::text AS costo_estimado,
+          duracion_visita_min, telefono, whatsapp, sitio_web, instagram,
+          calificacion::text AS calificacion,
+          calificacion_ponderada::text AS calificacion_ponderada,
+          num_resenas, estado, es_ejemplo, eliminado_en
+        FROM ficha
+        WHERE id = $1::uuid
+      `,
+      [poiId],
+    );
+
+    expect(fichas).toHaveLength(1);
+    expect(fichas[0]).toMatchObject({
+      id: poiId,
+      tipo: 'lugar',
+      nombre: `[OLA2B2-${SUFIJO}] POI principal`,
+      descripcion: 'POI de prueba de ficha y lugar.',
+      categoria_id: categoriaId,
+      precio_min: '125.50',
+      precio_max: '125.50',
+      costo_estimado: '125.50',
+      duracion_visita_min: 45,
+      telefono: '+524491112233',
+      whatsapp: '+524494445566',
+      sitio_web: 'https://ejemplo.mx/b2',
+      instagram: '@trekko_b2',
+      calificacion: '4.25',
+      calificacion_ponderada: '4.10',
+      num_resenas: 3,
+      estado: 'publicado',
+      es_ejemplo: true,
+      eliminado_en: null,
+    });
+  });
+
+  it('liga media, ruta_poi e itinerario_parada a ficha sin romper escrituras actuales', async () => {
+    const llaves = await dataSource.query<Array<{ conname: string }>>(
+      `
+        SELECT conname
+        FROM pg_constraint
+        WHERE conname = ANY($1::text[])
+      `,
+      [
+        [
+          'fk_poi_ficha',
+          'fk_media_ficha',
+          'fk_ruta_poi_ficha',
+          'fk_itinerario_parada_ficha',
+        ],
+      ],
+    );
+    expect(llaves).toHaveLength(4);
+
+    // Las filas creadas después de la migración no reciben `ficha_id` todavía:
+    // el backfill solo cubre lo existente y los repositorios se adaptan en B5.
+    const columnas = await dataSource.query<
+      Array<{ table_name: string; is_nullable: string }>
+    >(
+      `
+        SELECT table_name, is_nullable
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND column_name = 'ficha_id'
+          AND table_name IN ('media', 'ruta_poi', 'itinerario_parada')
+        ORDER BY table_name
+      `,
+    );
+    expect(columnas).toEqual([
+      { table_name: 'itinerario_parada', is_nullable: 'YES' },
+      { table_name: 'media', is_nullable: 'YES' },
+      { table_name: 'ruta_poi', is_nullable: 'YES' },
+    ]);
+
+    const nuevas = await dataSource.query<
+      Array<{ media: string | null; ruta: string | null; parada: string | null }>
+    >(
+      `
+        SELECT
+          (SELECT ficha_id FROM media WHERE poi_id = $1::uuid) AS media,
+          (SELECT ficha_id FROM ruta_poi WHERE poi_id = $1::uuid) AS ruta,
+          (SELECT ficha_id FROM itinerario_parada WHERE poi_id = $1::uuid) AS parada
+      `,
+      [poiId],
+    );
+    expect(nuevas[0]).toEqual({ media: null, ruta: null, parada: null });
+  });
+
+  it('v_poi_api devuelve la forma antigua y es de solo lectura', async () => {
+    const filas = await dataSource.query<Array<Record<string, unknown>>>(
+      `
+        SELECT
+          id, nombre, descripcion, categoria_id, municipio_id, activo,
+          es_ejemplo, telefono, destino_id, costo_promedio::text AS costo_promedio
+        FROM v_poi_api
+        WHERE id = $1::uuid
+      `,
+      [poiId],
+    );
+
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({
+      id: poiId,
+      nombre: `[OLA2B2-${SUFIJO}] POI principal`,
+      categoria_id: categoriaId,
+      municipio_id: municipioId,
+      activo: true,
+      es_ejemplo: true,
+      telefono: '+524491112233',
+      costo_promedio: '125.50',
+    });
+    expect(filas[0]?.destino_id).toBeGreaterThan(0);
+
+    const vistas = await dataSource.query<Array<{ is_updatable: string }>>(
+      `
+        SELECT is_updatable
+        FROM information_schema.views
+        WHERE table_schema = 'public' AND table_name = 'v_poi_api'
+      `,
+    );
+    expect(vistas).toEqual([{ is_updatable: 'NO' }]);
+
+    const error = await capturarError(() =>
+      dataSource.query(
+        "UPDATE v_poi_api SET nombre = 'no permitido' WHERE id = $1::uuid",
+        [poiId],
+      ),
+    );
+    expect(error.codigo).toBe('55000');
+  });
+
+  it('un INSERT/UPDATE/DELETE legacy mantiene la ficha sincronizada', async () => {
+    const creados = await dataSource.query<Array<{ id: string }>>(
+      `
+        INSERT INTO poi (nombre, categoria_id, municipio_id, ubicacion)
+        VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint(-102.702, 21.802), 4326))
+        RETURNING id
+      `,
+      [`[OLA2B2-${SUFIJO}] POI trigger`, categoriaId, municipioId],
+    );
+    const triggerId = creados[0]?.id ?? '';
+
+    const alta = await dataSource.query<
+      Array<{ id: string; tipo: string; nombre: string; estado: string }>
+    >('SELECT id, tipo, nombre, estado FROM ficha WHERE id = $1::uuid', [
+      triggerId,
+    ]);
+    expect(alta).toEqual([
+      {
+        id: triggerId,
+        tipo: 'lugar',
+        nombre: `[OLA2B2-${SUFIJO}] POI trigger`,
+        estado: 'publicado',
+      },
+    ]);
+
+    await dataSource.query(
+      `UPDATE poi SET nombre = $2, activo = false WHERE id = $1::uuid`,
+      [triggerId, `[OLA2B2-${SUFIJO}] POI oculto`],
+    );
+    const oculto = await dataSource.query<
+      Array<{ nombre: string; estado: string; eliminado: boolean }>
+    >(
+      `
+        SELECT nombre, estado, eliminado_en IS NOT NULL AS eliminado
+        FROM ficha
+        WHERE id = $1::uuid
+      `,
+      [triggerId],
+    );
+    expect(oculto).toEqual([
+      {
+        nombre: `[OLA2B2-${SUFIJO}] POI oculto`,
+        estado: 'oculto',
+        eliminado: true,
+      },
+    ]);
+
+    await dataSource.query('UPDATE poi SET activo = true WHERE id = $1::uuid', [
+      triggerId,
+    ]);
+    const visible = await dataSource.query<
+      Array<{ estado: string; eliminado: boolean }>
+    >(
+      `
+        SELECT estado, eliminado_en IS NOT NULL AS eliminado
+        FROM ficha
+        WHERE id = $1::uuid
+      `,
+      [triggerId],
+    );
+    expect(visible).toEqual([{ estado: 'publicado', eliminado: false }]);
+
+    await dataSource.query('DELETE FROM poi WHERE id = $1::uuid', [triggerId]);
+    const restantes = await dataSource.query<Array<{ total: number }>>(
+      'SELECT count(*)::int AS total FROM ficha WHERE id = $1::uuid',
+      [triggerId],
+    );
+    expect(restantes[0]?.total).toBe(0);
+  });
+
+  it('down y up de la migración son reversibles y reproducen el backfill', async () => {
+    const migracion = new FichaYLugar1796880177477();
+    // OLA-2-B3: `servicio`/`actividad`/`tarifa` y el trigger de ciclos dependen
+    // de `ficha` y `poi.lugar_padre_id`; se revierte B3 primero para probar el
+    // `down` de B2 de forma aislada.
+    const migracionB3 = new ServiciosActividadesTarifas1796881300000();
+    // OLA-2-B4: check-in, reseñas, favoritos, aportes y duración observada
+    // dependen de `ficha`; se revierte B4 antes de B2 y se reaplica al final.
+    const migracionB4 = new ReputacionYAportes1796882000000();
+    const queryRunner = dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      await migracionB4.down(queryRunner);
+      await migracionB3.down(queryRunner);
+      await migracion.down(queryRunner);
+
+      const objetos = await dataSource.query<
+        Array<{ ficha: string | null; vista: string | null }>
+      >(`
+        SELECT
+          to_regclass('public.ficha')::text AS ficha,
+          to_regclass('public.v_poi_api')::text AS vista
+      `);
+      expect(objetos[0]).toEqual({ ficha: null, vista: null });
+
+      const columnas = await dataSource.query<
+        Array<{ table_name: string; column_name: string }>
+      >(
+        `
+          SELECT table_name, column_name
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND (
+              (table_name = 'poi' AND column_name IN (
+                'ficha_id', 'lugar_padre_id', 'calle', 'num_exterior',
+                'num_interior', 'colonia', 'zona', 'localidad',
+                'codigo_postal', 'referencias', 'horario_confirmado',
+                'horario_nota'
+              ))
+              OR (table_name = 'ruta_poi' AND column_name = 'ficha_id')
+              OR (table_name = 'itinerario_parada' AND column_name = 'ficha_id')
+            )
+        `,
+      );
+      expect(columnas).toEqual([]);
+
+      // `poi` no pierde datos: la fila y la media siguen ahí.
+      const poiTrasDown = await dataSource.query<Array<{ nombre: string }>>(
+        'SELECT nombre FROM poi WHERE id = $1::uuid',
+        [poiId],
+      );
+      expect(poiTrasDown[0]?.nombre).toBe(`[OLA2B2-${SUFIJO}] POI principal`);
+      const mediaTrasDown = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM media WHERE poi_id = $1::uuid',
+        [poiId],
+      );
+      expect(mediaTrasDown[0]?.total).toBe(1);
+
+      // `media.ficha_id`, su CHECK y su índice son de Ola 1: el down solo quita
+      // la FK y deshace el backfill, sin eliminar la columna.
+      const columnaMedia = await dataSource.query<Array<{ column_name: string }>>(
+        `
+          SELECT column_name
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'media'
+            AND column_name = 'ficha_id'
+        `,
+      );
+      expect(columnaMedia).toHaveLength(1);
+
+      const mediaFichaTrasDown = await dataSource.query<
+        Array<{ ficha_id: string | null }>
+      >('SELECT ficha_id FROM media WHERE poi_id = $1::uuid', [poiId]);
+      expect(mediaFichaTrasDown).toEqual([{ ficha_id: null }]);
+
+      const indicesMedia = await dataSource.query<Array<{ indexname: string }>>(
+        `
+          SELECT indexname
+          FROM pg_indexes
+          WHERE schemaname = 'public' AND indexname = 'idx_media_ficha'
+        `,
+      );
+      expect(indicesMedia).toHaveLength(1);
+
+      await migracion.up(queryRunner);
+      await migracionB3.up(queryRunner);
+      await migracionB4.up(queryRunner);
+
+      const fichaRestaurada = await dataSource.query<
+        Array<{ id: string; tipo: string; estado: string }>
+      >('SELECT id, tipo, estado FROM ficha WHERE id = $1::uuid', [poiId]);
+      expect(fichaRestaurada).toEqual([
+        { id: poiId, tipo: 'lugar', estado: 'publicado' },
+      ]);
+
+      const referencias = await dataSource.query<
+        Array<{ media: string | null; ruta: string | null; parada: string | null }>
+      >(
+        `
+          SELECT
+            (SELECT ficha_id FROM media WHERE poi_id = $1::uuid) AS media,
+            (SELECT ficha_id FROM ruta_poi WHERE poi_id = $1::uuid) AS ruta,
+            (SELECT ficha_id FROM itinerario_parada WHERE poi_id = $1::uuid) AS parada
+        `,
+        [poiId],
+      );
+      expect(referencias[0]).toEqual({
+        media: poiId,
+        ruta: poiId,
+        parada: poiId,
+      });
+
+      const vistaRestaurada = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM v_poi_api WHERE id = $1::uuid',
+        [poiId],
+      );
+      expect(vistaRestaurada[0]?.total).toBe(1);
+
+      const triggers = await dataSource.query<Array<{ tgname: string }>>(
+        `
+          SELECT tgname
+          FROM pg_trigger
+          WHERE NOT tgisinternal AND tgname LIKE 'trg_poi_ficha%'
+          ORDER BY tgname
+        `,
+      );
+      expect(triggers.map((fila) => fila.tgname)).toEqual([
+        'trg_poi_ficha_delete',
+        'trg_poi_ficha_upsert',
+      ]);
+    } finally {
+      await queryRunner.release();
+    }
+  });
+});
 
   it('up → down → up de DB-02 es limpio y conserva el esquema de DB-01', async () => {
     // Revierte DB-02 y cualquier migración aplicada después (DB-04…): la prueba

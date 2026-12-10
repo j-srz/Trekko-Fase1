@@ -1,16 +1,21 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
+import type { ResenaFicha } from '@trekko/contracts';
+
 import { cadenas } from '@/core/i18n/es';
 
 import { crearPoiVista } from '../../../../test/helpers/fakes-catalogo';
 import { TESTID } from '../../catalogo/types';
+import { TESTID as TESTID_FICHA } from '../../fichas/types';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
+const mockAlternar = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'fonda' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: mockPush }),
 }));
 
 let mockEstadoPoi = {
@@ -24,6 +29,59 @@ let mockEstadoPoi = {
 
 jest.mock('@/features/catalogo/hooks/usePoi', () => ({
   usePoi: () => mockEstadoPoi,
+}));
+
+let mockEstadoFavorito = {
+  esFavorito: false,
+  disponible: true,
+  cargando: false,
+  guardando: false,
+  error: null as string | null,
+  alternar: mockAlternar,
+  limpiarError: jest.fn(),
+};
+
+jest.mock('@/features/fichas/hooks/useFavorito', () => ({
+  useFavorito: () => mockEstadoFavorito,
+}));
+
+let mockEstadoResenas: {
+  resenas: ResenaFicha[];
+  cargando: boolean;
+  error: string | null;
+  sinRed: boolean;
+  recargar: jest.Mock;
+} = {
+  resenas: [],
+  cargando: false,
+  error: null,
+  sinRed: false,
+  recargar: jest.fn(),
+};
+
+jest.mock('@/features/fichas/hooks/useResenas', () => ({
+  useResenas: () => mockEstadoResenas,
+}));
+
+let mockEstadoOfertas = {
+  ofertas: [] as {
+    id: string;
+    nombre: string;
+    tipo: 'servicio' | 'actividad';
+    clase: 'tour' | null;
+    modo: null;
+    duracionMin: number | null;
+    precio: number | null;
+    esEjemplo: boolean;
+  }[],
+  cargando: false,
+  error: null as string | null,
+  sinRed: false,
+  recargar: jest.fn(),
+};
+
+jest.mock('@/features/fichas/hooks/useOfertasLugar', () => ({
+  useOfertasLugar: () => mockEstadoOfertas,
 }));
 
 import PantallaPoi from '../../../../app/poi/[id]';
@@ -54,15 +112,49 @@ const DETALLE = crearPoiVista({
   fotos: ['https://cdn.trekko.mx/fonda.jpg'],
 });
 
+const RESENA: ResenaFicha = {
+  id: 'resena-1',
+  calificacion: 4,
+  texto: 'Excelente comida casera.',
+  origen: 'verificada',
+  creadoEn: '2026-12-01T10:00:00.000Z',
+  autor: { nombre: 'Ana' },
+};
+
 describe('ficha de POI (FRONT-04 tarea 4)', () => {
   beforeEach(() => {
     mockBack.mockReset();
+    mockPush.mockReset();
+    mockAlternar.mockReset();
     mockEstadoPoi = {
       poi: DETALLE,
       cargando: false,
       actualizando: false,
       sinRed: false,
       error: null,
+      recargar: jest.fn(),
+    };
+    mockEstadoFavorito = {
+      esFavorito: false,
+      disponible: true,
+      cargando: false,
+      guardando: false,
+      error: null,
+      alternar: mockAlternar,
+      limpiarError: jest.fn(),
+    };
+    mockEstadoResenas = {
+      resenas: [],
+      cargando: false,
+      error: null,
+      sinRed: false,
+      recargar: jest.fn(),
+    };
+    mockEstadoOfertas = {
+      ofertas: [],
+      cargando: false,
+      error: null,
+      sinRed: false,
       recargar: jest.fn(),
     };
   });
@@ -79,7 +171,7 @@ describe('ficha de POI (FRONT-04 tarea 4)', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText('Comida casera de Aguascalientes.')).toBeOnTheScreen();
     expect(screen.getByText('09:00–18:00')).toBeOnTheScreen();
-    expect(screen.getByText(cadenas.catalogo.sinResenas)).toBeOnTheScreen();
+    expect(screen.getAllByText(cadenas.catalogo.sinResenas).length).toBeGreaterThan(0);
     expect(screen.getByText('120 pesos')).toBeOnTheScreen();
     expect(screen.getByText('Calle Colón 123')).toBeOnTheScreen();
     expect(screen.getByLabelText(`${cadenas.catalogo.fotoDe} Fonda La Esquina`)).toBeOnTheScreen();
@@ -147,5 +239,58 @@ describe('ficha de POI (FRONT-04 tarea 4)', () => {
 
     expect(screen.getByText(cadenas.catalogo.datosEjemplo)).toBeOnTheScreen();
     expect(screen.getByText(cadenas.catalogo.contacto.origenNegocio)).toBeOnTheScreen();
+  });
+
+  it('lista servicios del lugar y navega a su ficha (OLA-2)', async () => {
+    mockEstadoOfertas = {
+      ...mockEstadoOfertas,
+      ofertas: [
+        {
+          id: 'tour-1',
+          nombre: 'Tour del centro',
+          tipo: 'servicio',
+          clase: 'tour',
+          modo: null,
+          duracionMin: 90,
+          precio: 250,
+          esEjemplo: false,
+        },
+      ],
+    };
+    await render(<PantallaPoi />);
+
+    expect(screen.getByText('Tour del centro')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId(TESTID_FICHA.oferta + '-tour-1'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ficha/[id]',
+      params: { id: 'tour-1' },
+    });
+  });
+
+  it('marca las reseñas semilla como ejemplo (OLA-2)', async () => {
+    mockEstadoResenas = {
+      ...mockEstadoResenas,
+      resenas: [{ ...RESENA, origen: 'semilla' }],
+    };
+    await render(<PantallaPoi />);
+
+    expect(screen.getByText('Ana')).toBeOnTheScreen();
+    expect(screen.getByText('Excelente comida casera.')).toBeOnTheScreen();
+    expect(screen.getByText(cadenas.ficha.ejemplo)).toBeOnTheScreen();
+    expect(screen.getByText(cadenas.ficha.semillaAyuda)).toBeOnTheScreen();
+  });
+
+  it('alterna el favorito y abre el flujo «Ya estuve aquí» (OLA-2)', async () => {
+    mockEstadoFavorito = { ...mockEstadoFavorito, esFavorito: true };
+    await render(<PantallaPoi />);
+
+    await fireEvent.press(screen.getByTestId(TESTID_FICHA.favorito));
+    expect(mockAlternar).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByTestId(TESTID_FICHA.yaEstuve));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ficha/[id]/experiencia',
+      params: { id: 'fonda' },
+    });
   });
 });

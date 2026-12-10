@@ -201,6 +201,9 @@ export function crearClienteAdmin(
   };
 }
 
+/** Cliente autenticado que consumen las secciones del panel. */
+export type ClienteAdmin = ReturnType<typeof crearClienteAdmin>;
+
 export function parametros(
   valores: Record<string, string | number | undefined>,
 ): string {

@@ -104,6 +104,8 @@ describe('BACK-03 — catálogo y POIs', () => {
   let poiInactivo = '';
   let poiContactoNegocio = '';
   let poiSinContacto = '';
+  // OLA-2-B3: prestador de prueba compartido por los servicios/actividades.
+  let prestadorB3 = '';
 
   const baseDelta = new Date(Date.now() - 60_000).toISOString();
   const futuroDelta = new Date(Date.now() + 60 * 60_000).toISOString();
@@ -369,7 +371,17 @@ describe('BACK-03 — catálogo y POIs', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
+      // OLA-2-B3: los subtipos cuelgan de `ficha`. Se borran antes que los
+      // POIs porque `servicio.lugar_id` es ON DELETE SET NULL: si el servicio
+      // se quedara sin lugar, su CHECK de ubicación impediría borrar el POI.
+      await dataSource.query(
+        `DELETE FROM ficha WHERE nombre LIKE $1 AND tipo IN ('servicio','actividad')`,
+        [`${prefijo}%`],
+      );
       await dataSource.query('DELETE FROM poi WHERE nombre LIKE $1', [`${prefijo}%`]);
+      if (prestadorB3) {
+        await dataSource.query('DELETE FROM prestador WHERE id = $1', [prestadorB3]);
+      }
       if (negocioId) {
         await dataSource.query('DELETE FROM negocio WHERE id = $1', [negocioId]);
       }
@@ -994,6 +1006,474 @@ describe('BACK-03 — catálogo y POIs', () => {
           puntuacionVisible: 5,
         }),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('OLA-2-B2 — ficha y lugar', () => {
+    it('mantiene la ficha sincronizada en alta y edición, y la vista conserva la forma antigua', async () => {
+      const poiId = await insertarPoi({
+        etiqueta: 'FichaB2',
+        categoriaId,
+        dLat: 0.006,
+        dLng: 0.006,
+        costo: 75,
+        horario: TODO_EL_DIA,
+        activo: false,
+      });
+
+      const fichas = await dataSource.query<Array<Record<string, unknown>>>(
+        `
+          SELECT
+            id, tipo, nombre, categoria_id, destino_id,
+            precio_min::text AS precio_min,
+            precio_max::text AS precio_max,
+            costo_estimado::text AS costo_estimado,
+            duracion_visita_min, estado, es_ejemplo
+          FROM ficha
+          WHERE id = $1::uuid
+        `,
+        [poiId],
+      );
+
+      expect(fichas).toHaveLength(1);
+      expect(fichas[0]).toMatchObject({
+        id: poiId,
+        tipo: 'lugar',
+        nombre: `${prefijo} FichaB2`,
+        categoria_id: categoriaId,
+        precio_min: '75.00',
+        precio_max: '75.00',
+        costo_estimado: '75.00',
+        duracion_visita_min: 90,
+        estado: 'oculto',
+        es_ejemplo: false,
+      });
+      expect(fichas[0]?.destino_id).toBeGreaterThan(0);
+
+      await dataSource.query(
+        `UPDATE poi SET nombre = $2, activo = true WHERE id = $1::uuid`,
+        [poiId, `${prefijo} FichaB2 editado`],
+      );
+
+      const sincronizada = await dataSource.query<
+        Array<{ nombre: string; estado: string }>
+      >('SELECT nombre, estado FROM ficha WHERE id = $1::uuid', [poiId]);
+      expect(sincronizada).toEqual([
+        { nombre: `${prefijo} FichaB2 editado`, estado: 'publicado' },
+      ]);
+
+      const vista = await dataSource.query<Array<Record<string, unknown>>>(
+        `
+          SELECT id, nombre, activo, categoria_id, municipio_id
+          FROM v_poi_api
+          WHERE id = $1::uuid
+        `,
+        [poiId],
+      );
+      expect(vista).toEqual([
+        {
+          id: poiId,
+          nombre: `${prefijo} FichaB2 editado`,
+          activo: true,
+          categoria_id: categoriaId,
+          municipio_id: municipioId,
+        },
+      ]);
+
+      await dataSource.query('DELETE FROM poi WHERE id = $1::uuid', [poiId]);
+      const restantes = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM ficha WHERE id = $1::uuid',
+        [poiId],
+      );
+      expect(restantes[0]?.total).toBe(0);
+    });
+  });
+
+  describe('OLA-2-B3 — servicio, actividad, tarifa y jerarquía', () => {
+    let poiLugarB3 = '';
+    let fichaGuiaB3 = '';
+    let fichaRentaB3 = '';
+
+    async function insertarFichaB3(
+      tipo: 'servicio' | 'actividad',
+      etiqueta: string,
+    ): Promise<string> {
+      const filas = await dataSource.query<Array<{ id: string }>>(
+        'INSERT INTO ficha (tipo, nombre) VALUES ($1, $2) RETURNING id',
+        [tipo, `${prefijo} B3 ${etiqueta}`],
+      );
+      return filas[0]?.id ?? '';
+    }
+
+    interface DatosServicioB3 {
+      fichaId: string;
+      etiqueta: string;
+      clase: 'guia' | 'tour' | 'taller' | 'renta' | 'transporte' | 'fotografia';
+      modalidad: 'en_sitio' | 'punto_encuentro' | 'a_domicilio' | 'zona';
+      lugarId?: string;
+      puntoEncuentro?: boolean;
+      areaCobertura?: boolean;
+    }
+
+    async function insertarServicioB3(datos: DatosServicioB3): Promise<void> {
+      await dataSource.query(
+        `
+          INSERT INTO servicio (
+            ficha_id, prestador_id, lugar_id, nombre, clase, modalidad,
+            punto_encuentro, area_cobertura
+          )
+          VALUES (
+            $1, $2, $3, $4, $5, $6,
+            CASE WHEN $7
+              THEN ST_SetSRID(ST_MakePoint(-102.3, 21.88), 4326)
+            END,
+            CASE WHEN $8
+              THEN ST_Multi(ST_GeomFromText(
+                'POLYGON((-102.31 21.87,-102.29 21.87,-102.29 21.89,-102.31 21.89,-102.31 21.87))',
+                4326
+              ))
+            END
+          )
+        `,
+        [
+          datos.fichaId,
+          prestadorB3,
+          datos.lugarId ?? null,
+          `${prefijo} B3 ${datos.etiqueta}`,
+          datos.clase,
+          datos.modalidad,
+          datos.puntoEncuentro ?? false,
+          datos.areaCobertura ?? false,
+        ],
+      );
+    }
+
+    async function insertarActividadB3(
+      fichaId: string,
+      etiqueta: string,
+    ): Promise<void> {
+      await dataSource.query(
+        `
+          INSERT INTO actividad (
+            ficha_id, lugar_id, nombre, modo, dificultad, duracion_min,
+            duracion_max, requiere_equipo, edad_min, costo, es_recomendacion
+          )
+          VALUES ($1, $2, $3, 'autoguiada', 'media', 60, 90, false, 8, 0, false)
+        `,
+        [fichaId, poiLugarB3, `${prefijo} B3 ${etiqueta}`],
+      );
+    }
+
+    beforeAll(async () => {
+      const prestador = await dataSource.query<Array<{ id: string }>>(
+        `
+          INSERT INTO prestador (tipo, nombre, idiomas)
+          VALUES ('persona', $1, ARRAY['es'])
+          RETURNING id
+        `,
+        [`${prefijo} B3 Prestador`],
+      );
+      prestadorB3 = prestador[0]?.id ?? '';
+
+      poiLugarB3 = await insertarPoi({
+        etiqueta: 'B3 Lugar',
+        categoriaId,
+        dLat: 0.007,
+        dLng: 0.007,
+        costo: 40,
+        horario: TODO_EL_DIA,
+      });
+
+      fichaGuiaB3 = await insertarFichaB3('servicio', 'Guía');
+      await insertarServicioB3({
+        fichaId: fichaGuiaB3,
+        etiqueta: 'Guía',
+        clase: 'guia',
+        modalidad: 'punto_encuentro',
+        puntoEncuentro: true,
+      });
+
+      fichaRentaB3 = await insertarFichaB3('servicio', 'Renta');
+      await insertarServicioB3({
+        fichaId: fichaRentaB3,
+        etiqueta: 'Renta',
+        clase: 'renta',
+        modalidad: 'en_sitio',
+        lugarId: poiLugarB3,
+      });
+    });
+
+    it('crea un guía como servicio con punto de encuentro y sin lugar', async () => {
+      const filas = await dataSource.query<Array<Record<string, unknown>>>(
+        `
+          SELECT
+            s.tipo, s.nombre, s.clase, s.modalidad, s.lugar_id,
+            ST_AsText(s.punto_encuentro) AS punto_encuentro,
+            s.idiomas, s.incluye, s.requiere_reserva, s.estado, s.es_ejemplo,
+            p.nombre AS prestador
+          FROM servicio s
+          JOIN prestador p ON p.id = s.prestador_id
+          WHERE s.ficha_id = $1::uuid
+        `,
+        [fichaGuiaB3],
+      );
+
+      expect(filas).toHaveLength(1);
+      expect(filas[0]).toMatchObject({
+        tipo: 'servicio',
+        nombre: `${prefijo} B3 Guía`,
+        clase: 'guia',
+        modalidad: 'punto_encuentro',
+        lugar_id: null,
+        idiomas: [],
+        incluye: [],
+        requiere_reserva: false,
+        estado: 'borrador',
+        es_ejemplo: false,
+        prestador: `${prefijo} B3 Prestador`,
+      });
+      expect(String(filas[0]?.punto_encuentro)).toMatch(/^POINT\(/);
+    });
+
+    it('rechaza un servicio sin lugar, punto de encuentro ni área', async () => {
+      const ficha = await insertarFichaB3('servicio', 'Sin ubicación');
+
+      await expect(
+        dataSource.query(
+          `
+            INSERT INTO servicio (ficha_id, prestador_id, nombre, clase, modalidad)
+            VALUES ($1, $2, $3, 'tour', 'en_sitio')
+          `,
+          [ficha, prestadorB3, `${prefijo} B3 Sin ubicación`],
+        ),
+      ).rejects.toThrow(/ck_servicio_ubicacion/);
+    });
+
+    it('crea una renta en sitio y rechaza una renta con otra modalidad', async () => {
+      const renta = await dataSource.query<Array<Record<string, unknown>>>(
+        'SELECT clase, modalidad, lugar_id FROM servicio WHERE ficha_id = $1::uuid',
+        [fichaRentaB3],
+      );
+      expect(renta).toEqual([
+        { clase: 'renta', modalidad: 'en_sitio', lugar_id: poiLugarB3 },
+      ]);
+
+      const fichaMala = await insertarFichaB3('servicio', 'Renta zona');
+      await expect(
+        dataSource.query(
+          `
+            INSERT INTO servicio (
+              ficha_id, prestador_id, lugar_id, nombre, clase, modalidad,
+              area_cobertura
+            )
+            VALUES (
+              $1, $2, $3, $4, 'renta', 'zona',
+              ST_Multi(ST_GeomFromText(
+                'POLYGON((-102.31 21.87,-102.29 21.87,-102.29 21.89,-102.31 21.89,-102.31 21.87))',
+                4326
+              ))
+            )
+          `,
+          [fichaMala, prestadorB3, poiLugarB3, `${prefijo} B3 Renta zona`],
+        ),
+      ).rejects.toThrow(/ck_servicio_renta/);
+    });
+
+    it('acepta 3 tarifas y solo una base por ficha', async () => {
+      await dataSource.query(
+        `
+          INSERT INTO tarifa (ficha_id, nombre, tipo_persona, precio, unidad, es_base)
+          VALUES
+            ($1, 'Adulto', 'adulto', 120, 'persona', true),
+            ($1, 'Niño', 'nino', 60, 'persona', false),
+            ($1, 'Estudiante', 'estudiante', 90, 'persona', false)
+        `,
+        [poiLugarB3],
+      );
+
+      const tarifas = await dataSource.query<
+        Array<{ total: number; bases: number; moneda: string }>
+      >(
+        `
+          SELECT
+            count(*)::int AS total,
+            count(*) FILTER (WHERE es_base)::int AS bases,
+            min(btrim(moneda)) AS moneda
+          FROM tarifa
+          WHERE ficha_id = $1::uuid
+        `,
+        [poiLugarB3],
+      );
+      expect(tarifas[0]).toEqual({ total: 3, bases: 1, moneda: 'MXN' });
+
+      await expect(
+        dataSource.query(
+          `
+            INSERT INTO tarifa (ficha_id, nombre, tipo_persona, precio, es_base)
+            VALUES ($1, 'INAPAM', 'inapam', 30, true)
+          `,
+          [poiLugarB3],
+        ),
+      ).rejects.toThrow(/uq_tarifa_base_ficha/);
+
+      // La base de otra ficha no interfiere.
+      await dataSource.query(
+        `
+          INSERT INTO tarifa (ficha_id, nombre, tipo_persona, precio, es_base)
+          VALUES ($1, 'General', 'general', 50, true)
+        `,
+        [fichaRentaB3],
+      );
+      const otra = await dataSource.query<Array<{ bases: number }>>(
+        'SELECT count(*) FILTER (WHERE es_base)::int AS bases FROM tarifa WHERE ficha_id = $1::uuid',
+        [fichaRentaB3],
+      );
+      expect(otra[0]?.bases).toBe(1);
+    });
+
+    it('permite hijo y nieto, pero rechaza ciclos profundos y auto-referencia', async () => {
+      const raiz = await insertarPoi({
+        etiqueta: 'B3 Raíz',
+        categoriaId,
+        dLat: 0.008,
+        dLng: 0.008,
+        costo: 0,
+        horario: TODO_EL_DIA,
+      });
+      const hijo = await insertarPoi({
+        etiqueta: 'B3 Hijo',
+        categoriaId,
+        dLat: 0.0081,
+        dLng: 0.008,
+        costo: 0,
+        horario: TODO_EL_DIA,
+      });
+      const nieto = await insertarPoi({
+        etiqueta: 'B3 Nieto',
+        categoriaId,
+        dLat: 0.0082,
+        dLng: 0.008,
+        costo: 0,
+        horario: TODO_EL_DIA,
+      });
+
+      await dataSource.query('UPDATE poi SET lugar_padre_id = $2 WHERE id = $1', [
+        hijo,
+        raiz,
+      ]);
+      await dataSource.query('UPDATE poi SET lugar_padre_id = $2 WHERE id = $1', [
+        nieto,
+        hijo,
+      ]);
+
+      const cadena = await dataSource.query<
+        Array<{ nombre: string; padre: string | null }>
+      >(
+        `
+          SELECT p.nombre, padre.nombre AS padre
+          FROM poi p
+          LEFT JOIN poi padre ON padre.id = p.lugar_padre_id
+          WHERE p.id = ANY($1::uuid[])
+          ORDER BY p.nombre
+        `,
+        [[raiz, hijo, nieto]],
+      );
+      expect(cadena).toEqual([
+        { nombre: `${prefijo} B3 Hijo`, padre: `${prefijo} B3 Raíz` },
+        { nombre: `${prefijo} B3 Nieto`, padre: `${prefijo} B3 Hijo` },
+        { nombre: `${prefijo} B3 Raíz`, padre: null },
+      ]);
+
+      // El ancestro no puede convertirse en hijo de su descendiente.
+      await expect(
+        dataSource.query('UPDATE poi SET lugar_padre_id = $2 WHERE id = $1', [
+          raiz,
+          nieto,
+        ]),
+      ).rejects.toThrow(/Ciclo en la jerarquía de lugares/);
+
+      // La auto-referencia sigue rechazándose.
+      await expect(
+        dataSource.query('UPDATE poi SET lugar_padre_id = id WHERE id = $1', [
+          hijo,
+        ]),
+      ).rejects.toThrow(/propio lugar_padre/);
+    });
+
+    it('convive con ficha tipo lugar y el borrado en cascada limpia subtipos y tarifas', async () => {
+      const fichaServicio = await insertarFichaB3('servicio', 'Cascada servicio');
+      await insertarServicioB3({
+        fichaId: fichaServicio,
+        etiqueta: 'Cascada servicio',
+        clase: 'tour',
+        modalidad: 'en_sitio',
+        lugarId: poiLugarB3,
+      });
+      const fichaActividad = await insertarFichaB3(
+        'actividad',
+        'Cascada actividad',
+      );
+      await insertarActividadB3(fichaActividad, 'Cascada actividad');
+      await dataSource.query(
+        `
+          INSERT INTO tarifa (ficha_id, nombre, tipo_persona, precio)
+          VALUES ($1, 'General', 'general', 10)
+        `,
+        [fichaServicio],
+      );
+
+      const tipos = await dataSource.query<Array<{ tipo: string }>>(
+        'SELECT tipo FROM ficha WHERE id = ANY($1::uuid[]) ORDER BY tipo',
+        [[poiLugarB3, fichaServicio, fichaActividad]],
+      );
+      expect(tipos.map((fila) => fila.tipo)).toEqual([
+        'actividad',
+        'lugar',
+        'servicio',
+      ]);
+
+      // Una ficha de tipo lugar no puede hospedar un subtipo servicio.
+      await expect(
+        dataSource.query(
+          `
+            INSERT INTO servicio (
+              ficha_id, prestador_id, lugar_id, nombre, clase, modalidad
+            )
+            VALUES ($1, $2, $3, $4, 'tour', 'en_sitio')
+          `,
+          [poiLugarB3, prestadorB3, poiLugarB3, `${prefijo} B3 Tipo incorrecto`],
+        ),
+      ).rejects.toThrow(/fk_servicio_ficha_tipo/);
+
+      await dataSource.query('DELETE FROM ficha WHERE id = $1::uuid', [
+        fichaServicio,
+      ]);
+      const restos = await dataSource.query<
+        Array<{ servicios: number; tarifas: number }>
+      >(
+        `
+          SELECT
+            (SELECT count(*)::int FROM servicio WHERE ficha_id = $1::uuid) AS servicios,
+            (SELECT count(*)::int FROM tarifa WHERE ficha_id = $1::uuid) AS tarifas
+        `,
+        [fichaServicio],
+      );
+      expect(restos[0]).toEqual({ servicios: 0, tarifas: 0 });
+
+      await dataSource.query('DELETE FROM ficha WHERE id = $1::uuid', [
+        fichaActividad,
+      ]);
+      const actividadRestante = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM actividad WHERE ficha_id = $1::uuid',
+        [fichaActividad],
+      );
+      expect(actividadRestante[0]?.total).toBe(0);
+
+      const lugarIntacto = await dataSource.query<Array<{ tipo: string }>>(
+        'SELECT tipo FROM ficha WHERE id = $1::uuid',
+        [poiLugarB3],
+      );
+      expect(lugarIntacto).toEqual([{ tipo: 'lugar' }]);
     });
   });
 

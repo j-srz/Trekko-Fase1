@@ -7,6 +7,10 @@ import { cadenas, t } from '@/core/i18n/es';
 import { colores, elevacion, espacio, radio, tactil, tipografia } from '@/core/theme/tokens';
 import { useSesion } from '@/features/auth/hooks/useSesion';
 import { TEMAS_INFO, TESTID, TIPO_BANNER, VARIANTE, type TemaInfo } from '@/features/auth/types';
+import {
+  RUTAS_PRESTADOR,
+  TESTID as TESTID_PRESTADOR,
+} from '@/features/prestador/types';
 import { Banner, Boton, Icono, Pantalla, Tarjeta } from '@/shared/ui';
 
 /** Iniciales de hasta dos palabras del nombre visible (avatar del diseño). */
@@ -22,6 +26,7 @@ function iniciales(nombre: string): string {
 const ROL_BOTON = 'button' as const;
 
 const ICONOS_CUENTA = {
+  prestador: 'briefcase-outline',
   guardados: 'heart-outline',
   ayuda: 'help-buoy-outline',
   cuentaInfo: 'book-outline',
@@ -147,6 +152,15 @@ export default function PantallaPerfil() {
       </Text>
 
       <View style={estilos.menu}>
+        <FilaCuenta
+          etiqueta={t('prestador.entradaCuenta')}
+          icono={ICONOS_CUENTA.prestador}
+          onPress={() => router.push(RUTAS_PRESTADOR.panel)}
+          testID={TESTID_PRESTADOR.entradaPerfil}
+        />
+        <Text allowFontScaling style={estilos.detalle}>
+          {t('prestador.entradaDetalle')}
+        </Text>
         <FilaCuenta
           etiqueta={t('perfil.guardados')}
           icono={ICONOS_CUENTA.guardados}

@@ -75,15 +75,18 @@ El **Mapa** ya no es pestaña: se abre desde Inicio y Directorio como ruta profu
 | Detalle de ruta | Paradas, estadísticas, “Usar esta ruta” | ✅ |
 | Cuenta | Nombre, correo, roles, logout | ✅ |
 | Editar perfil | Nombre visible | ✅ |
-| Prestador: perfil | Datos de persona/empresa, contacto, idiomas | ⬜ F1 |
-| Prestador: mi negocio | Datos, categoría, lugar, fotos | ⬜ F1 |
-| Prestador: servicios | Servicios, actividades y rentas | ⬜ F1 |
-| Prestador: horarios | Semanal y excepciones | ⬜ F1 |
-| Prestador: tarifas | Adulto, niño, estudiante, etc. | ⬜ F1 |
-| Prestador: suscripción | Gratis/Premium y enlace de pago | ⬜ F1 |
-| Detalle de servicio/actividad | Qué incluye, duración, punto de encuentro, contacto | ⬜ F1 |
-| Aportes y reseñas | Al finalizar la visita | ⬜ F1 |
-| Usar ruta como base | Copiar y modificar con atribución | ⬜ F1 |
+| Prestador: panel | Estado del perfil, accesos y CTA de alta | ✅ OLA-2 (online) |
+| Prestador: perfil | Datos de persona/empresa, contacto, idiomas | ✅ OLA-2 (online) |
+| Prestador: mi negocio | Datos, suscripción de solo lectura y lugares | ✅ OLA-2 (online) |
+| Prestador: lugar | Dirección, ubicación, contacto y horario semanal | ✅ OLA-2 (online) |
+| Prestador: servicios | Servicios, actividades y rentas | ✅ OLA-2 (online) |
+| Prestador: tarifas | Adulto, niño, estudiante, etc.; base única | ✅ OLA-2 (online) |
+| Prestador: fotos | Alta por URL y portada | ✅ OLA-2 (sin subida) |
+| Prestador: suscripción | Plan, estado y vigencia de solo lectura | ✅ OLA-2 (alta con el equipo) |
+| Detalle de ficha | Servicio/actividad, tarifas, duración, media y contacto con origen | ✅ OLA-2 (online) |
+| Prestador público | Perfil verificado, idiomas, contacto y servicios | ✅ OLA-2 |
+| Aportes y reseñas | Check-in → reseña → aporte; semilla marcada | ✅ OLA-2 (online) |
+| Usar ruta como base | Copiar y modificar con atribución | ✅ OLA-2 |
 | Grupos | — | ⬜ Fase 2 |
 | Viaje Activo | — | ⬜ Fase 2 |
 
@@ -143,10 +146,20 @@ Flujo:
 
 Reglas de UI:
 
-- El contacto se muestra con su origen: “Contacto del lugar” o “Contacto del prestador”.
+- El contacto se muestra con su origen: “Contacto del lugar”, del negocio o del prestador.
 - Un servicio sin lugar fijo se muestra con punto de encuentro o área, no con un pin inventado.
 - La renta aparece como servicio del lugar.
 - El prestador no puede editar datos de otro negocio.
+
+**Implementación OLA-2 (2026-12-10):**
+
+- El panel vive en `app/prestador/**` y se abre desde Cuenta («Soy prestador»). Es **online-only**: sin red muestra error con reintento real y no cachea estas entidades.
+- El alta crea el prestador y otorga el rol `anfitrion`; `GET /prestadores/mio` 403/404 se muestran como «sin perfil» con CTA.
+- «Mi negocio» administra el primer negocio devuelto por `GET /negocios/mio` y anuncia si hay más; la suscripción es de **solo lectura** (A-03 sigue en el panel admin).
+- Lugares: dirección estructurada, ubicación manual o GPS en primer plano y editor de horario semanal (sin excepciones en móvil todavía).
+- Servicios/actividades/rentas y tarifas usan los endpoints E-49…E-51; la tarifa base única y los errores 400/409 se muestran con el mensaje del API.
+- Fotos: solo por URL (`POST /media`), sin cámara ni subida.
+- El explorador tiene `app/ficha/[id]` (servicio/actividad), `app/prestador-publico/[id]`, reseñas con semilla marcada, favoritos, «Ya estuve aquí» (check-in → reseña → aporte, online, `opId` idempotente) y «Usar como base» en rutas.
 
 ## 6. Mapa y ubicación
 
@@ -222,9 +235,10 @@ Las mutaciones (generar, guardar, usar ruta, eliminar, logout, ubicación) tiene
 
 ## 12. Pendientes
 
-1. Datos reales con contacto y fotos.
+1. Datos reales con contacto y fotos (30 POIs, Ola 1).
 2. `GOOGLE_MAPS_API_KEY` configurada.
-3. Validación en device: a11y, offline, arranque en frío.
+3. Validación en device: a11y, offline, arranque en frío y flujos nuevos de Ola 2.
 4. Grupos y Viaje Activo (Fase 2).
-5. Reseñas/check-in (Fase 2 o adelanto aprobado).
-6. Build `preview` y tiendas.
+5. Offline de check-in/reseñas/aportes y de las entidades del prestador (hoy online-only).
+6. Subida/borrado real de fotos y editor de área de cobertura GeoJSON.
+7. Build `preview` y tiendas; la APK vigente es anterior a Ola 2 y no soporta `ficha`.

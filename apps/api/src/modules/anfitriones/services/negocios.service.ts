@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,6 +12,7 @@ import {
   type CategoriaPublica,
   type ContactoNegocio,
   type CrearNegocioPeticion,
+  type NegocioPropio,
 } from '@trekko/contracts';
 import { AuthService, type UsuarioPublicoDto } from '../../auth';
 import { CatalogoService } from '../../catalogo';
@@ -18,8 +20,10 @@ import { NegocioDto } from '../dto/negocio.dto';
 import type {
   CambiosNegocio,
   FilaNegocio,
+  FilaNegocioPropio,
 } from '../repositories/negocio.repository';
 import { NegocioRepository } from '../repositories/negocio.repository';
+import { PrestadorRepository } from '../repositories/prestador.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +40,7 @@ export class NegociosService {
     private readonly negocios: NegocioRepository,
     private readonly catalogo: CatalogoService,
     private readonly auth: AuthService,
+    private readonly prestadores: PrestadorRepository,
   ) {}
 
   /** POST /admin/negocios */
@@ -67,7 +72,89 @@ export class NegociosService {
     return NegocioDto.desde(fila, categoria);
   }
 
-  /** PATCH /admin/negocios/:id */
+  /**
+   * POST /negocios (E-48): alta del negocio del prestador autenticado. El
+   * dueño y el prestador salen del token; no se acepta `propietarioId`.
+   */
+  async crearPropio(
+    usuarioId: string,
+    datos: { nombre: string; categoriaSlug: string; contacto?: ContactoNegocio },
+  ): Promise<NegocioDto> {
+    const prestador = await this.prestadores.buscarPorUsuario(usuarioId);
+    if (!prestador) {
+      throw new ForbiddenException({
+        codigo: 'SIN_PERMISO',
+        mensaje: 'Registra un prestador antes de crear un negocio.',
+      });
+    }
+
+    const categoria = await this.resolverCategoria(datos.categoriaSlug);
+    const fila = await this.negocios.crear({
+      nombre: datos.nombre,
+      categoriaId: categoria.id,
+      contacto: this.normalizarContacto(datos.contacto),
+      propietarioId: usuarioId,
+      creadoPor: usuarioId,
+      prestadorId: prestador.id,
+    });
+
+    this.logger.log(
+      {
+        bitacora: 'anfitriones',
+        accion: 'negocio.crear.propio',
+        usuarioId,
+        negocioId: fila.id,
+        prestadorId: prestador.id,
+      },
+      NegociosService.name,
+    );
+
+    return NegocioDto.desde(fila, categoria);
+  }
+
+  /**
+   * GET /negocios/mio: todos los negocios del prestador. El esquema permite
+   * `prestador 1─* negocio`, así que se devuelve una lista (OLA2B5-19).
+   */
+  async listarPropios(usuarioId: string): Promise<NegocioPropio[]> {
+    const prestador = await this.prestadores.buscarPorUsuario(usuarioId);
+    if (!prestador) {
+      throw new NotFoundException({
+        codigo: 'NO_ENCONTRADO',
+        mensaje: 'No tienes un prestador registrado.',
+      });
+    }
+
+    const filas = await this.negocios.listarPorPrestador(prestador.id);
+    return filas.map((fila) => this.aNegocioPropio(fila));
+  }
+
+  private aNegocioPropio(fila: FilaNegocioPropio): NegocioPropio {
+    return {
+      id: fila.id,
+      nombre: fila.nombre,
+      categoria: {
+        id: fila.categoria_id,
+        slug: fila.categoria_slug,
+        nombre: fila.categoria_nombre,
+      },
+      contacto: fila.contacto,
+      verificado: fila.verificado,
+      propietarioId: fila.propietario_id,
+      prestadorId: fila.prestador_id,
+      suscripcion:
+        fila.susc_plan !== null && fila.susc_estado !== null
+          ? {
+              plan: fila.susc_plan,
+              estado: fila.susc_estado,
+              vigenciaInicio: fila.susc_vigencia_inicio,
+              vigenciaFin: fila.susc_vigencia_fin,
+            }
+          : null,
+      creadoEn: new Date(fila.created_at).toISOString(),
+      actualizadoEn: new Date(fila.updated_at).toISOString(),
+    };
+  }
   async actualizar(
     id: string,
     datos: ActualizarNegocioPeticion,

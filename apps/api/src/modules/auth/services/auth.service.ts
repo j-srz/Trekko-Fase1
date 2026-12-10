@@ -23,6 +23,7 @@ import {
 } from '../events/usuario-registrado.event';
 import { TokenService, type ContextoSesion } from './token.service';
 import { UsuariosService } from './usuarios.service';
+import type { UsuarioAutenticado } from '../../../common/decorators/usuario-actual.decorator';
 
 /**
  * Casos de uso de autenticación y perfiles (BACK-02 t3–t9).
@@ -133,6 +134,39 @@ export class AuthService implements OnModuleInit {
   /** GET /perfil */
   async obtenerPerfil(usuarioId: string): Promise<UsuarioPublicoDto> {
     return UsuarioPublicoDto.desde(await this.usuarioObligatorio(usuarioId));
+  }
+
+  /**
+   * Identificación opcional para endpoints `@Publico()` (OLA-2-B5). Solo se
+   * usa para ampliar lo visible (borradores propios, aportes propios); un
+   * token ausente, inválido o de una cuenta no activa se trata como anónimo.
+   */
+  async identificarOpcional(
+    autorizacion: string | undefined,
+  ): Promise<UsuarioAutenticado | null> {
+    if (!autorizacion) {
+      return null;
+    }
+    const [esquema, token] = autorizacion.split(' ');
+    if (esquema?.toLowerCase() !== 'bearer' || !token) {
+      return null;
+    }
+
+    const payload = await this.tokens.verificarAccess(token);
+    if (!payload || typeof payload.sub !== 'string') {
+      return null;
+    }
+
+    const usuario = await this.usuarios.buscarPorId(payload.sub);
+    if (!usuario || usuario.estado !== EstadoCuenta.Activa) {
+      return null;
+    }
+
+    return {
+      id: usuario.id,
+      roles: [...usuario.roles],
+      modo: usuario.modoActivo,
+    };
   }
 
   /** PATCH /perfil (solo el nombre). */

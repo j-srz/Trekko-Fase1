@@ -92,6 +92,31 @@ export interface PlanVigente {
   vigenciaFin: string | null;
 }
 
+/** Resumen de suscripción que consume el móvil (OLA-2-B5). */
+export interface SuscripcionResumen {
+  plan: PlanSuscripcion;
+  estado: EstadoSuscripcion;
+  vigenciaInicio: string | null;
+  vigenciaFin: string | null;
+}
+
+/**
+ * Negocio propio del prestador (`GET /negocios/mio`). Un prestador puede tener
+ * varios negocios (prestador 1─* negocio), por eso el endpoint devuelve lista.
+ */
+export interface NegocioPropio {
+  id: string;
+  nombre: string;
+  categoria: { id: number; slug: string; nombre: string };
+  contacto: ContactoNegocio;
+  verificado: boolean;
+  propietarioId: string | null;
+  prestadorId: string | null;
+  suscripcion: SuscripcionResumen | null;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 /** Datos de contacto que acepta A-02 (mismos que un POI). */
 export interface ContactoPoiAdmin {
   telefono?: string;

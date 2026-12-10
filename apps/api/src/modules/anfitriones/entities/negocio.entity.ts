@@ -20,6 +20,9 @@ export class Negocio {
   @Column({ name: 'propietario_id', type: 'uuid', nullable: true })
   propietarioId!: string | null;
 
+  @Column({ name: 'prestador_id', type: 'uuid', nullable: true })
+  prestadorId!: string | null;
+
   @Column({ type: 'varchar', length: 120 })
   nombre!: string;
 

@@ -1645,3 +1645,306 @@
 - `apps/api/src/cli/import-pois.command.ts`: lectura de `destinos.csv` para resolver `destino_slug`/`clave_inegi`.
 - `apps/mobile/src/features/itinerarios/services/__tests__/flujo-fase1.test.ts` y `apps/mobile/src/features/mapa/services/__tests__/cercania.test.ts`: actualización de fixtures por los campos nuevos del contrato.
 - `apps/mobile/test/esquema-local.test.ts` y `apps/mobile/test/helpers/*`: pruebas del esquema v3 y de los campos nuevos.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B1 (prestador y contacto heredado).**
+
+## Qu� se agreg� o cambi�
+- Migraci�n nueva `1796878184507-PrestadorContacto.ts` (no se edit� ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill expl�cito a `NULL`; trigger propio para `actualizado_en`.
+- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualizaci�n; valida la cuenta vinculada y otorga `anfitrion` si falta), funci�n pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
+- `Negocio`/`NegocioRepository` aceptan `prestador_id`/`prestadorId` de forma interna; los DTO y contratos existentes de A-01/E-21 no cambian.
+- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin tel�fono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migraci�n.
+
+## Motivo
+- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de cat�logo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
+
+## Estado de las bases
+- `trekko_dev`: migraci�n aplicada **solo hacia adelante**. No se ejecut� `down` ni se tocaron datos del piloto. Conteos antes y despu�s: 6 perfiles, 5 municipios, 5 destinos, 6 categor�as, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
+- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migraci�n aplicada.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796878184507-PrestadorContacto.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/entities/prestador.entity.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/entities/negocio.entity.ts`
+- `apps/api/src/modules/anfitriones/repositories/prestador.repository.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/repositories/negocio.repository.ts`
+- `apps/api/src/modules/anfitriones/services/prestadores.service.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/services/contacto-heredado.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/anfitriones.module.ts`, `apps/api/src/modules/anfitriones/index.ts`
+- `apps/api/test/anfitriones.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B2 (`ficha` + `lugar`).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796880177477-FichaYLugar.ts` (no se editó ninguna aplicada), con enfoque **aditivo**: no renombra `poi` ni repunta FKs existentes.
+  - `ficha` (supertipo): `id`, `tipo` (`lugar`/`evento`/`actividad`/`servicio`), `slug` único nullable, nombre/descripciones, `categoria_id`/`destino_id` nullable, precios y `unidad_precio`, `costo_estimado` generado, duración min/max, `puntuacion_base`, contacto (teléfono/WhatsApp/sitio/Instagram), calificación/ponderada/`num_resenas`, `estado`, `es_ejemplo`, `eliminado_en`, timestamps y `ficha_id_tipo_uk`.
+  - Backfill: una `ficha` `tipo = 'lugar'` por cada `poi` con el **mismo UUID**; mapea nombre, descripción, categoría, destino, `precio_min = precio_max = costo_promedio`, duración mínima, contacto de Ola 1 + `instagram` del JSON, calificación/puntuación/reseñas, `estado` según `activo`, `es_ejemplo` y timestamps.
+  - `poi`: `ficha_id` (`UNIQUE`, FK `ON DELETE CASCADE`, backfill `= id`, luego `NOT NULL`), `lugar_padre_id` (FK a `poi`, `ON DELETE SET NULL`, CHECK contra auto-referencia), dirección estructurada nullable (`calle`, `num_exterior`, `num_interior`, `colonia`, `zona`, `localidad`, `codigo_postal`, `referencias`; backfill NULL), `horario_confirmado` y `horario_nota`. Se conserva `direccion`.
+  - `media`: FK `ficha_id` sobre la columna de Ola 1 + backfill `ficha_id = poi_id`; se conserva `poi_id` y el CHECK de origen.
+  - `ruta_poi` e `itinerario_parada`: `ficha_id` nullable con backfill; se conservan `poi_id` y el nombre `ruta_poi`.
+  - Vista `v_poi_api`: forma antigua de `poi`, de solo lectura y temporal (se retira en B5/Ola 4).
+  - Triggers `trg_poi_ficha_upsert` (BEFORE INSERT/UPDATE OF columnas mapeadas) y `trg_poi_ficha_delete` (AFTER DELETE) con la función `sincronizar_ficha_desde_lugar()`, más `set_ficha_actualizado_en()`/ `trg_ficha_updated`.
+- Pruebas e2e: `apps/api/test/db-esquema-f1.e2e-spec.ts` (integridad, backfill, vista, trigger y `down → up` determinista con la clase de migración) y `apps/api/test/catalogo.e2e-spec.ts` (alta/edición legacy → ficha y vista).
+- No se tocaron repositorios, DTOs, contratos, seeds ni el resto de las suites.
+
+## Motivo
+- Ejecutar solo OLA-2-B2 sin romper la API actual. El rename/repoint destructivo de la guía §5 queda para B5/Ola 4, cuando el API nuevo esté listo.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró**. Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` no existe ahí.
+- `trekko_test`: migración aplicada; `up → down → up` reproducido con la clase de migración y por el ciclo completo de `db-base`.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796880177477-FichaYLugar.ts` (nuevo)
+- `apps/api/test/db-esquema-f1.e2e-spec.ts`
+- `apps/api/test/catalogo.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B3 (servicio, actividad, tarifa y jerarquía).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796881300000-ServiciosActividadesTarifas.ts` (no se editó ninguna aplicada; la anterior es `1796880177477-FichaYLugar`):
+  - `servicio`: `ficha_id` PK/FK a `ficha` (`ON DELETE CASCADE`), `prestador_id` (`ON DELETE RESTRICT`), `lugar_id` (`ON DELETE SET NULL`), `punto_encuentro` (`Point,4326`), `area_cobertura` (`MultiPolygon,4326`), `nombre`, `clase` (`guia`/`tour`/`taller`/`renta`/`transporte`/`fotografia`), `modalidad` (`en_sitio`/`punto_encuentro`/`a_domicilio`/`zona`), duración min/max, `precio`, `unidad_precio`, `capacidad`, `idiomas[]`, `incluye[]`, `requiere_reserva`, `horario`, `temporada`, `estado`, `es_ejemplo` y timestamps con trigger propio. CHECK de ubicación (lugar, punto o área), área solo para modalidades móviles, duración coherente y renta en sitio.
+  - `actividad`: `ficha_id` PK/FK, `lugar_id`, `servicio_id`, `nombre`, `modo` (`autoguiada`/`con_prestador`), `sendero` (`LineString,4326`), `dificultad`, duración min/max, `temporada`, `requiere_equipo`, `edad_min`, `costo`, `es_recomendacion`, `estado` y timestamps con trigger propio.
+  - `tarifa`: `id`, `ficha_id`, `nombre`, `tipo_persona` (`adulto`/`nino`/`estudiante`/`inapam`/`general`), `precio`, `moneda` (`MXN`), `unidad` (`persona`/`vehiculo`/`grupo`), `condiciones`, vigencia y `es_base`; índice único parcial `uq_tarifa_base_ficha` (una base por ficha).
+  - `servicio` y `actividad` refuerzan `ficha.tipo` con FK compuesta `(ficha_id, tipo)` contra `ficha (id, tipo)`.
+  - Jerarquía de lugares: función `validar_ciclo_lugar_padre()` y trigger `trg_poi_lugar_padre_ciclo` (`BEFORE INSERT OR UPDATE OF lugar_padre_id ON poi`) que rechaza ciclos profundos y la auto-referencia.
+- Pruebas e2e en `apps/api/test/catalogo.e2e-spec.ts` (bloque OLA-2-B3): guía con punto de encuentro, servicio sin ubicación, renta en sitio, tarifas con base única, jerarquía con hijo/nieto y ciclos, convivencia de tipos y borrado en cascada. Limpieza por prefijo, borrando fichas de subtipo antes que los POIs.
+- No se tocaron seeds, contratos, repositorios, DTOs, móvil, admin ni el resto de las suites. `trekko_dev` no se migró.
+
+## Motivo
+- Ejecutar solo OLA-2-B3 (esquema + pruebas) sin adelantar la API de B5 ni romper las lecturas actuales de `poi`.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** (`db:migrate` no se ejecutó). Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` no existe ahí.
+- `trekko_test`: migración aplicada y probada; `up → down → up` la ejercitan `db-base.e2e-spec.ts` y el ciclo de `db-esquema-f1.e2e-spec.ts`.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796881300000-ServiciosActividadesTarifas.ts` (nuevo)
+- `apps/api/test/catalogo.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/test/anfitriones.e2e-spec.ts` y `apps/api/test/db-esquema-f1.e2e-spec.ts`: sus pruebas de reversibilidad invocan directamente el `down` de B1/B2 de forma aislada. Las FKs nuevas de B3 (`servicio.prestador_id`, subtipos → `ficha`) y el trigger de ciclos sobre `poi.lugar_padre_id` hacen que ese `down` falle si B3 sigue aplicada. Se añadió **solo** la reversión de B3 antes de la prueba y su reaplicación después; ninguna aserción cambió. Sin este ajuste las dos suites quedaban en rojo aunque el `down` real de TypeORM (que revierte B3 primero) sí es correcto.
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B4 (reputación, aportes y autoría de rutas).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796882000000-ReputacionYAportes.ts` (no se editó ninguna aplicada; la anterior es `1796881300000-ServiciosActividadesTarifas`):
+  - `criterio` (`id smallserial`, `slug` único, `nombre`, `activo`) sembrada con `precio`, `servicio`, `accesibilidad` y `facilidad_llegada` (D-08); `categoria_criterio` (PK `(categoria_id, criterio_id)`, `orden`) queda vacía hasta que las categorías sean jerárquicas.
+  - `check_in`: `id`, `usuario_id`, `ficha_id`, `ubicacion geometry(Point,4326)` nullable, `precision_m smallint`, `distancia_m integer`, `metodo text`, `op_id uuid UNIQUE`, `fecha timestamptz DEFAULT now()`, `sincronizado boolean`, `duracion_min smallint`; índices por usuario/fecha y ficha.
+  - `resena`: `id`, `usuario_id`, `ficha_id`, `check_in_id` UNIQUE (`ON DELETE CASCADE`), `calificacion` 1–5, `texto`, `origen` (`verificada`/`semilla`), `oculta`, `creado_en`, CHECK `origen='semilla' OR check_in_id IS NOT NULL`; `resena_criterio` (PK, valor 1–5) y `ficha_criterio_resumen` (promedio, n).
+  - `favorito` con PK `(usuario_id, ficha_id)` e índice por ficha.
+  - `duracion_observada` con PK `(ficha_id, fuente)`, CHECK de fuentes y p90 ≥ p50.
+  - `aporte`: `id`, `ficha_id`, `usuario_id`, `tipo text`, `texto`, `duracion_min`, `fotos text[]`, `estado` (`pendiente`/`aprobado`/`rechazado`, default `pendiente`), `creado_en`; índices por ficha, usuario y estado.
+  - `ruta`: `ruta_origen_id` (FK a `ruta`, `ON DELETE SET NULL`), `version integer DEFAULT 1` (CHECK ≥ 1), `es_derivada boolean DEFAULT false`, `atribucion text`, CHECK `es_derivada = false OR ruta_origen_id IS NOT NULL`; backfill explícito de las rutas existentes.
+  - Función `recalcular_calificacion(p_ficha_id uuid, p_c numeric DEFAULT NULL)`: `(v·R + 10·C) / (v + 10)` con redondeo a 2 decimales; `R`/`v` excluyen ocultas y semilla; `C` = promedio global de calificaciones visibles o 4.0. Única vía de `calificacion_ponderada`.
+  - Función `recalcular_duracion_observada(p_ficha_id uuid)` (p50/p90/n por fuente `aporte` y `check_in`), función de trigger compartida y triggers `trg_aporte_duracion` / `trg_check_in_duracion` (`AFTER INSERT OR UPDATE OR DELETE`).
+- Autoría de rutas en `modules/rutas`: `RutaRepository.derivar` (transacción: copia la ruta y sus paradas, sin tocar la original) y `RutasService.derivar` (visibilidad, atribución y `version_origen + 1`). Tipo `RutaDerivada` exportado por `modules/rutas/index.ts`. Sin endpoint (B5).
+- `modules/gamificacion`: función pura `puntuacionVisible` (Tabla 43), `redondear2`, `index.ts` y prueba unitaria; sin endpoints ni registro en `AppModule`.
+- Prueba nueva `apps/api/test/reputacion.e2e-spec.ts` (8 casos): origen de reseña (sin check-in, semilla, origen inválido), idempotencia de `op_id`, fórmula 4.17/4.40/3.54 con C = 4.0, favorito duplicado, duración observada (n/p50 al insertar, actualizar, rechazar y borrar aportes, más la fuente `check_in`) y derivación de ruta con atribución y estadísticas intactas.
+- No se tocaron seeds, móvil, admin, contratos, `poi`, `media`, `ruta_poi` ni `itinerario_parada`.
+
+## Motivo
+- Ejecutar solo OLA-2-B4 (esquema, fórmula, duración observada y autoría) sin adelantar la API/móvil/admin de B5 ni la Ola 3.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** (`db:migrate` no se ejecutó). Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` y las tablas de B4 **no existen** ahí. Sus migraciones aplicadas terminan en `PrestadorContacto`.
+- `trekko_test`: migración aplicada y probada. El ciclo completo `up → down → up` lo ejercitan `db-base.e2e-spec.ts` y `db-esquema-f1.e2e-spec.ts`; las pruebas de reversibilidad aislada revierten B4 antes de B2/B1 y lo reaplican después.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796882000000-ReputacionYAportes.ts` (nuevo)
+- `apps/api/src/modules/rutas/repositories/ruta.repository.ts`
+- `apps/api/src/modules/rutas/services/rutas.service.ts`
+- `apps/api/src/modules/rutas/index.ts`
+- `apps/api/src/modules/gamificacion/index.ts` (nuevo)
+- `apps/api/src/modules/gamificacion/services/calculador-reputacion.ts` (nuevo)
+- `apps/api/src/modules/gamificacion/services/__tests__/calculador-reputacion.spec.ts` (nuevo)
+- `apps/api/test/reputacion.e2e-spec.ts` (nuevo)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/test/db-esquema-f1.e2e-spec.ts`: su prueba de reversibilidad invoca el `down` de B2 de forma aislada. `check_in`, `resena`, `favorito`, `aporte`, `duracion_observada` y `criterio` dependen de `ficha`, así que ese `down` falla si B4 sigue aplicada. Se añadió **solo** `ReputacionYAportes.down` antes de B3/B2 y `ReputacionYAportes.up` después; ninguna aserción cambió.
+- `apps/api/test/anfitriones.e2e-spec.ts`: mismo patrón autorizado alrededor del `down` aislado de B1, para mantener ambas suites con el mismo encadenamiento de migraciones. Ninguna aserción cambió.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B5 (parte API/contratos: prestador, servicios, tarifas, reseñas y soporte admin).**
+
+## Qué se agregó o cambió
+- Contratos nuevos en `packages/contracts/src/tipos/`: `prestadores.ts`, `servicios.ts` y `reputacion.ts`; `rutas.ts` gana `DerivarRutaPeticion`/`RutaDerivada`. Todo se exporta desde `packages/contracts/src/index.ts`.
+- `anfitriones` gana:
+  - Controladores `PrestadoresController`, `NegociosOla2Controller`, `ServiciosOla2Controller`, `ActividadesOla2Controller`, `TarifasOla2Controller`, `MediaOla2Controller`, `FichasOla2Controller` y `AdminOla2Controller`.
+  - Servicios `PrestadoresService` (alta/mío/admin), `NegociosService.crearPropio`, `LugaresService`, `ServiciosService`, `ActividadesService`, `TarifasService`, `MediaService`, `FichasService` y helpers puros de presentación/contacto.
+  - Repositorios `FichaRepository`, `LugarRepository`, `ServicioRepository`, `ActividadRepository`, `TarifaRepository` y `MediaRepository` (todo el SQL nuevo vive en `repositories/`).
+  - `NegocioRepository` acepta `prestadorId`; `PrestadorRepository` lista para el panel; `AnfitrionesModule` registra los nuevos providers/controllers y exporta `FichasService`.
+- `gamificacion` gana el módulo Nest (`GamificacionModule`) con check-in, reseñas, aportes, favoritos, duración y moderación admin; repositorios con SQL parametrizado y DTOs Swagger. Se registra en `AppModule` (único cambio autorizado ahí).
+- `auth` gana `TokenService.verificarAccess` y `AuthService.identificarOpcional` para el Bearer opcional de los endpoints públicos que amplían lo visible al dueño/admin.
+- `rutas` expone `POST /rutas/:id/derivar` (E-53) reutilizando `RutasService.derivar` y un DTO de título opcional.
+- Prueba nueva `apps/api/test/ola2-api.e2e-spec.ts` (19 casos) con prefijo `[E2E-OLA2-<runId>]` y limpieza en `afterAll`.
+- Documentación: `docs/sistema/04_API_REST.md` (estados E-31/E-47…E-57, reglas, payloads y endpoints de soporte) y `docs/DECISIONES.md` (OLA2B5-01…17).
+
+## Motivo
+- Ejecutar solo la parte API/contratos de OLA-2-B5, sin tocar móvil ni admin y sin adelantar Ola 3/4.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** ni se ejecutó `seed:dev`/`seed:demo`. Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; no tiene `prestador` ni tablas de Ola 2 (sus migraciones aplicadas terminan en `PrestadorContacto`).
+- `trekko_test`: las suites e2e aplican/usan el esquema de B1–B4 ya migrado. `ola2-api.e2e-spec.ts` crea y elimina sus propios datos.
+
+## Archivos afectados
+- `apps/api/src/app.module.ts` (solo registro de `GamificacionModule`)
+- `apps/api/src/modules/anfitriones/**` (controladores, DTOs, servicios y repositorios nuevos; módulo e índice)
+- `apps/api/src/modules/gamificacion/**` (módulo, controladores, DTOs, servicios y repositorios nuevos; índice)
+- `apps/api/src/modules/rutas/controllers/rutas.controller.ts` y `dto/derivar-ruta.dto.ts`
+- `apps/api/src/modules/auth/services/auth.service.ts` y `token.service.ts`
+- `apps/api/test/ola2-api.e2e-spec.ts` (nuevo)
+- `packages/contracts/src/index.ts`, `tipos/rutas.ts`, `tipos/prestadores.ts`, `tipos/servicios.ts`, `tipos/reputacion.ts`
+- `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/src/modules/auth/services/{auth,token}.service.ts`: B5 necesita identificar opcionalmente al usuario en endpoints `@Publico()`; se centraliza en `AuthService` para no duplicar la verificación del JWT en cada módulo (OLA2B5-01).
+- `packages/contracts/src/tipos/rutas.ts`: el contrato de E-53 no existía y el móvil/admin lo consumirán después; es aditivo.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B5 (parte móvil A: panel del prestador).**
+
+## Qué se agregó o cambió
+- Nueva feature `apps/mobile/src/features/prestador/` con:
+  - `types.ts` (rutas tipadas, constantes de valores técnicos, testID, estados y tipos de formulario).
+  - `services/`: `prestador.service.ts`, `negocio.service.ts`, `servicios.service.ts`, `actividades.service.ts`, `tarifas.service.ts`, `fotos.service.ts`, `errores-prestador.ts`, `rutas-api.ts`, `formulario.ts`, `horario-editor.ts`, `lugar-form.ts`, `servicio-form.ts`, `actividad-form.ts` y `tarifa-form.ts`.
+  - `hooks/`: `usePrestador`, `useNegocio`, `useLugar`, `useServicios`, `useServicio`, `useActividades`, `useActividad`, `useTarifas`, `useFotos`, `useFichasPropias` y `useOpcionesCatalogo`.
+  - `components/`: `FilaEnlace`, `SelectorOpciones`, `CampoContacto`, `CamposDireccion`, `EditorHorario`, `BotonUbicacion`, `TarjetaSuscripcion`, `SelectorFicha`, `FormularioPrestador`, `FormularioNegocio`, `FormularioLugar`, `FormularioServicio`, `FormularioActividad`, `FormularioTarifa`, `FormularioFoto` y `etiquetas.ts`.
+- Pantallas nuevas en `apps/mobile/app/prestador/`: panel, registro, edición, negocio, suscripción, lugares (`nuevo` y `[id]`), servicios (`lista`, `nuevo` y `[id]`), actividades (`lista`, `nuevo` y `[id]`), tarifas (selector y `[fichaId]`) y fotos (selector y `[fichaId]`).
+- `apps/mobile/app/(tabs)/perfil.tsx`: fila «Soy prestador» que abre `/prestador/index`.
+- `apps/mobile/src/core/i18n/es.ts`: sección `prestador` completa (panel, formularios, tarifas, fotos, suscripción y errores).
+- `apps/mobile/app.config.ts`: `platforms: ['android', 'ios']` para que `expo export` no intente web (no hay `react-native-web`).
+- Pruebas nuevas: 6 suites de servicios/reglas y 4 de pantallas (`panel`, `negocio`, `tarifas` y entrada desde Cuenta). 78 suites / 379 pruebas en total.
+
+## Motivo
+- Ejecutar la parte móvil A de OLA-2-B5 (panel del prestador, negocio/lugares, servicios, actividades, tarifas y fotos) usando solo los endpoints y contratos ya existentes.
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`, no se ejecutaron migraciones ni seeds y no se modificó API, admin ni contratos.
+- No se agregaron permisos nativos: la ubicación reutiliza `expo-location` en primer plano (FRONT-05). No hay migración WatermelonDB.
+- El panel es online-only; la sincronización offline de estas entidades queda pendiente (ver `docs/DECISIONES.md`, OLA2B5-M01).
+
+## Archivos afectados
+- `apps/mobile/app/(tabs)/perfil.tsx`
+- `apps/mobile/app.config.ts`
+- `apps/mobile/app/prestador/**` (25 pantallas/archivos de ruta)
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/prestador/**` (tipos, servicios, hooks, componentes y pruebas)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `corepack pnpm --filter mobile typecheck`: verde.
+- `corepack pnpm --filter mobile lint`: verde (0 errores, 0 avisos).
+- `corepack pnpm --filter mobile test`: 78 suites / 379 pruebas verdes (incluye `lint-fronteras`).
+- `corepack pnpm --filter mobile exec expo export`: verde (bundles Android e iOS).
+
+## Pendientes
+- Validar el flujo completo en device con un development build (no hay build nativo en esta máquina, F0101-19).
+- Subida real de fotos (el API solo guarda URL) y borrado de media.
+- Offline de prestador/negocio/servicios/actividades/tarifas.
+- Selector multi-negocio y edición de `categoriaSlug` del negocio (el PATCH propio solo acepta nombre y contacto).
+- Editor de área de cobertura GeoJSON para modalidades `zona`/`a_domicilio`.
+
+## 2026-12-10 - OLA-2-B5 móvil B: explorador de fichas, reseñas y rutas derivadas
+
+## Qué se agregó o cambió
+- Nuevas rutas `app/ficha/[id]/index.tsx` (detalle de servicio/actividad/lugar/evento) y `app/ficha/[id]/experiencia.tsx` (check-in, reseña y aporte).
+- Nuevo perfil público `app/prestador-publico/[id].tsx` con verificación, idiomas, contacto y servicios.
+- `app/poi/[id].tsx`: lista de servicios/actividades del lugar, reseñas con marca «Ejemplo», corazón de favoritos y CTA «Ya estuve aquí».
+- `app/ruta/[id].tsx`: botón «Usar como base» (`POST /rutas/:id/derivar`) y banner de atribución de la copia.
+- Nueva feature `src/features/fichas/**`: tipos, formato, servicios de lectura/reputación y hooks (`useFicha`, `useResenas`, `useOfertasLugar`, `useFavorito`, `useExperiencia`, `usePrestadorPublico`) + componentes (`ListaTarifas`, `ListaResenas`, `BotonFavorito`, `SelectorCalificacion`, `FilaOferta`).
+- `src/features/catalogo/components/BotonesContacto.tsx` acepta los orígenes `ficha` y `prestador`.
+- `src/features/itinerarios/services/rutas.service.ts` y `hooks/useRutas.ts`: derivación y lectura remota de una ruta propia no publicada.
+- `src/core/i18n/es.ts`: cadenas nuevas de ficha, experiencia, prestador público y derivación.
+- Ajuste mínimo en `src/features/prestador/types.ts` (`RUTAS_PRESTADOR.panel = '/prestador'`) por la regeneración de `typedRoutes` (decisión OLA2B5-M20).
+- Pruebas nuevas: 3 suites de servicio (`fichas.service`, `experiencia.service`, `rutas.service` ampliada), 1 de hook (`useFavorito`) y 3 de pantalla (`ficha-detalle`, `experiencia`, `prestador-publico`) además de ampliar POI y detalle de ruta.
+
+## Motivo
+- Ejecutar la parte móvil B de OLA-2-B5 usando solo endpoints y contratos existentes: detalle de ficha, check-in, reseñas, aportes, favoritos, perfil público y «Usar como base».
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`, no se ejecutaron migraciones ni seeds y no se modificaron API, admin, contratos ni la parte A del panel.
+- No hay migración WatermelonDB ni caché nueva. El flujo de experiencia es online-only (sin `cola_sync`).
+- No se pidieron permisos nativos nuevos.
+
+## Archivos afectados
+- `apps/mobile/app/ficha/**`, `apps/mobile/app/prestador-publico/**`
+- `apps/mobile/app/poi/[id].tsx`, `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/features/fichas/**`
+- `apps/mobile/src/features/catalogo/components/BotonesContacto.tsx`
+- `apps/mobile/src/features/itinerarios/{services, hooks, types, __tests__}`
+- `apps/mobile/src/features/catalogo/__tests__/ficha.test.tsx`
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/prestador/types.ts` (una constante de ruta)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `corepack pnpm --filter mobile lint`: verde (0 errores).
+- `corepack pnpm --filter mobile typecheck`: verde, incluida la regeneración de `typedRoutes`.
+- `corepack pnpm --filter mobile test`: 84 suites / 415 pruebas verdes.
+- `corepack pnpm --filter mobile exec expo export`: verde (bundles Android e iOS).
+
+## Pendientes
+- Offline de check-in, reseñas y aportes (encolarlos en `cola_sync` requiere handler y decisión de Ola 3/4).
+- Validar en device con development build: flujo completo, a11y y cámara/fotos (las fotos del aporte quedan fuera).
+- Fotos de aporte: la UI no las envía en esta ola (solo texto y duración).
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-2-B5 (parte Admin) / panel administrativo de prestadores, ofertas y moderación.**
+
+## Qué se agregó o cambió
+- Nuevas secciones del panel: **Prestadores**, **Ofertas** y **Aportes** en `apps/admin/src/App.tsx` (navegación, títulos y montaje).
+- Nuevos componentes en `apps/admin/src/components/`:
+  - `prestadores.tsx`: lista paginada con búsqueda y filtros `verificado`/`estado`; acciones Verificar, Quitar verificación, Suspender y Reactivar con confirmación y reemplazo de la fila con la respuesta del `PATCH`.
+  - `ofertas.tsx`: fichas con filtros `tipo`, `estado` y `esEjemplo`; búsqueda local a la página; panel de «Tarifas» (`GET /fichas/:id/tarifas`, marca `esBase`) y de «Reseñas» (`GET /fichas/:id/resenas`, marca `origen='semilla'` como «Ejemplo», oculta/muestra con `PATCH /admin/resenas/:id`).
+  - `aportes.tsx`: cola de aportes con filtro por estado (abre en `pendiente`) y acciones Aprobar/Rechazar con `POST /admin/aportes/:id/moderar` y recarga.
+  - `comunes.tsx`: `mensajeDe`, `fechaCorta`, `moneda`, `Status`, `MetricCard` y `PieDeTabla` compartidos.
+- `apps/admin/src/api.ts`: alias `ClienteAdmin = ReturnType<typeof crearClienteAdmin>`.
+- Resumen: contadores nuevos de prestadores, fichas y aportes pendientes (misma consulta de 10 s, `limit=1`) e insignia de aportes pendientes en la navegación.
+- `apps/admin/src/styles.css`: estilos de panel de detalle, listas de reseñas, grupo de acciones y celdas de aportes.
+- Pruebas nuevas en `apps/admin/src/App.secciones.test.tsx` (4) y ampliación de la prueba de métricas en `apps/admin/src/App.test.tsx`.
+- Documentación: `docs/sistema/08_PANEL_ADMIN.md`, `docs/sistema/04_API_REST.md` y `docs/DECISIONES.md` (OLA2B5-A01…A07).
+
+## Motivo
+- Completar la parte Admin de OLA-2-B5 (panel §8 de la guía) usando solo endpoints y contratos existentes: verificar prestadores, ver ofertas/tarifas, moderar reseñas y aportes.
+
+## Archivos afectados
+- `apps/admin/src/App.tsx`, `api.ts`, `styles.css`, `App.test.tsx`
+- `apps/admin/src/App.secciones.test.tsx` (nuevo)
+- `apps/admin/src/components/{comunes,prestadores,ofertas,aportes}.tsx` (nuevos)
+- `docs/sistema/08_PANEL_ADMIN.md`, `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Estado de las bases y nativos
+- No se tocó la API, migraciones, seeds, móvil ni `trekko_dev`. No se agregaron dependencias.
+- No se inventaron endpoints: `GET /admin/fichas` no acepta `q` ni `destinoId`; la búsqueda de Ofertas es local a la página (OLA2B5-A03).
+
+## Verificación
+- `corepack pnpm --filter admin lint`: verde.
+- `corepack pnpm --filter admin typecheck`: verde.
+- `corepack pnpm --filter admin test`: 3 archivos / 8 pruebas verdes.
+- `corepack pnpm --filter admin build`: verde (Vite 8.4.1).
+
+## Pendientes
+- Listado administrativo de reseñas ocultas para poder mostrarlas después de recargar (hoy solo se conservan en la sesión del panel).
+- Búsqueda de fichas por texto/destino en la API (`GET /admin/fichas`).
+- Validación manual del panel en navegador real y a11y con lector de pantalla.

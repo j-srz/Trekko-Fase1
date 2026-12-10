@@ -9,29 +9,46 @@ import {
   type RespuestaAuth,
   type UsuarioAdmin,
 } from './api';
+import Aportes from './components/aportes';
+import { fechaCorta, mensajeDe, MetricCard, moneda, Status } from './components/comunes';
+import Ofertas from './components/ofertas';
+import Prestadores from './components/prestadores';
 
-type Seccion = 'resumen' | 'cuentas' | 'lugares' | 'itinerarios';
+type Seccion = 'resumen' | 'cuentas' | 'prestadores' | 'ofertas' | 'aportes' | 'lugares' | 'itinerarios';
 type Filtros = { q: string; estado?: string; activo?: string; esEjemplo?: string; destinoId?: string };
 
 const POR_PAGINA = 8;
 const SECCIONES: { id: Seccion; etiqueta: string; icono: string }[] = [
   { id: 'resumen', etiqueta: 'Resumen', icono: '◫' },
   { id: 'cuentas', etiqueta: 'Cuentas', icono: '◎' },
+  { id: 'prestadores', etiqueta: 'Prestadores', icono: '★' },
+  { id: 'ofertas', etiqueta: 'Ofertas', icono: '▦' },
+  { id: 'aportes', etiqueta: 'Aportes', icono: '✎' },
   { id: 'lugares', etiqueta: 'Lugares', icono: '⌖' },
   { id: 'itinerarios', etiqueta: 'Itinerarios', icono: '↗' },
 ];
+const SECCIONES_DE_LISTA: Seccion[] = ['cuentas', 'lugares', 'itinerarios'];
+const TITULOS: Record<Seccion, string> = {
+  resumen: 'Resumen',
+  cuentas: 'Cuentas',
+  prestadores: 'Prestadores',
+  ofertas: 'Ofertas',
+  aportes: 'Aportes',
+  lugares: 'Lugares',
+  itinerarios: 'Itinerarios',
+};
 
-function mensajeDe(error: unknown): string {
-  return error instanceof Error ? error.message : 'Ocurrió un error inesperado.';
-}
+type Metricas = {
+  cuentas: number;
+  lugares: number;
+  itinerarios: number;
+  prestadores: number;
+  fichas: number;
+  aportesPendientes: number;
+};
 
-function fechaCorta(valor: string): string {
-  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(`${valor}T12:00:00`) : new Date(valor);
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(fecha);
-}
-
-function moneda(valor: number): string {
-  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(valor);
+function esSeccionDeLista(seccion: Seccion): boolean {
+  return SECCIONES_DE_LISTA.includes(seccion);
 }
 
 function Login({ alEntrar, aviso }: { alEntrar: (sesion: RespuestaAuth) => void; aviso: string }) {
@@ -84,13 +101,14 @@ function App() {
   const [pagina, setPagina] = useState(1);
   const [filtros, setFiltros] = useState<Filtros>({ q: '' });
   const [busqueda, setBusqueda] = useState('');
-  const [metricas, setMetricas] = useState<{ cuentas: number; lugares: number; itinerarios: number } | null>(null);
+  const [metricas, setMetricas] = useState<Metricas | null>(null);
   const [actualizandoMetricas, setActualizandoMetricas] = useState(false);
   const [errorMetricas, setErrorMetricas] = useState('');
   const [errorLista, setErrorLista] = useState('');
   const [cargandoLista, setCargandoLista] = useState(false);
   const [marcaActualizacion, setMarcaActualizacion] = useState<Date | null>(null);
   const [mensaje, setMensaje] = useState('');
+  const [refresco, setRefresco] = useState(0);
   const listaSolicitud = useRef(0);
   const listaControlador = useRef<AbortController | null>(null);
   const metricasEnCurso = useRef(false);
@@ -114,12 +132,22 @@ function App() {
     metricasEnCurso.current = true;
     setActualizandoMetricas(true);
     try {
-      const [usuarios, pois, viajes] = await Promise.all([
+      const [usuarios, pois, viajes, prestadores, fichas, aportes] = await Promise.all([
         cliente.solicitar<Pagina<UsuarioAdmin>>(`/admin/usuarios${parametros({ estado: 'activa', page: 1, limit: 1 })}`),
         cliente.solicitar<Pagina<PoiAdmin>>(`/admin/pois${parametros({ activo: 'true', page: 1, limit: 1 })}`),
         cliente.solicitar<Pagina<ItinerarioAdmin>>(`/admin/itinerarios${parametros({ page: 1, limit: 1 })}`),
+        cliente.solicitar<Pagina<unknown>>(`/admin/prestadores${parametros({ page: 1, limit: 1 })}`),
+        cliente.solicitar<Pagina<unknown>>(`/admin/fichas${parametros({ page: 1, limit: 1 })}`),
+        cliente.solicitar<Pagina<unknown>>(`/admin/aportes${parametros({ estado: 'pendiente', page: 1, limit: 1 })}`),
       ]);
-      setMetricas({ cuentas: usuarios.meta.total, lugares: pois.meta.total, itinerarios: viajes.meta.total });
+      setMetricas({
+        cuentas: usuarios.meta.total,
+        lugares: pois.meta.total,
+        itinerarios: viajes.meta.total,
+        prestadores: prestadores.meta.total,
+        fichas: fichas.meta.total,
+        aportesPendientes: aportes.meta.total,
+      });
       setMarcaActualizacion(new Date());
       setErrorMetricas('');
     } catch (error) {
@@ -131,7 +159,7 @@ function App() {
   }, [cliente]);
 
   const cargarLista = useCallback(async () => {
-    if (!cliente || seccion === 'resumen') return;
+    if (!cliente || !esSeccionDeLista(seccion)) return;
     const solicitud = ++listaSolicitud.current;
     listaControlador.current?.abort();
     const controlador = new AbortController();
@@ -194,7 +222,7 @@ function App() {
   }, [cargarMetricas, sesion]);
 
   useEffect(() => {
-    if (seccion === 'resumen') {
+    if (!esSeccionDeLista(seccion)) {
       listaControlador.current?.abort();
       return;
     }
@@ -258,12 +286,19 @@ function App() {
   }
 
   if (!sesion) return <Login aviso={mensaje} alEntrar={(nuevaSesion) => { setMensaje(''); setSesion(nuevaSesion); }} />;
+  if (!cliente) return null;
 
   const totalPaginas = (total: number) => Math.max(1, Math.ceil(total / POR_PAGINA));
   const paginaVisible = seccion === 'cuentas' ? cuentas : seccion === 'lugares' ? lugares : itinerarios;
   const cuentaActivo = seccion === 'cuentas' ? cuentas : null;
   const poiActivo = seccion === 'lugares' ? lugares : null;
   const viajeActivo = seccion === 'itinerarios' ? itinerarios : null;
+
+  function actualizarSeccion() {
+    void cargarMetricas();
+    if (esSeccionDeLista(seccion)) void cargarLista();
+    else if (seccion !== 'resumen') setRefresco((previo) => previo + 1);
+  }
 
   return (
     <div className="app-shell">
@@ -277,6 +312,7 @@ function App() {
             <button key={item.id} className={`nav-item ${seccion === item.id ? 'selected' : ''}`} onClick={() => cambiarSeccion(item.id)}>
               <span className="nav-icon" aria-hidden="true">{item.icono}</span>{item.etiqueta}
               {item.id === 'cuentas' && metricas && <span className="nav-count">{metricas.cuentas}</span>}
+              {item.id === 'aportes' && metricas && metricas.aportesPendientes > 0 && <span className="nav-count">{metricas.aportesPendientes}</span>}
             </button>
           ))}
           <div className="nav-item disabled" aria-disabled="true"><span className="nav-icon" aria-hidden="true">▤</span>Reportes <span className="soon">PRONTO</span></div>
@@ -289,10 +325,10 @@ function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><span>Panel</span><b>/</b><strong>{SECCIONES.find((item) => item.id === seccion)?.etiqueta}</strong></div>
+          <div className="breadcrumb"><span>Panel</span><b>/</b><strong>{TITULOS[seccion]}</strong></div>
           <div className="top-actions">
             <div className={`live-indicator ${actualizandoMetricas ? 'refreshing' : ''}`}><span className="dot green" />{actualizandoMetricas ? 'Actualizando' : 'Actualización automática'}</div>
-            <button className="button subtle" onClick={() => { void cargarMetricas(); if (seccion !== 'resumen') void cargarLista(); }}><span aria-hidden="true">⟳</span> Actualizar</button>
+            <button className="button subtle" onClick={actualizarSeccion}><span aria-hidden="true">⟳</span> Actualizar</button>
           </div>
         </header>
 
@@ -310,16 +346,25 @@ function App() {
                 <MetricCard titulo="Lugares visibles" valor={metricas?.lugares} nota="POIs activos en el catálogo" icono="⌖" color="blue" />
                 <MetricCard titulo="Itinerarios activos" valor={metricas?.itinerarios} nota="Itinerarios no eliminados" icono="↗" color="amber" />
                 <div className="metric-card report-card"><div className="metric-top"><span className="metric-icon rose">▤</span><span className="metric-tag pending">Pendiente</span></div><div className="metric-value">—</div><div className="metric-title">Reportes abiertos</div><p className="metric-note">Se habilitará al completar BACK-11</p></div>
+                <MetricCard titulo="Prestadores" valor={metricas?.prestadores} nota="Verificados y pendientes de verificar" icono="★" color="mint" />
+                <MetricCard titulo="Ofertas del catálogo" valor={metricas?.fichas} nota="Lugares, servicios, actividades y eventos" icono="▦" color="blue" />
+                <MetricCard titulo="Aportes pendientes" valor={metricas?.aportesPendientes} nota="Esperando moderación" icono="✎" color="amber" />
               </div>
               <div className="dashboard-lower">
                 <section className="panel-card welcome-panel"><div className="panel-heading"><div><p className="eyebrow">CENTRO DE OPERACIONES</p><h2>Todo en orden, {sesion.usuario.nombre.split(' ')[0]}.</h2></div><div className="big-orbit">✳</div></div><p>El panel consulta únicamente datos administrativos autorizados. Las cifras se actualizan automáticamente cada 10 segundos mientras esta pestaña está visible.</p><div className="welcome-footer"><span><span className="dot green" /> Conectado a Trekko API</span><button className="text-button" onClick={() => cambiarSeccion('lugares')}>Gestionar lugares <span aria-hidden="true">→</span></button></div></section>
                 <section className="panel-card quick-panel"><div className="panel-heading"><div><p className="eyebrow">ACCESOS RÁPIDOS</p><h2>Administrar</h2></div></div>{SECCIONES.slice(1).map((item) => <button className="quick-link" key={item.id} onClick={() => cambiarSeccion(item.id)}><span className="nav-icon">{item.icono}</span><span>{item.etiqueta}</span><b>→</b></button>)}<div className="report-hint"><span className="mini-lock">▤</span><span>Reportes estarán disponibles<br />en una próxima entrega.</span></div></section>
               </div>
             </section>
+          ) : seccion === 'prestadores' ? (
+            <Prestadores cliente={cliente} refresco={refresco} />
+          ) : seccion === 'ofertas' ? (
+            <Ofertas cliente={cliente} refresco={refresco} />
+          ) : seccion === 'aportes' ? (
+            <Aportes cliente={cliente} refresco={refresco} />
           ) : (
             <section>
               <div className="page-heading list-heading">
-                <div><p className="eyebrow">GESTIÓN DE {seccion.toUpperCase()}</p><h1>{seccion === 'cuentas' ? 'Cuentas' : seccion === 'lugares' ? 'Lugares' : 'Itinerarios'}</h1><p className="muted">{seccion === 'cuentas' ? 'Consulta el estado de las cuentas registradas.' : seccion === 'lugares' ? 'Controla la visibilidad de los lugares del catálogo.' : 'Consulta los itinerarios guardados por la comunidad.'}</p></div>
+                <div><p className="eyebrow">GESTIÓN DE {seccion.toUpperCase()}</p><h1>{TITULOS[seccion]}</h1><p className="muted">{seccion === 'cuentas' ? 'Consulta el estado de las cuentas registradas.' : seccion === 'lugares' ? 'Controla la visibilidad de los lugares del catálogo.' : 'Consulta los itinerarios guardados por la comunidad.'}</p></div>
                 <span className="readonly-badge">● Solo administración</span>
               </div>
               <section className="panel-card data-panel">
@@ -355,14 +400,6 @@ function App() {
       </main>
     </div>
   );
-}
-
-function MetricCard({ titulo, valor, nota, icono, color }: { titulo: string; valor?: number; nota: string; icono: string; color: string }) {
-  return <div className="metric-card"><div className="metric-top"><span className={`metric-icon ${color}`}>{icono}</span><span className="metric-tag">En vivo</span></div><div className="metric-value">{valor === undefined ? <span className="skeleton-value">—</span> : valor.toLocaleString('es-MX')}</div><div className="metric-title">{titulo}</div><p className="metric-note">{nota}</p></div>;
-}
-
-function Status({ activo, etiqueta }: { activo: boolean; etiqueta: string }) {
-  return <span className={`status-pill ${activo ? 'is-active' : 'is-muted'}`}><span className="dot" />{etiqueta}</span>;
 }
 
 export default App;

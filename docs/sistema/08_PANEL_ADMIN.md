@@ -19,8 +19,11 @@ Aplicación web interna para que el equipo opere el catálogo y las cuentas sin 
 
 | Sección | Contenido | Estado |
 |---|---|---|
-| Resumen | Contadores de cuentas activas, POIs activos e itinerarios | ✅ |
+| Resumen | Contadores de cuentas activas, POIs activos, itinerarios, prestadores, fichas y aportes pendientes | ✅ |
 | Cuentas | Listado paginado, búsqueda y filtro por estado | ✅ |
+| Prestadores | Listado paginado, búsqueda, filtro `verificado`/`estado`, verificar, quitar verificación, suspender y reactivar | ✅ OLA-2-B5 |
+| Ofertas | Fichas (`lugar`/`servicio`/`actividad`/`evento`) con filtros por tipo, estado y `esEjemplo`; tarifas y moderación de reseñas | ✅ OLA-2-B5 |
+| Aportes | Cola de moderación con filtro por estado; aprobar y rechazar (E-57) | ✅ OLA-2-B5 |
 | Lugares | Listado paginado, búsqueda, activo/inactivo, activar u ocultar | ✅ |
 | Itinerarios | Listado paginado de no eliminados, solo lectura | ✅ |
 | Reportes | Revisar, validar y descartar | ⬜ BACK-11 |
@@ -48,7 +51,10 @@ Aplicación web interna para que el equipo opere el catálogo y las cuentas sin 
 - Las tablas se recargan al abrirlas, cambiar filtros o pedir actualización; no se hace polling de tablas.
 - Se cancelan solicitudes solapadas (`AbortController`).
 - Los errores se muestran de forma explícita y no se ocultan datos obsoletos como si fueran actuales.
-- Acciones destructivas (ocultar/reactivar POI) piden confirmación.
+- Acciones destructivas (ocultar/reactivar POI, verificar/quitar verificación, suspender/reactivar prestador, ocultar reseña, moderar aporte) piden confirmación.
+- En Prestadores la fila se reemplaza con la respuesta del `PATCH`, no con un valor supuesto en el cliente.
+- En Ofertas la búsqueda se aplica a las filas de la página cargada, porque `GET /admin/fichas` no filtra por texto ni destino.
+- En Ofertas, «Tarifas» consulta `GET /fichas/:id/tarifas` (público) y «Reseñas» consulta `GET /fichas/:id/resenas`, que solo devuelve las visibles; una reseña ocultada en la sesión se puede volver a mostrar, pero al recargar deja de aparecer hasta que exista un listado administrativo de ocultas.
 
 ---
 
@@ -59,6 +65,9 @@ Aplicación web interna para que el equipo opere el catálogo y las cuentas sin 
 | Cuentas activas | `usuario.estado = 'activa'` |
 | POIs activos | `poi.activo = true` |
 | Itinerarios | `itinerario.deleted_at IS NULL` |
+| Prestadores | Todos los `prestador`, verificados o no |
+| Ofertas del catálogo | Todas las `ficha` (`lugar`, `servicio`, `actividad`, `evento`) |
+| Aportes pendientes | `aporte.estado = 'pendiente'` |
 | Reportes pendientes | `reporte.estado = 'abierto'` (⬜) |
 
 No representan usuarios conectados ni presencia en línea.
@@ -76,6 +85,14 @@ No representan usuarios conectados ni presencia en línea.
 | `GET /admin/pois` | Lugares |
 | `PATCH /admin/pois/:id` | Activar/ocultar |
 | `GET /admin/itinerarios` | Itinerarios |
+| `GET /admin/prestadores` | Prestadores (lista y contador) |
+| `PATCH /admin/prestadores/:id` | Verificar, quitar verificación, suspender o reactivar |
+| `GET /admin/fichas` | Ofertas (lista y contador) |
+| `GET /fichas/:id/tarifas` | Tarifas de una oferta |
+| `GET /fichas/:id/resenas` | Reseñas visibles de una oferta |
+| `PATCH /admin/resenas/:id` | Ocultar o mostrar una reseña |
+| `GET /admin/aportes` | Aportes (cola y contador de pendientes) |
+| `POST /admin/aportes/:id/moderar` | Aprobar o rechazar un aporte |
 
 El rol se verifica en el backend; ocultar controles en la UI no es un control de seguridad.
 
@@ -107,10 +124,9 @@ corepack pnpm --filter admin build
 
 ## 9. Pendientes
 
-1. UI de prestadores: alta, verificación, servicios, tarifas y horarios.
-2. Moderación de aportes y reseñas.
-3. UI de negocios y suscripciones (alta, activación, cancelación, enlace de pago).
-4. Reportes y sanciones cuando exista BACK-11.
-5. Filtros por `destino`, `es_ejemplo`, `tipo` (lugar/servicio/actividad).
-6. Confirmación y auditoría de acciones administrativas.
-7. Pruebas de accesibilidad del panel.
+1. UI de negocios y suscripciones (alta, activación, cancelación, enlace de pago).
+2. Reportes y sanciones cuando exista BACK-11.
+3. Listado administrativo de reseñas ocultas (hoy `GET /fichas/:id/resenas` solo devuelve visibles) para poder mostrarlas después de recargar.
+4. Búsqueda de fichas por texto/destino en el servidor (`GET /admin/fichas` no los filtra); hoy la búsqueda es local a la página.
+5. Confirmación y auditoría de acciones administrativas.
+6. Pruebas de accesibilidad del panel.

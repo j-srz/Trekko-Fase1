@@ -11,7 +11,15 @@ import {
 } from '@trekko/contracts';
 import { DataSource } from 'typeorm';
 import { ejecutarImportacion } from '../src/cli/import-pois.command';
-import { AnfitrionesService } from '../src/modules/anfitriones';
+import { PrestadorContacto1796878184507 } from '../src/database/migrations/1796878184507-PrestadorContacto';
+import { ReputacionYAportes1796882000000 } from '../src/database/migrations/1796882000000-ReputacionYAportes';
+import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
+import {
+  AnfitrionesService,
+  PrestadoresService,
+  resolverContactoHeredado,
+} from '../src/modules/anfitriones';
+import { NegocioRepository } from '../src/modules/anfitriones/repositories/negocio.repository';
 import { firmarCuerpo } from '../src/modules/anfitriones/pasarela/firma-webhook';
 import { fechaHoy } from '../src/modules/anfitriones/services/fechas-suscripcion';
 import { SuscripcionVencimientoJob } from '../src/modules/anfitriones/services/suscripcion-vencimiento.job';
@@ -57,6 +65,8 @@ describe('BACK-05 — anfitriones', () => {
   let servidor: ReturnType<typeof cliente>;
   let adminCatalogo: AdminCatalogoService;
   let anfitriones: AnfitrionesService;
+  let prestadores: PrestadoresService;
+  let negociosRepo: NegocioRepository;
   let job: SuscripcionVencimientoJob;
 
   const runId = String(Date.now());
@@ -150,6 +160,30 @@ describe('BACK-05 — anfitriones', () => {
     return respuesta.body as PoiAdmin;
   }
 
+  async function crearPoiSinContacto(
+    nombre: string,
+    negocioIdPoi: string,
+  ): Promise<PoiAdmin> {
+    const respuesta = await servidor
+      .post('/admin/pois')
+      .set('Authorization', admin.autorizacion)
+      .send({
+        nombre,
+        descripcion: `POI sin contacto propio para OLA-2-B1 (${runId}).`,
+        categoriaSlug: slugCategoria,
+        municipioId,
+        lat: centro.lat,
+        lng: centro.lng,
+        costoPromedio: 80,
+        duracionVisitaMin: 60,
+        horario: HORARIO,
+        direccion: 'Calle E2E 2',
+        negocioId: negocioIdPoi,
+      });
+    expect(respuesta.status).toBe(201);
+    return respuesta.body as PoiAdmin;
+  }
+
   async function esperar(
     consulta: () => Promise<boolean>,
     descripcion: string,
@@ -206,6 +240,9 @@ describe('BACK-05 — anfitriones', () => {
     await dataSource.query('DELETE FROM negocio WHERE nombre LIKE $1', [
       `${prefijo}%`,
     ]);
+    await dataSource.query('DELETE FROM prestador WHERE nombre LIKE $1', [
+      `${prefijo}%`,
+    ]);
     await dataSource.query('DELETE FROM usuario WHERE correo LIKE $1', [
       `anfitriones-e2e-${runId}-%@trekko.test`,
     ]);
@@ -226,6 +263,8 @@ describe('BACK-05 — anfitriones', () => {
     servidor = cliente(app);
     adminCatalogo = app.get(AdminCatalogoService);
     anfitriones = app.get(AnfitrionesService);
+    prestadores = app.get(PrestadoresService);
+    negociosRepo = app.get(NegocioRepository);
     job = app.get(SuscripcionVencimientoJob);
 
     await limpiar();
@@ -990,6 +1029,181 @@ describe('BACK-05 — anfitriones', () => {
         '/pagos/webhook',
       ]) {
         expect(documento.paths[ruta]).toBeDefined();
+      }
+    });
+  });
+
+  describe('OLA-2-B1 — prestador y contacto heredado', () => {
+    let prestadorId = '';
+    let negocioPrestadorId = '';
+
+    it('crea y lee un prestador sin negocio y lo vincula a una cuenta', async () => {
+      const prestador = await prestadores.crear({
+        usuarioId: propietario.id,
+        tipo: 'cooperativa',
+        nombre: `${prefijo} Prestador sin negocio`,
+        descripcion: 'Prestador de prueba OLA-2-B1.',
+        telefono: '+524491230001',
+        whatsapp: '+524491230001',
+        correoContacto: `prestador-${runId}@trekko.test`,
+        sitioWeb: 'https://example.test/prestador',
+        instagram: '@trekko.e2e',
+        idiomas: ['es', 'en'],
+      });
+      prestadorId = prestador.id;
+
+      expect(prestador).toMatchObject({
+        usuario_id: propietario.id,
+        tipo: 'cooperativa',
+        nombre: `${prefijo} Prestador sin negocio`,
+        telefono: '+524491230001',
+        whatsapp: '+524491230001',
+        correo_contacto: `prestador-${runId}@trekko.test`,
+        idiomas: ['es', 'en'],
+        verificado: false,
+        estado: 'activo',
+      });
+      expect(prestador.creado_en).toBeInstanceOf(Date);
+      expect(prestador.actualizado_en).toBeInstanceOf(Date);
+
+      const leido = await prestadores.obtener(prestadorId);
+      expect(leido.nombre).toBe(`${prefijo} Prestador sin negocio`);
+
+      const conUsuario = await prestadores.obtenerPorUsuario(propietario.id);
+      expect(conUsuario?.id).toBe(prestadorId);
+
+      const referencias = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM negocio WHERE prestador_id = $1::uuid',
+        [prestadorId],
+      );
+      expect(referencias[0].total).toBe(0);
+
+      const roles = await dataSource.query<Array<{ roles: Rol[] }>>(
+        'SELECT roles::text[] AS roles FROM usuario WHERE id = $1',
+        [propietario.id],
+      );
+      expect(roles[0].roles).toContain(Rol.Anfitrion);
+    });
+
+    it('un negocio puede apuntar a un prestador y el POI hereda su contacto', async () => {
+      const negocio = await crearNegocio(`${prefijo} Negocio prestador`);
+      negocioPrestadorId = negocio.id;
+
+      const actualizado = await negociosRepo.actualizar(negocioPrestadorId, {
+        prestadorId,
+      });
+      expect(actualizado?.prestador_id).toBe(prestadorId);
+
+      const poi = await crearPoiSinContacto(
+        `${prefijo} POI sin contacto`,
+        negocioPrestadorId,
+      );
+
+      const detalle = await servidor
+        .get(`/pois/${poi.id}`)
+        .set('Authorization', explorador.autorizacion);
+
+      expect(detalle.status).toBe(200);
+      expect(detalle.body).toMatchObject({
+        contacto: { telefono: '+524491234567' },
+        contactoOrigen: 'negocio',
+      });
+    });
+
+    it('resuelve la precedencia ficha → negocio → prestador sin inventar datos', () => {
+      const prestador = { whatsapp: ' +524491230001 ' };
+      const negocio = { telefono: '+524491230002' };
+
+      expect(
+        resolverContactoHeredado({
+          ficha: { telefono: '+524491230003' },
+          negocio,
+          prestador,
+        }),
+      ).toEqual({
+        contacto: { telefono: '+524491230003' },
+        origen: 'ficha',
+      });
+
+      expect(
+        resolverContactoHeredado({
+          ficha: { telefono: '   ' },
+          negocio,
+          prestador,
+        }),
+      ).toEqual({
+        contacto: { telefono: '+524491230002' },
+        origen: 'negocio',
+      });
+
+      expect(
+        resolverContactoHeredado({
+          ficha: {},
+          negocio: { telefono: '' },
+          prestador,
+        }),
+      ).toEqual({
+        contacto: { whatsapp: '+524491230001' },
+        origen: 'prestador',
+      });
+
+      expect(resolverContactoHeredado({})).toEqual({
+        contacto: {},
+        origen: null,
+      });
+    });
+
+    it('down elimina la columna y la tabla, y up las restaura', async () => {
+      const migracion = new PrestadorContacto1796878184507();
+      // OLA-2-B3: `servicio.prestador_id` referencia `prestador`; se revierte
+      // B3 primero para poder probar el `down` de B1 de forma aislada.
+      const migracionB3 = new ServiciosActividadesTarifas1796881300000();
+      // OLA-2-B4: sus tablas dependen de `ficha`; se revierte antes y se
+      // reaplica al terminar para dejar el esquema completo.
+      const migracionB4 = new ReputacionYAportes1796882000000();
+      const queryRunner = dataSource.createQueryRunner();
+      await queryRunner.connect();
+
+      try {
+        await migracionB4.down(queryRunner);
+        await migracionB3.down(queryRunner);
+        await migracion.down(queryRunner);
+
+        const tabla = await dataSource.query<Array<{ reg: string | null }>>(
+          "SELECT to_regclass('public.prestador')::text AS reg",
+        );
+        expect(tabla[0].reg).toBeNull();
+
+        const columna = await dataSource.query<
+          Array<{ column_name: string }>
+        >(`
+          SELECT column_name
+          FROM information_schema.columns
+          WHERE table_name = 'negocio' AND column_name = 'prestador_id'
+        `);
+        expect(columna).toHaveLength(0);
+
+        await migracion.up(queryRunner);
+        await migracionB3.up(queryRunner);
+        await migracionB4.up(queryRunner);
+
+        const tablaRestaurada = await dataSource.query<
+          Array<{ reg: string | null }>
+        >("SELECT to_regclass('public.prestador')::text AS reg");
+        expect(tablaRestaurada[0].reg).toBe('prestador');
+
+        const columnaRestaurada = await dataSource.query<
+          Array<{ column_name: string; is_nullable: string }>
+        >(`
+          SELECT column_name, is_nullable
+          FROM information_schema.columns
+          WHERE table_name = 'negocio' AND column_name = 'prestador_id'
+        `);
+        expect(columnaRestaurada).toEqual([
+          { column_name: 'prestador_id', is_nullable: 'YES' },
+        ]);
+      } finally {
+        await queryRunner.release();
       }
     });
   });

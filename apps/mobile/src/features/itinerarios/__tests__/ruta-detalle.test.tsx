@@ -9,9 +9,12 @@ const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockUsar = jest.fn();
+const mockDerivar = jest.fn();
+
+let mockParametros: { id: string; atribucion?: string } = { id: 'ruta-1' };
 
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ id: 'ruta-1' }),
+  useLocalSearchParams: () => mockParametros,
   useRouter: () => ({ back: mockBack, push: mockPush, replace: mockReplace }),
 }));
 
@@ -23,9 +26,11 @@ let mockEstadoRuta: {
   ruta: RutaVista | null;
   cargando: boolean;
   usando: boolean;
+  derivando: boolean;
   error: string | null;
   guardado: null;
   usar: typeof mockUsar;
+  derivar: typeof mockDerivar;
   recargar: jest.Mock;
 };
 
@@ -63,9 +68,11 @@ function estadoRuta(parcial: Partial<typeof mockEstadoRuta> = {}) {
     ruta: RUTA,
     cargando: false,
     usando: false,
+    derivando: false,
     error: null,
     guardado: null,
     usar: mockUsar,
+    derivar: mockDerivar,
     recargar: jest.fn(),
     ...parcial,
   };
@@ -77,6 +84,8 @@ describe('detalle de ruta', () => {
     mockPush.mockReset();
     mockReplace.mockReset();
     mockUsar.mockReset().mockResolvedValue(null);
+    mockDerivar.mockReset().mockResolvedValue(null);
+    mockParametros = { id: 'ruta-1' };
     mockEstadoRuta = estadoRuta();
   });
 
@@ -109,5 +118,45 @@ describe('detalle de ruta', () => {
       }),
     );
     expect(mockPush).toHaveBeenCalledWith('/poi/poi-1');
+  });
+
+  it('deriva la ruta con atribución y navega a la copia (OLA-2)', async () => {
+    mockDerivar.mockResolvedValue({
+      id: 'ruta-nueva',
+      rutaOrigenId: 'ruta-1',
+      version: 2,
+      esDerivada: true,
+      atribucion: 'Basada en la ruta "Ruta del paisaje" de Equipo Trekko',
+      titulo: 'Ruta del paisaje',
+      paradas: [{ poiId: 'poi-1', orden: 1, duracionVisitaMin: 90 }],
+    });
+
+    await render(<PantallaRuta />);
+    await fireEvent.press(screen.getByTestId(TESTID.rutaDerivar));
+
+    expect(mockDerivar).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/ruta/[id]',
+      params: {
+        id: 'ruta-nueva',
+        atribucion: 'Basada en la ruta "Ruta del paisaje" de Equipo Trekko',
+      },
+    });
+  });
+
+  it('muestra la atribución cuando llega como parámetro de la ruta', async () => {
+    mockParametros = {
+      id: 'ruta-nueva',
+      atribucion: 'Basada en la ruta "Ruta del paisaje" de Equipo Trekko',
+    };
+
+    await render(<PantallaRuta />);
+
+    expect(screen.getByTestId(TESTID.rutaAtribucion)).toBeOnTheScreen();
+    expect(
+      screen.getByText('Basada en la ruta "Ruta del paisaje" de Equipo Trekko', {
+        exact: false,
+      }),
+    ).toBeOnTheScreen();
   });
 });

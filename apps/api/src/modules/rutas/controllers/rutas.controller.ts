@@ -32,10 +32,14 @@ import type { UsuarioAutenticado } from '../../../common/decorators/usuario-actu
 import { ActualizarRutaDto } from '../dto/actualizar-ruta.dto';
 import { CopiarRutaDto } from '../dto/copiar-ruta.dto';
 import { CreateRutaDto } from '../dto/create-ruta.dto';
+import {
+  DerivarRutaDto,
+  RutaDerivadaDto,
+} from '../dto/derivar-ruta.dto';
 import { ItinerarioGuardadoDto } from '../dto/itinerario.dto';
 import { RutaDto, RutaPaginaDto } from '../dto/ruta.dto';
 import { RutasQueryDto } from '../dto/rutas.query.dto';
-import { RutasService } from '../services/rutas.service';
+import { RutasService, type RutaDerivada } from '../services/rutas.service';
 
 /** E-15…E-19: rutas y copia a itinerario. */
 @ApiTags('rutas')
@@ -131,5 +135,21 @@ export class RutasController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ItinerarioGuardado> {
     return this.rutas.copiar(id, usuario, dto);
+  }
+
+  @Post(':id/derivar')
+  @ApiOperation({
+    summary: 'Deriva una ruta nueva con atribución (E-53)',
+  })
+  @ApiCreatedResponse({ type: RutaDerivadaDto })
+  @ApiBadRequestResponse({ description: 'DATOS_INVALIDOS' })
+  @ApiNotFoundResponse({ description: 'NO_ENCONTRADO' })
+  @ApiUnauthorizedResponse({ description: 'NO_AUTENTICADO' })
+  derivar(
+    @Param('id') id: string,
+    @Body() dto: DerivarRutaDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<RutaDerivada> {
+    return this.rutas.derivar(id, usuario, dto.titulo);
   }
 }

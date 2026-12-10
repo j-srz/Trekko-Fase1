@@ -15,6 +15,13 @@ import {
 } from '@/core/theme/tokens';
 import { BotonesContacto } from '@/features/catalogo/components/BotonesContacto';
 import { EstadoAbierto } from '@/features/catalogo/components/EstadoAbierto';
+import { BotonFavorito } from '@/features/fichas/components/BotonFavorito';
+import { FilaOferta } from '@/features/fichas/components/FilaOferta';
+import { ListaResenas } from '@/features/fichas/components/ListaResenas';
+import { useFavorito } from '@/features/fichas/hooks/useFavorito';
+import { useOfertasLugar } from '@/features/fichas/hooks/useOfertasLugar';
+import { useResenas } from '@/features/fichas/hooks/useResenas';
+import { RUTAS_FICHA, TESTID as TESTID_FICHA, testIdOferta } from '@/features/fichas/types';
 import {
   etiquetaDia,
   formatearCosto,
@@ -88,7 +95,11 @@ function BotonVolver({ onPress }: { onPress: () => void }) {
 }
 
 function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void }) {
+  const router = useRouter();
   const [errorMapa, setErrorMapa] = useState<string | null>(null);
+  const favorito = useFavorito(poi.id);
+  const resenas = useResenas(poi.id);
+  const ofertas = useOfertasLugar(poi.id);
   const estado = estadoDeHorario(poi.horario);
   const horario = poi.horario;
   const fotos = poi.fotos.filter((foto) => /^https?:\/\//.test(foto));
@@ -100,6 +111,7 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
   const direccion = poi.direccion?.trim() ?? '';
 
   useAnuncioAccesible(errorMapa);
+  useAnuncioAccesible(favorito.error);
 
   const abrirMapa = async () => {
     const abierto = await abrirEnlace(enlaceMapa(poi.ubicacion));
@@ -156,6 +168,23 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         <Text allowFontScaling style={estilos.resenas}>
           {textoResenas(poi.puntuacionVisible, poi.numResenas)}
         </Text>
+        <View style={estilos.filaFavorito}>
+          <BotonFavorito
+            activo={favorito.esFavorito}
+            cargando={favorito.cargando || favorito.guardando}
+            deshabilitado={!favorito.disponible}
+            onPress={() => void favorito.alternar()}
+            testID={TESTID_FICHA.favorito}
+          />
+          <Text allowFontScaling style={estilos.favoritoTexto}>
+            {t('ficha.favAyuda')}
+          </Text>
+        </View>
+        {favorito.error !== null ? (
+          <Text allowFontScaling style={estilos.error}>
+            {favorito.error}
+          </Text>
+        ) : null}
       </View>
 
       {restoFotos.length > 0 ? (
@@ -182,6 +211,29 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         <Text allowFontScaling style={estilos.parrafo}>
           {descripcion.length > 0 ? descripcion : t('catalogo.sinDescripcion')}
         </Text>
+      </Seccion>
+
+      <Seccion titulo={t('ficha.secciones.ofertas')}>
+        {ofertas.cargando ? (
+          <Text allowFontScaling style={estilos.parrafo}>
+            {t('ficha.cargandoOfertas')}
+          </Text>
+        ) : ofertas.ofertas.length === 0 ? (
+          <Text allowFontScaling style={estilos.parrafo}>
+            {ofertas.sinRed ? t('ficha.sinConexionSeccion') : t('ficha.sinOfertas')}
+          </Text>
+        ) : (
+          <View testID={TESTID_FICHA.ofertas}>
+            {ofertas.ofertas.map((oferta) => (
+              <FilaOferta
+                key={oferta.id}
+                oferta={oferta}
+                onPress={() => router.push(RUTAS_FICHA.detalle(oferta.id))}
+                testID={testIdOferta(oferta.id)}
+              />
+            ))}
+          </View>
+        )}
       </Seccion>
 
       <Seccion titulo={t('catalogo.horario')}>
@@ -225,6 +277,15 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
         <Text allowFontScaling style={estilos.costo}>
           {formatearCosto(poi.costoPromedio)}
         </Text>
+      </Seccion>
+
+      <Seccion titulo={t('ficha.secciones.resenas')}>
+        <ListaResenas
+          cargando={resenas.cargando}
+          error={resenas.error}
+          resenas={resenas.resenas}
+          sinRed={resenas.sinRed}
+        />
       </Seccion>
 
       {/* La dirección con datos ya aparece bajo el título (UI-01). */}
@@ -323,14 +384,10 @@ export default function PantallaPoi() {
   const pie =
     poi === null ? undefined : (
       <View style={estilos.pie}>
-        {/* Guardar lugares es Fase 2 (FRONT-08): aún no hay endpoint de
-            favoritos. Se mantiene visible y deshabilitado (UI-01-08). */}
         <Boton
-          deshabilitado
-          etiqueta={t('catalogo.guardar')}
-          onPress={() => undefined}
-          testID={TESTID.fichaGuardar}
-          variante={VARIANTE.secundario}
+          etiqueta={t('ficha.yaEstuve')}
+          onPress={() => router.push(RUTAS_FICHA.experiencia(poi.id))}
+          testID={TESTID_FICHA.yaEstuve}
         />
         <BotonesContacto
           contacto={poi.contacto}
@@ -474,6 +531,17 @@ const estilos = StyleSheet.create({
   resenas: {
     ...tipografia.secundario,
     color: colores.textoPrimario,
+  },
+  filaFavorito: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.sm,
+    paddingTop: espacio.xs,
+  },
+  favoritoTexto: {
+    ...tipografia.secundario,
+    color: colores.textoSecundario,
+    flexShrink: 1,
   },
   seccion: {
     gap: espacio.xs,
