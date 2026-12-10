@@ -44,3 +44,7 @@ apps/mobile/ios/
 infra/nginx/certs/
 infra/backups/
 .deploy/
+
+# Datos pesados locales (no se versionan ni se suben a EAS)
+infra/valhalla/data/
+docs/datos/piloto/fotos/
