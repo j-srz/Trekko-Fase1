@@ -1816,3 +1816,49 @@
 ## Archivos adicionales justificados (fuera del listado literal del bloque)
 - `apps/api/src/modules/auth/services/{auth,token}.service.ts`: B5 necesita identificar opcionalmente al usuario en endpoints `@Publico()`; se centraliza en `AuthService` para no duplicar la verificación del JWT en cada módulo (OLA2B5-01).
 - `packages/contracts/src/tipos/rutas.ts`: el contrato de E-53 no existía y el móvil/admin lo consumirán después; es aditivo.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 - Ola 2 / OLA-2-B5 (parte móvil A: panel del prestador).**
+
+## Qué se agregó o cambió
+- Nueva feature `apps/mobile/src/features/prestador/` con:
+  - `types.ts` (rutas tipadas, constantes de valores técnicos, testID, estados y tipos de formulario).
+  - `services/`: `prestador.service.ts`, `negocio.service.ts`, `servicios.service.ts`, `actividades.service.ts`, `tarifas.service.ts`, `fotos.service.ts`, `errores-prestador.ts`, `rutas-api.ts`, `formulario.ts`, `horario-editor.ts`, `lugar-form.ts`, `servicio-form.ts`, `actividad-form.ts` y `tarifa-form.ts`.
+  - `hooks/`: `usePrestador`, `useNegocio`, `useLugar`, `useServicios`, `useServicio`, `useActividades`, `useActividad`, `useTarifas`, `useFotos`, `useFichasPropias` y `useOpcionesCatalogo`.
+  - `components/`: `FilaEnlace`, `SelectorOpciones`, `CampoContacto`, `CamposDireccion`, `EditorHorario`, `BotonUbicacion`, `TarjetaSuscripcion`, `SelectorFicha`, `FormularioPrestador`, `FormularioNegocio`, `FormularioLugar`, `FormularioServicio`, `FormularioActividad`, `FormularioTarifa`, `FormularioFoto` y `etiquetas.ts`.
+- Pantallas nuevas en `apps/mobile/app/prestador/`: panel, registro, edición, negocio, suscripción, lugares (`nuevo` y `[id]`), servicios (`lista`, `nuevo` y `[id]`), actividades (`lista`, `nuevo` y `[id]`), tarifas (selector y `[fichaId]`) y fotos (selector y `[fichaId]`).
+- `apps/mobile/app/(tabs)/perfil.tsx`: fila «Soy prestador» que abre `/prestador/index`.
+- `apps/mobile/src/core/i18n/es.ts`: sección `prestador` completa (panel, formularios, tarifas, fotos, suscripción y errores).
+- `apps/mobile/app.config.ts`: `platforms: ['android', 'ios']` para que `expo export` no intente web (no hay `react-native-web`).
+- Pruebas nuevas: 6 suites de servicios/reglas y 4 de pantallas (`panel`, `negocio`, `tarifas` y entrada desde Cuenta). 78 suites / 379 pruebas en total.
+
+## Motivo
+- Ejecutar la parte móvil A de OLA-2-B5 (panel del prestador, negocio/lugares, servicios, actividades, tarifas y fotos) usando solo los endpoints y contratos ya existentes.
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`, no se ejecutaron migraciones ni seeds y no se modificó API, admin ni contratos.
+- No se agregaron permisos nativos: la ubicación reutiliza `expo-location` en primer plano (FRONT-05). No hay migración WatermelonDB.
+- El panel es online-only; la sincronización offline de estas entidades queda pendiente (ver `docs/DECISIONES.md`, OLA2B5-M01).
+
+## Archivos afectados
+- `apps/mobile/app/(tabs)/perfil.tsx`
+- `apps/mobile/app.config.ts`
+- `apps/mobile/app/prestador/**` (25 pantallas/archivos de ruta)
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/prestador/**` (tipos, servicios, hooks, componentes y pruebas)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `corepack pnpm --filter mobile typecheck`: verde.
+- `corepack pnpm --filter mobile lint`: verde (0 errores, 0 avisos).
+- `corepack pnpm --filter mobile test`: 78 suites / 379 pruebas verdes (incluye `lint-fronteras`).
+- `corepack pnpm --filter mobile exec expo export`: verde (bundles Android e iOS).
+
+## Pendientes
+- Validar el flujo completo en device con un development build (no hay build nativo en esta máquina, F0101-19).
+- Subida real de fotos (el API solo guarda URL) y borrado de media.
+- Offline de prestador/negocio/servicios/actividades/tarifas.
+- Selector multi-negocio y edición de `categoriaSlug` del negocio (el PATCH propio solo acepta nombre y contacto).
+- Editor de área de cobertura GeoJSON para modalidades `zona`/`a_domicilio`.
