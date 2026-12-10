@@ -49,16 +49,27 @@ function etiquetaVerFicha(nombre: string): string {
   return `${t('itinerarios.rutas.verFicha')}: ${nombre}`;
 }
 
+function textoAtribucion(atribucion: string): string {
+  return `${atribucion} ${t('itinerarios.rutas.atribucionDetalle')}`;
+}
+
 /** Detalle de una ruta publicada y "Usar esta ruta" (FRONT-06 tarea 6). */
 export default function PantallaRuta() {
-  const parametros = useLocalSearchParams<{ id?: string | string[] }>();
+  const parametros = useLocalSearchParams<{
+    id?: string | string[];
+    atribucion?: string | string[];
+  }>();
   const router = useRouter();
   const { conectado } = useConectividad();
   const id = Array.isArray(parametros.id) ? parametros.id[0] : parametros.id;
+  const atribucion = Array.isArray(parametros.atribucion)
+    ? parametros.atribucion[0]
+    : parametros.atribucion;
   const rutaId = id ?? '';
-  const { ruta, cargando, usando, error, usar, recargar } = useRuta(rutaId, {
-    conectado,
-  });
+  const { ruta, cargando, usando, derivando, error, usar, derivar, recargar } =
+    useRuta(rutaId, {
+      conectado,
+    });
   const [fecha, setFecha] = useState(fechaLocalHoy());
   const [errorFecha, setErrorFecha] = useState<string | undefined>(undefined);
 
@@ -79,6 +90,16 @@ export default function PantallaRuta() {
     }
   };
 
+  const onDerivar = async () => {
+    const derivada = await derivar();
+    if (derivada !== null) {
+      router.push({
+        pathname: '/ruta/[id]',
+        params: { id: derivada.id, atribucion: derivada.atribucion },
+      });
+    }
+  };
+
   // Se conservan las acciones y testID actuales: solo «Usar esta ruta» tiene
   // comportamiento disponible en Fase 1.
   const pie =
@@ -91,6 +112,17 @@ export default function PantallaRuta() {
           }
           onPress={() => void onUsar()}
           testID={TESTID.rutaUsar}
+        />
+        <Boton
+          cargando={derivando}
+          etiqueta={
+            derivando
+              ? t('itinerarios.rutas.derivando')
+              : t('itinerarios.rutas.usarComoBase')
+          }
+          onPress={() => void onDerivar()}
+          testID={TESTID.rutaDerivar}
+          variante={VARIANTE.secundario}
         />
         <View style={estilos.accionesSecundarias}>
           {/* Guardar la ruta sin crear itinerario es Fase 2: no hay endpoint
@@ -152,6 +184,16 @@ export default function PantallaRuta() {
               <Icono color={colores.azulProfundo} name={ICONO_VOLVER} size={22} />
             </Pressable>
           </View>
+
+          {atribucion !== undefined && atribucion.trim().length > 0 ? (
+            <View testID={TESTID.rutaAtribucion}>
+              <Banner
+                mensaje={textoAtribucion(atribucion)}
+                tipo={TIPO_BANNER.aviso}
+                titulo={t('itinerarios.rutas.atribucionTitulo')}
+              />
+            </View>
+          ) : null}
 
           <View style={estilos.encabezadoRuta}>
             <View style={estilos.chipTipo}>

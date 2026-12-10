@@ -1862,3 +1862,47 @@
 - Offline de prestador/negocio/servicios/actividades/tarifas.
 - Selector multi-negocio y edición de `categoriaSlug` del negocio (el PATCH propio solo acepta nombre y contacto).
 - Editor de área de cobertura GeoJSON para modalidades `zona`/`a_domicilio`.
+
+## 2026-12-10 - OLA-2-B5 móvil B: explorador de fichas, reseñas y rutas derivadas
+
+## Qué se agregó o cambió
+- Nuevas rutas `app/ficha/[id]/index.tsx` (detalle de servicio/actividad/lugar/evento) y `app/ficha/[id]/experiencia.tsx` (check-in, reseña y aporte).
+- Nuevo perfil público `app/prestador-publico/[id].tsx` con verificación, idiomas, contacto y servicios.
+- `app/poi/[id].tsx`: lista de servicios/actividades del lugar, reseñas con marca «Ejemplo», corazón de favoritos y CTA «Ya estuve aquí».
+- `app/ruta/[id].tsx`: botón «Usar como base» (`POST /rutas/:id/derivar`) y banner de atribución de la copia.
+- Nueva feature `src/features/fichas/**`: tipos, formato, servicios de lectura/reputación y hooks (`useFicha`, `useResenas`, `useOfertasLugar`, `useFavorito`, `useExperiencia`, `usePrestadorPublico`) + componentes (`ListaTarifas`, `ListaResenas`, `BotonFavorito`, `SelectorCalificacion`, `FilaOferta`).
+- `src/features/catalogo/components/BotonesContacto.tsx` acepta los orígenes `ficha` y `prestador`.
+- `src/features/itinerarios/services/rutas.service.ts` y `hooks/useRutas.ts`: derivación y lectura remota de una ruta propia no publicada.
+- `src/core/i18n/es.ts`: cadenas nuevas de ficha, experiencia, prestador público y derivación.
+- Ajuste mínimo en `src/features/prestador/types.ts` (`RUTAS_PRESTADOR.panel = '/prestador'`) por la regeneración de `typedRoutes` (decisión OLA2B5-M20).
+- Pruebas nuevas: 3 suites de servicio (`fichas.service`, `experiencia.service`, `rutas.service` ampliada), 1 de hook (`useFavorito`) y 3 de pantalla (`ficha-detalle`, `experiencia`, `prestador-publico`) además de ampliar POI y detalle de ruta.
+
+## Motivo
+- Ejecutar la parte móvil B de OLA-2-B5 usando solo endpoints y contratos existentes: detalle de ficha, check-in, reseñas, aportes, favoritos, perfil público y «Usar como base».
+
+## Estado de las bases y nativos
+- No se tocó `trekko_dev`, no se ejecutaron migraciones ni seeds y no se modificaron API, admin, contratos ni la parte A del panel.
+- No hay migración WatermelonDB ni caché nueva. El flujo de experiencia es online-only (sin `cola_sync`).
+- No se pidieron permisos nativos nuevos.
+
+## Archivos afectados
+- `apps/mobile/app/ficha/**`, `apps/mobile/app/prestador-publico/**`
+- `apps/mobile/app/poi/[id].tsx`, `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/features/fichas/**`
+- `apps/mobile/src/features/catalogo/components/BotonesContacto.tsx`
+- `apps/mobile/src/features/itinerarios/{services, hooks, types, __tests__}`
+- `apps/mobile/src/features/catalogo/__tests__/ficha.test.tsx`
+- `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/src/features/prestador/types.ts` (una constante de ruta)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `corepack pnpm --filter mobile lint`: verde (0 errores).
+- `corepack pnpm --filter mobile typecheck`: verde, incluida la regeneración de `typedRoutes`.
+- `corepack pnpm --filter mobile test`: 84 suites / 415 pruebas verdes.
+- `corepack pnpm --filter mobile exec expo export`: verde (bundles Android e iOS).
+
+## Pendientes
+- Offline de check-in, reseñas y aportes (encolarlos en `cola_sync` requiere handler y decisión de Ola 3/4).
+- Validar en device con development build: flujo completo, a11y y cámara/fotos (las fotos del aporte quedan fuera).
+- Fotos de aporte: la UI no las envía en esta ola (solo texto y duración).

@@ -4,6 +4,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { RutaDerivada } from '@trekko/contracts';
+
 import { HORA_INICIO_POR_DEFECTO } from '@/core/config/itinerario';
 import { t } from '@/core/i18n/es';
 
@@ -86,9 +88,11 @@ export interface EstadoUseRuta {
   ruta: RutaVista | null;
   cargando: boolean;
   usando: boolean;
+  derivando: boolean;
   error: string | null;
   guardado: ItinerarioVista | null;
   usar: (fecha: string) => Promise<ItinerarioVista | null>;
+  derivar: (titulo?: string) => Promise<RutaDerivada | null>;
   recargar: () => Promise<void>;
 }
 
@@ -98,6 +102,7 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
   const [ruta, setRuta] = useState<RutaVista | null>(null);
   const [cargando, setCargando] = useState(true);
   const [usando, setUsando] = useState(false);
+  const [derivando, setDerivando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState<ItinerarioVista | null>(null);
   // Un doble toque en «Usar esta ruta» no debe crear dos itinerarios.
@@ -188,5 +193,40 @@ export function useRuta(id: string, opciones: OpcionesUseRuta = {}): EstadoUseRu
     [conectado, id, servicio],
   );
 
-  return { ruta, cargando, usando, error, guardado, usar, recargar: cargar };
+  const derivar = useCallback(
+    async (titulo?: string): Promise<RutaDerivada | null> => {
+      if (enCurso.current) {
+        return null;
+      }
+      enCurso.current = true;
+      setDerivando(true);
+      setError(null);
+      try {
+        return await servicio.derivarRuta(id, titulo);
+      } catch (fallo) {
+        setError(
+          esErrorDeRed(fallo)
+            ? t('itinerarios.rutas.derivarError')
+            : mensajeErrorItinerarios(fallo),
+        );
+        return null;
+      } finally {
+        enCurso.current = false;
+        setDerivando(false);
+      }
+    },
+    [id, servicio],
+  );
+
+  return {
+    ruta,
+    cargando,
+    usando,
+    derivando,
+    error,
+    guardado,
+    usar,
+    derivar,
+    recargar: cargar,
+  };
 }

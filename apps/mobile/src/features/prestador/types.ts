@@ -23,7 +23,7 @@ import type { TipoBanner, TonoInsignia, VarianteBoton } from '@/shared/ui';
 
 /** Rutas del panel (expo-router). */
 export const RUTAS_PRESTADOR = {
-  panel: '/prestador/index',
+  panel: '/prestador',
   registro: '/prestador/registro',
   editar: '/prestador/editar',
   negocio: '/prestador/negocio',

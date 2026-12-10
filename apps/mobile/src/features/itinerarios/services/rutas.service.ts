@@ -8,6 +8,8 @@
 import type {
   CategoriaPublica,
   ItinerarioGuardado,
+  Ruta as RutaContrato,
+  RutaDerivada,
 } from '@trekko/contracts';
 import * as Crypto from 'expo-crypto';
 
@@ -83,6 +85,7 @@ export interface ServicioRutas {
     horaInicio: string,
     conectado: boolean | null,
   ): Promise<ItinerarioVista>;
+  derivarRuta(id: string, titulo?: string): Promise<RutaDerivada>;
   sincronizar: () => Promise<void>;
 }
 
@@ -144,6 +147,30 @@ function aParadaVista(
   };
 }
 
+function aVistaDesdeContrato(ruta: RutaContrato): RutaVista {
+  return {
+    id: ruta.id,
+    tipo: normalizarTipo(ruta.tipo),
+    estado: normalizarEstado(ruta.estado),
+    titulo: ruta.titulo,
+    descripcion: ruta.descripcion ?? null,
+    municipioId: ruta.municipioId,
+    autor: ruta.autor,
+    costoEstimado: Number.isFinite(ruta.costoEstimado) ? ruta.costoEstimado : 0,
+    duracionMin: Number.isFinite(ruta.duracionMin) ? ruta.duracionMin : 0,
+    usos: Number.isFinite(ruta.usos) ? ruta.usos : 0,
+    publicadaEn: ruta.publicadaEn,
+    paradas: ruta.paradas.map((parada) => ({
+      poiId: parada.poiId,
+      orden: parada.orden,
+      duracionVisitaMin: parada.duracionVisitaMin,
+      nombre: parada.nombre,
+      categoriaSlug: parada.categoriaSlug,
+      costoPromedio: parada.costoPromedio,
+    })),
+  };
+}
+
 export class RutasService implements ServicioRutas {
   constructor(private readonly deps: DependenciasRutas = dependenciasPorDefecto) {}
 
@@ -163,12 +190,26 @@ export class RutasService implements ServicioRutas {
   async obtenerRuta(id: string): Promise<RutaVista | null> {
     const local = await this.deps.rutaRepo.obtenerRuta(id);
     if (local === null) {
-      return null;
+      // Una ruta recién derivada es un borrador propio que el pull de E-15 no
+      // publica. `GET /rutas/:id` la devuelve para el dueño autenticado.
+      return this.obtenerRutaRemota(id);
     }
     return {
       ...aResumen(local.ruta),
       paradas: local.paradas.map(aParadaVista),
     };
+  }
+
+  private async obtenerRutaRemota(id: string): Promise<RutaVista | null> {
+    try {
+      const remota = await this.deps.cliente.get<RutaContrato>(
+        `/rutas/${encodeURIComponent(id)}`,
+      );
+      return aVistaDesdeContrato(remota);
+    } catch {
+      // Sin red, 401 o 404: la pantalla muestra «no encontrada»/sin conexión.
+      return null;
+    }
   }
 
   async usarRuta(
@@ -187,6 +228,15 @@ export class RutasService implements ServicioRutas {
       }
     }
     return this.usarRutaOffline(id, fecha, horaInicio);
+  }
+
+  /** `POST /rutas/:id/derivar`: copia con atribución; la original no cambia. */
+  derivarRuta(id: string, titulo?: string): Promise<RutaDerivada> {
+    const cuerpo = titulo === undefined ? {} : { titulo };
+    return this.deps.cliente.post<RutaDerivada>(
+      `/rutas/${encodeURIComponent(id)}/derivar`,
+      cuerpo,
+    );
   }
 
   private async usarRutaOnline(

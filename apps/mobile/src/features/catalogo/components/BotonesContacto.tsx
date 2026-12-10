@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ContactoPoi, EnlacesPoi, OrigenContactoPoi } from '@trekko/contracts';
+import type {
+  ContactoPoi,
+  EnlacesPoi,
+  OrigenContactoFicha,
+  OrigenContactoPoi,
+} from '@trekko/contracts';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
@@ -14,8 +19,22 @@ import { REGION_VIVA, TESTID, VARIANTE } from '../types';
 type Props = {
   enlaces?: EnlacesPoi | null;
   contacto?: ContactoPoi | null;
-  origen?: OrigenContactoPoi | null;
+  /** `ficha` y `prestador` los usa el detalle de fichas de Ola 2. */
+  origen?: OrigenContactoPoi | OrigenContactoFicha | null;
 };
+
+function etiquetaOrigen(origen: OrigenContactoPoi | OrigenContactoFicha): string {
+  switch (origen) {
+    case 'negocio':
+      return t('catalogo.contacto.origenNegocio');
+    case 'prestador':
+      return t('catalogo.contacto.origenPrestador');
+    case 'ficha':
+      return t('catalogo.contacto.origenFicha');
+    default:
+      return t('catalogo.contacto.origenLugar');
+  }
+}
 
 /**
  * Botones de contacto directo (FRONT-04 tarea 5). Se ocultan si falta el dato y
@@ -40,9 +59,7 @@ export function BotonesContacto({ enlaces, contacto, origen }: Props) {
     <View style={estilos.contenedor}>
       {origen !== null && origen !== undefined ? (
         <Text allowFontScaling style={estilos.origen}>
-          {origen === 'negocio'
-            ? t('catalogo.contacto.origenNegocio')
-            : t('catalogo.contacto.origenLugar')}
+          {etiquetaOrigen(origen)}
         </Text>
       ) : null}
       <View style={estilos.fila}>
