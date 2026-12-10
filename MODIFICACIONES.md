@@ -1362,3 +1362,260 @@
 - `apps/mobile/app/(tabs)/{inicio,directorio}.tsx`, `src/features/inicio/components/RutasDestacadas.tsx`, `src/core/i18n/es.ts`, `src/features/itinerarios/services/generador-local.service.ts` y sus pruebas.
 - `packages/itinerario-core/__tests__/generar-itinerario.spec.ts`.
 - `CAMBIOS_DISENO.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (UI-01-25, CAT-01…05), `MODIFICACIONES.md`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-06 - Detalle de Ruta: actualización visual y guía de datos pendientes (UI-01, continuación).**
+
+## Qué se agregó o cambió
+- Se reorganizó `app/ruta/[id].tsx` para acercarlo a la referencia móvil: portada con respaldo `SinFoto`, botón volver superpuesto, datos disponibles en tarjetas, timeline, autor, mapa de respaldo y acciones inferiores.
+- Se conservaron los estados, el flujo de fecha de «Usar esta ruta», las navegaciones y los `testID` existentes.
+- Los datos ausentes (portada, categoría de ruta, ubicación legible, alias, horario/traslado y coordenadas del mapa) quedaron señalados con comentarios `TODO: Conectar con DeepSeek`; no se añadieron datos ficticios.
+- Se añadió `GUIA_DB_DISENO.md` con el estado actual y una propuesta de campos, DTOs/endpoints, seeds y migración offline-first. No se modificaron tablas, contratos ni endpoints.
+- Se añadieron pruebas de pantalla para el respaldo visual, la fecha de uso y la navegación a la ficha de POI. `docs/PROGRESO.md` conserva UI-01 como pendiente de revisión visual humana.
+
+## Motivo
+- Ajustar únicamente la presentación del Detalle de Ruta a la referencia entregada, manteniendo el comportamiento Fase 1 y documentando los requisitos de datos que requieren aprobación e implementación posterior.
+- La propuesta de `GUIA_DB_DISENO.md` no sustituye decisiones aprobadas ni inicia migraciones.
+
+## Validación ejecutada
+- `corepack pnpm --filter mobile typecheck` ✅
+- `corepack pnpm --filter mobile lint` ✅ (con `jbr\bin` en el `PATH`)
+- `corepack pnpm --filter mobile exec jest --runInBand src/features/itinerarios/__tests__/ruta-detalle.test.tsx` ✅ **1 suite / 2 pruebas**
+- `git diff --check` ✅
+
+## Archivos afectados
+- `apps/mobile/app/ruta/[id].tsx`
+- `apps/mobile/src/features/itinerarios/__tests__/ruta-detalle.test.tsx`
+- `GUIA_DB_DISENO.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — UI-02: carga incremental del Directorio y portada de POI.**
+
+## Qué se agregó o cambió
+- El Directorio conserva los filtros, el conteo completo y el orden local, pero entrega los POIs visibles en lotes de 20. Cambiar los filtros reinicia la lista y su desplazamiento; se mantienen `FlatList`, testIDs, estados vacíos, refresh y navegación.
+- `imagenUrl` llega en los resúmenes E-08/E-10 y el resumen embebido en E-09 desde la primera foto almacenada. La caché actualiza la portada en `fotos_json` sin borrar fotos de detalle cuando el campo se omite; `null` representa ausencia.
+- En respuesta a la carga lenta observada al sincronizar el catálogo (509 POIs activos en el servidor; la caché avanzó de 358 a 467 mientras el cursor seguía sin actualizarse), el pull móvil aplica cada página E-10 (hasta 50 registros) con una única transacción `database.write` + `database.batch`, agrupando altas, actualizaciones y bajas sin cambiar el cursor ni la paginación REST. Ajuste autorizado por el humano.
+- Se añadieron pruebas de portada, lote incremental, reinicio por filtro, conteo y ausencia/preservación de fotos. No se modificaron migraciones, seeds ni datos de ruta.
+
+## Motivo
+- Ejecutar el alcance aprobado de UI-02, mantener la interfaz y el uso offline, y evitar renderizar de una vez todas las filas visibles del Directorio. No se afirma una mejora medida en dispositivo.
+
+## Validación ejecutada
+- API: `typecheck`, `lint`, `lint:arch`, `build` y `test/catalogo.e2e-spec.ts` ✅
+- Móvil: `typecheck`, `lint` y `test` ✅ **68 suites / 336 pruebas**; prueba dirigida del Directorio ✅ **7 pruebas**.
+- Optimización de sync: typecheck móvil ✅, ESLint dirigido ✅ y 8 pruebas dirigidas ✅. Prueba de 509 POIs: 11 lotes (10 páginas de 50 y una de 9); el test del repositorio comprueba una sola escritura y un `batch` para 50 deltas. Aún no se ha medido la mejora en device.
+- API ya activo, sin reinicio: `/health` → 200; `/docs-json` publica `PoiResumenDto.imagenUrl` como nullable.
+- `git diff --check` ✅
+
+## Archivos afectados
+- `docs/specs/FRONT/UI-02_Directorio_Incremental_y_Portada_POI.md`, `docs/specs/CONTRATO_API_REST.md`, `packages/contracts/src/tipos/pois.ts`
+- `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts,dto/poi-resumen.dto.ts}`, `apps/api/test/catalogo.e2e-spec.ts`
+- `apps/mobile/app/(tabs)/directorio.tsx`, `apps/mobile/src/features/catalogo/types.ts`, `apps/mobile/src/core/db/repositorios/poi-local.repo.ts` y sus pruebas, `apps/mobile/src/features/inicio/__tests__/directorio.test.tsx`
+- `apps/mobile/src/core/sync/sync.service.ts`, `apps/mobile/src/core/sync/__tests__/sync.pull.test.ts`, `apps/mobile/test/helpers/fakes-sync.ts`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — GEN-01: límites y preferencias del generador de itinerarios.**
+
+## Qué se agregó o cambió
+- El núcleo compartido hace cumplir el presupuesto total considerando visitas, traslados y hospedaje, también después de dividir una propuesta en dos días. El hospedaje solo se agrega cuando el costo de toda la propuesta queda dentro del tope.
+- La duración ingresada limita el total de actividades y traslados de todas las jornadas. Al dividir, se buscan dos jornadas equilibradas y no se conserva una división que exceda el máximo.
+- Se habilitaron ambiente y medio de transporte en el asistente sin rediseñar su estructura. Los modos aplican estimaciones por coordenadas: auto conserva su configuración, transporte público estima 20 km/h y $12 MXN por tramo, y a pie 4.5 km/h y $0. La interfaz aclara que no es navegación ni confirma disponibilidad.
+- E-10 incluye horario y duración opcionales; el móvil hace un pull completo de respaldo una sola vez, luego vuelve al cursor delta, y cachea esos campos sin borrarlos cuando recibe deltas antiguos.
+- Se corrigió el dato esperado de duración del fixture de catálogo (90 minutos) y se retiró la salida de depuración temporal de la e2e.
+
+## Motivo
+- Atender los límites de presupuesto/duración y las preferencias solicitadas, además de permitir que el generador offline evalúe horarios y duración de POIs aún no abiertos en la app.
+
+## Validación ejecutada
+- API: `typecheck`, `lint`, `lint:arch`, `build` y `test` ✅; **28 suites / 261 pruebas**.
+- Núcleo compartido: `test` ✅; **3 suites / 19 pruebas**.
+- E2E API dirigidas de catálogo y rutas ✅; **52 pruebas**.
+- Móvil: `typecheck`, `lint` y pruebas dirigidas de formulario, resultado, generador local, sync y caché POI ✅; **5 suites / 34 pruebas**.
+- `git diff --check` ✅
+- GEN-01 queda pendiente de aprobación humana; las estimaciones de transporte requieren datos reales antes de presentarse como navegación o costo definitivo.
+
+## Archivos afectados
+- `docs/specs/FRONT/GEN-01_Generador_Itinerarios.md`, `docs/specs/BACK/BACK-04_Modulo_Rutas_e_Itinerarios.md`, `docs/specs/FRONT/FRONT-06_Itinerarios_y_Modo_Offline.md`, `docs/specs/CONTRATO_API_REST.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`
+- `packages/contracts/src/tipos/{itinerarios,pois}.ts`, `packages/itinerario-core/src/{generar-itinerario,tipos}.ts` y sus pruebas/fixture
+- `apps/api/src/modules/{catalogo,rutas}/**` y `apps/api/test/{catalogo,rutas}.e2e-spec.ts`
+- `apps/mobile/src/core/{db/repositorios/poi-local.repo.ts,sync/sync.service.ts,i18n/es.ts}` y pruebas relacionadas
+- `apps/mobile/src/features/itinerarios/**`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: especificación del panel administrativo web (sin implementación).**
+
+## Qué se agregó o cambió
+- Se creó `docs/specs/WEB/WEB-01_Panel_Administrativo.md` con alcance para una SPA React/Vite independiente, administración de cuentas, POIs, reportes e itinerarios, autenticación admin existente y actualización de contadores cada 10 segundos.
+- Se añadió WEB-01 al índice de especificaciones y al tablero de progreso; queda bloqueado hasta la aprobación de QA-01 H4 y BACK-11.
+- Se registraron las decisiones confirmadas por el usuario. No se modificó código, API, móvil, migraciones, seeds ni credenciales.
+
+## Motivo
+- Convertir la solicitud del panel en un paso verificable sin inventar operaciones sobre datos que la API de Fase 1 todavía no expone ni saltar el flujo de aprobación spec-driven.
+- La cuenta activa se define como `estado='activa'`; los itinerarios listados son los no eliminados (`deleted_at IS NULL`). El humano confirmó que las cuentas son de solo lectura, las sanciones se aplican vía reportes y se pueden validar o descartar reportes abiertos.
+
+## Validación ejecutada
+- Revisión manual de consistencia con `00`, `01`, DB-07, BACK-11 y `CONTRATO_API_REST`.
+- No se ejecutan pruebas: cambio únicamente documental.
+- Se preservaron todos los cambios preexistentes del worktree; no se leyó `apps/mobile/.env`.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/specs/00_LEEME_INDICE_Y_PROTOCOLO.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: aprobación humana del alcance.**
+
+## Qué se agregó o cambió
+- Se registró la aprobación de la especificación WEB-01 en el documento del paso y en `docs/PROGRESO.md`.
+- No se inició la implementación porque QA-01 H4 aún no está aprobado y BACK-11 sigue pendiente; hacerlo ahora incumpliría la regla de fases.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — QA-01 H2: corte de verificación local.**
+
+## Qué se agregó o cambió
+- Se ejecutó el corte H2 sin corregir hallazgos, conforme al protocolo QA-01.
+- API: 28 suites/261 pruebas; núcleo: 3 suites/19 pruebas; ambas verificaciones pasan.
+- Móvil: 67/68 suites y 340/341 pruebas; falla el test de payload de itinerario por diferencias `ambiente`/`medioTransporte`.
+- `pnpm audit --prod --audit-level high` detectó 1 crítica y 2 altas en una dependencia transitiva de producción. El corte H2 queda NO APROBADO; detalle en `qa/reportes/QA-01_H2_2026-12-07.md`.
+- No se modificó código ni se ejecutó gitleaks sobre el worktree para no acceder al `.env` local.
+
+## Archivos afectados
+- `qa/reportes/QA-01_H2_2026-12-07.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: spec de remediación (sin implementación).**
+
+## Qué se agregó o cambió
+- Se creó `docs/specs/SEC/SEC-01_Remediacion_H2.md` para corregir, en un paso separado, el advisory de `cross-spawn` y el test móvil desactualizado registrado por QA H2.
+- Se fijó como propuesta el override exacto `cross-spawn@7.1.1`, sin actualización general de dependencias; el cambio del test queda condicionado a la aprobación de GEN-01.
+- SEC-01 queda pendiente de aprobación. No se modificó código, lockfile ni `.env`.
+
+## Archivos afectados
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`
+- `docs/specs/00_LEEME_INDICE_Y_PROTOCOLO.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: implementación y validación local.**
+
+## Qué se agregó o cambió
+- Se aplicó `pnpm.overrides.cross-spawn = 7.1.1` y se actualizó el lockfile con Corepack/pnpm; no se cambiaron TypeORM ni otras versiones directas.
+- Se actualizó únicamente la expectativa del test de parámetros de itinerario para incluir `ambiente: 'combinado'` y `medioTransporte: 'auto'`.
+- Se registró la evidencia y se marcó SEC-01 listo para revisión humana. QA-01 H2 permanece NO APROBADO; no se alteró el reporte histórico ni se ejecutó gitleaks sobre el worktree.
+
+## Validación ejecutada
+- `corepack pnpm audit --prod --audit-level high`: exit 0; 10 moderadas, ninguna alta/crítica.
+- Móvil: typecheck y lint verdes; 68 suites y 341 pruebas verdes.
+- API: typecheck, lint, lint:arch y build verdes; 28 suites/261 pruebas API y 3 suites/19 pruebas del núcleo verdes.
+- `git diff --check`: sin errores de whitespace.
+
+## Archivos afectados por SEC-01
+- `package.json`, `pnpm-lock.yaml`
+- `apps/mobile/src/features/itinerarios/__tests__/validacion.test.ts`
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`, `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — SEC-01: aprobación humana.**
+
+## Qué se agregó o cambió
+- El humano aprobó SEC-01 tras revisar la implementación y sus verificaciones locales.
+- Se registró la aprobación en el spec, el tablero de progreso y las decisiones técnicas.
+- QA-01 H2 continúa NO APROBADO; esta aprobación no habilita H3/H4 ni WEB-01.
+
+## Archivos afectados
+- `docs/specs/SEC/SEC-01_Remediacion_H2.md`
+- `docs/DECISIONES.md`
+- `docs/PROGRESO.md`
+- `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — QA-01 H2: revalidación posterior a SEC-01.**
+
+## Qué se agregó o cambió
+- Se creó un reporte de seguimiento separado; el reporte inicial se conserva sin cambios.
+- Revalidación ejecutada en `step/SEC-01` con desviación autorizada por el humano, porque el cambio a `step/QA-01` habría sobrescrito modificaciones locales. Git abortó el cambio de rama sin tocar el worktree.
+- Se registró resultado NO APROBADO: 10/18 criterios con evidencia satisfactoria; siguen pendientes secretos, producción, CSV, distribución y validación manual en dispositivo.
+- No se modificó código de producción ni se leyó el `.env`.
+
+## Verificaciones referenciadas
+- API: typecheck, lint, lint:arch, 28 suites/261 pruebas API + 3 suites/19 del núcleo, build; todo verde.
+- Móvil: typecheck, lint y 68 suites/341 pruebas; todo verde.
+- Se ejecutaron las pruebas del importador CSV para 300 filas y errores por línea: 2 pruebas pasan.
+- `pnpm audit --prod --audit-level high`: exit 0; 10 moderadas, 0 altas/críticas.
+- `git diff --check`: sin errores de whitespace.
+
+## Archivos afectados
+- `qa/reportes/QA-01_H2_2026-12-07_revalidacion_SEC-01.md`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: excepción humana y alcance parcial inicial.**
+
+## Qué se agregó o cambió
+- El humano autorizó comenzar WEB-01 antes de QA-01 H4/BACK-11, sin marcar esos prerrequisitos como completados.
+- Se limitó el primer tramo al resumen, cuentas, POIs e itinerarios con datos existentes. Los reportes se difieren hasta DB-07/BACK-11 para no inventar esquema ni reglas de sanción.
+- Se autorizó crear `step/WEB-01` desde el HEAD actual de `step/SEC-01` para no perder el worktree con cambios preexistentes; la desviación queda documentada.
+
+## Archivos afectados
+- `docs/specs/WEB/WEB-01_Panel_Administrativo.md`
+- `docs/DECISIONES.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-07 — WEB-01: API administrativa y primer tramo de la SPA.**
+
+## Qué se agregó o cambió
+- API: listados administrativos paginados para cuentas, POIs e itinerarios activos, protegidos por rol `admin`; `PATCH /admin/pois/:id` admite activar/ocultar un POI individual. SQL permanece en los repositories; los DTOs de cuentas no exponen hashes.
+- Pruebas API e2e para permisos, filtros/listados y transición de visibilidad de POIs e itinerarios no eliminados.
+- `apps/admin`: SPA React/Vite independiente con login API, tokens solo en memoria, refresh concurrente único, cierre de sesión, guardia de rol admin, métricas con polling visible de 10 s, páginas paginadas y filtros de cuentas/POIs, lista de itinerarios de solo lectura y confirmación de acción individual sobre POIs.
+- Reportes identificados explícitamente como diferidos; no se añadieron modelo, endpoints ni reglas de sanción.
+- Contrato REST documentado; CORS de ejemplo/CI incluye `http://localhost:5173`; el job `admin` de CI ejecuta typecheck, lint, pruebas y build.
+- Verificaciones locales: API typecheck/lint/lint:arch/build y e2e admin (1 suite, 4 pruebas); web typecheck/lint/test (3 pruebas)/build. Tras habilitar CORS en el `.env` local (solo se cambió la lista de orígenes, sin tocar secretos) y configurar la URL de API del panel, el frontend y el health responden 200, el preflight CORS acepta Vite y las rutas admin sin token responden 401.
+- Por autorización humana posterior, quedaron ejecutándose API en `localhost:3000` y panel web en `127.0.0.1:5173`. El login local con las credenciales de seed existentes devolvió cuenta con rol admin y el logout revocó la sesión (204); la contraseña no se imprimió, registró ni cambió.
+
+## Motivo
+- Ejecutar únicamente el primer tramo parcial autorizado de WEB-01, sin declarar aprobados QA-01 H4, BACK-11 ni el paso WEB-01 completo.
+- El lockfile fue actualizado junto con el workspace nuevo para conservar instalación reproducible; esta excepción ya está registrada en `docs/DECISIONES.md`.
+
+## Archivos afectados
+- `apps/admin/**`
+- `apps/api/src/modules/auth/**`, `apps/api/src/modules/catalogo/**`, `apps/api/src/modules/rutas/**`
+- `apps/api/test/admin-panel.e2e-spec.ts`
+- `apps/api/.env.example`, `.github/workflows/ci.yml`, `pnpm-lock.yaml`
+- `docs/specs/CONTRATO_API_REST.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`

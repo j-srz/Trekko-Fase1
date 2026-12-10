@@ -1,0 +1,318 @@
+# 04 · API REST
+
+**Estado:** ✅ Fase 1 implementada · 🟡 endpoints admin parciales · ⬜ Fase 2
+
+Base URL local: `http://localhost:3000`
+Swagger: `http://localhost:3000/docs` (deshabilitado en producción salvo `SWAGGER_ENABLED=true`)
+
+---
+
+## 1. Convenciones
+
+- JSON en `camelCase`; base de datos en `snake_case`.
+- Autenticación: `Authorization: Bearer <access token>`.
+- Fechas ISO 8601; fechas de calendario `YYYY-MM-DD`; horas `HH:mm`.
+- Paginación: `page` (1..N) y `limit` (máx. 100; por defecto 20/50 según endpoint).
+- Respuesta paginada: `{ data: [...], total, page, limit }`.
+- Errores:
+
+```json
+{
+  "statusCode": 409,
+  "codigo": "CUPO_LLENO",
+  "mensaje": "El grupo ya no tiene lugares disponibles.",
+  "requestId": "…",
+  "detalles": []
+}
+```
+
+| HTTP | Códigos |
+|---|---|
+| 400 | `DATOS_INVALIDOS`, `ITINERARIO_IMPOSIBLE`, `RUTA_INVALIDA` |
+| 401 | `NO_AUTENTICADO`, `TOKEN_EXPIRADO`, `CREDENCIALES_INVALIDAS` |
+| 403 | `SIN_PERMISO`, `CUENTA_SUSPENDIDA` |
+| 404 | `NO_ENCONTRADO` |
+| 409 | `CORREO_EN_USO`, `CUPO_LLENO`, `OPERACION_DUPLICADA`, `ESTADO_INVALIDO` |
+| 429 | `DEMASIADAS_PETICIONES` |
+
+- Los errores no revelan si un correo existe.
+- Throttler global: 100 req/min por IP; login: 5/min por IP+correo; sync: 30/min por usuario.
+
+---
+
+## 2. Endpoints de Fase 1
+
+| ID | Método y ruta | Rol | Estado | Notas |
+|---|---|---|---|---|
+| E-01 | `POST /auth/register` | Público | ✅ | Devuelve tokens y sesión iniciada |
+| E-02 | `POST /auth/login` | Público | ✅ | Tiempos y mensajes uniformes |
+| E-03 | `POST /auth/refresh` | Refresh token | ✅ | Rotación con detección de reutilización |
+| E-04 | `POST /auth/logout` | Autenticado | ✅ | Revoca refresh; idempotente |
+| E-05 | `GET /perfil` | Autenticado | ✅ | — |
+| E-06 | `PATCH /perfil` | Autenticado | ✅ | Nombre visible |
+| E-07 | `POST /perfil/modo` | Autenticado | ✅ | Solo roles poseídos |
+| E-08 | `GET /pois/cercanos` | Explorador | ✅ | `lat`, `lng`, `radio`, categoría, costo, `abiertoEn` |
+| E-09 | `GET /pois/:id` | Explorador | ✅ | Ficha completa |
+| E-10 | `GET /pois` | Explorador | ✅ | Listado y delta `actualizadoDesde` |
+| E-11 | `GET /categorias`, `GET /municipios` | Explorador | ✅ | Catálogos |
+| E-12 | `POST /itinerarios/generar` | Explorador | ✅ | Genera sin guardar |
+| E-13 | `POST /itinerarios` | Explorador | ✅ | Guarda con `opId` idempotente |
+| E-14 | `GET /itinerarios`, `GET /itinerarios/:id`, `DELETE /itinerarios/:id` | Dueño | ✅ | Borrado lógico/idempotente |
+| E-15 | `GET /rutas`, `GET /rutas/:id` | Explorador | ✅ | Publicadas |
+| E-16 | `POST /rutas` | Creador/Admin | ✅ | Borrador |
+| E-17 | `PATCH /rutas/:id` | Dueño/Admin | ✅ | Solo borrador |
+| E-18 | `POST /rutas/:id/publicar` | Dueño/Admin | ✅ | `borrador → validada → publicada` |
+| E-19 | `POST /rutas/:id/copiar` | Explorador | ✅ | Crea itinerario; incrementa usos |
+| E-20 | `POST /sync` | Autenticado | ✅ | 1–100 operaciones, 1 MB |
+| E-21 | `PATCH /negocios/:id` | Anfitrión dueño | ✅ | Ficha del negocio |
+| E-22 | `POST /pagos/webhook` | Público firmado | ✅ | HMAC `X-Pasarela-Firma` |
+| E-23 | `GET /health` | Público | ✅ | Liveness |
+
+### Endpoints añadidos (2026-12-09)
+
+| ID | Método y ruta | Rol | Estado |
+|---|---|---|---|
+| E-31 | `POST /resenas` | Explorador | 🟡 Adelantado a F1 |
+| E-47 | `POST /prestadores`, `GET/PATCH /prestadores/mio` | Autenticado / Prestador | ⬜ |
+| E-48 | `POST /negocios`, `POST /negocios/:id/lugares` | Prestador | ⬜ |
+| E-49 | `POST /servicios`, `PATCH/DELETE /servicios/:id`, `GET /servicios` | Prestador dueño / Público | ⬜ |
+| E-50 | `POST /actividades`, `PATCH/DELETE /actividades/:id`, `GET /actividades` | Prestador / Público | ⬜ |
+| E-51 | `GET/POST /fichas/:id/tarifas`, `PATCH/DELETE /tarifas/:id` | Público / Dueño | ⬜ |
+| E-52 | `POST /aportes`, `GET /fichas/:id/aportes` | Explorador | ⬜ |
+| E-53 | `POST /rutas/:id/derivar` | Explorador | ⬜ |
+| E-54 | `POST /media` | Prestador dueño | ⬜ |
+| E-55 | `GET /fichas/:id/duracion` | Público | ⬜ |
+| E-56 | `GET /prestadores/:id` | Público | ⬜ |
+| E-57 | `GET /admin/aportes`, `POST /admin/aportes/:id/moderar` | Admin | ⬜ |
+
+Reglas:
+
+- Un `servicio` debe tener `lugarId` o `puntoEncuentro`.
+- La renta es un servicio con `clase='renta'` y `modalidad='en_sitio'`.
+- El contacto se resuelve por precedencia `ficha → negocio → prestador`.
+- Las tarifas se listan por ficha; el generador usa `esBase`.
+- Copiar y modificar una ruta crea una ruta nueva con `rutaOrigenId` y `atribucion`.
+
+### Payloads clave
+
+**Registro**
+
+```json
+{ "nombre": "Ana", "correo": "ana@ejemplo.mx", "password": "mínimo 8", "aceptaAviso": true }
+```
+
+**Login** devuelve `{ usuario, tokens }`, donde `tokens` contiene `accessToken`, `accessExpiraEn` y `refreshToken`.
+
+**Generar itinerario**
+
+```json
+{
+  "municipioId": 3,
+  "fecha": "2026-12-20",
+  "duracionMin": 480,
+  "presupuestoMxn": 1200,
+  "intereses": ["gastronomia", "naturaleza"],
+  "personas": 2,
+  "modoTransporte": "auto"
+}
+```
+
+**Guardar itinerario** incluye `opId`, la propuesta completa y totales.
+
+**Sync**
+
+```json
+{
+  "operaciones": [
+    {
+      "opId": "uuid",
+      "tipo": "itinerario.guardar",
+      "ocurridoEn": "2026-12-09T18:00:00Z",
+      "datos": { }
+    }
+  ]
+}
+```
+
+Respuesta por operación: `ok`, `duplicada` o `rechazada` con `motivo`.
+
+### Payloads nuevos (2026-12-09)
+
+**Prestador**
+
+```json
+{
+  "tipo": "persona",
+  "nombre": "María González",
+  "telefono": "+524491234567",
+  "whatsapp": "+524491234567",
+  "idiomas": ["es"],
+  "descripcion": "Guía local de San José de Gracia"
+}
+```
+
+**Servicio**
+
+```json
+{
+  "prestadorId": "uuid",
+  "lugarId": "uuid-o-null",
+  "nombre": "Recorrido guiado por el centro",
+  "clase": "guia",
+  "modalidad": "punto_encuentro",
+  "puntoEncuentro": { "lat": 22.1467, "lng": -102.5253 },
+  "duracionMin": 90,
+  "precio": 250,
+  "unidadPrecio": "persona",
+  "capacidad": 12,
+  "idiomas": ["es", "en"]
+}
+```
+
+**Renta** (servicio del lugar)
+
+```json
+{
+  "prestadorId": "uuid",
+  "lugarId": "uuid-de-la-presa",
+  "nombre": "Renta de lancha",
+  "clase": "renta",
+  "modalidad": "en_sitio",
+  "precio": 200,
+  "unidadPrecio": "persona",
+  "capacidad": 6
+}
+```
+
+**Actividad**
+
+```json
+{
+  "lugarId": "uuid",
+  "nombre": "Sendero del cañón",
+  "modo": "autoguiada",
+  "dificultad": "media",
+  "duracionMin": 90,
+  "sendero": "LINESTRING(-102.54 22.10, -102.53 22.11)"
+}
+```
+
+**Tarifa**
+
+```json
+{
+  "nombre": "Adulto",
+  "tipoPersona": "adulto",
+  "precio": 120,
+  "unidad": "persona",
+  "esBase": true
+}
+```
+
+**Aporte**
+
+```json
+{
+  "fichaId": "uuid",
+  "tipo": "duracion",
+  "duracionMin": 95,
+  "texto": "Conviene llegar temprano; hay sombra.",
+  "visitaVerificada": true
+}
+```
+
+**Derivar ruta**
+
+```json
+{ "rutaOrigenId": "uuid", "nombre": "Mi versión de la tarde en San José" }
+```
+
+---
+
+## 3. Endpoints administrativos
+
+| Método y ruta | Rol | Estado |
+|---|---|---|
+| `GET /admin/usuarios` | admin | ✅ |
+| `GET /admin/pois` | admin | ✅ |
+| `POST /admin/pois` | admin | ✅ |
+| `PATCH /admin/pois/:id` | admin | ✅ |
+| `DELETE /admin/pois/:id` | admin | ✅ |
+| `POST /admin/negocios` | admin | ✅ |
+| `PATCH /admin/negocios/:id` | admin | ✅ |
+| `POST /admin/negocios/:id/suscripciones` | admin | ✅ |
+| `POST /admin/suscripciones/:id/activar` | admin | ✅ |
+| `POST /admin/suscripciones/:id/cancelar` | admin | ✅ |
+| `GET /admin/itinerarios` | admin | ✅ |
+| `GET /admin/reportes` | admin | ⬜ BACK-11 |
+| `POST /admin/reportes/:id/validar` | admin | ⬜ BACK-11 |
+| `POST /admin/reportes/:id/descartar` | admin | ⬜ BACK-11 |
+
+> El panel admin solo consume usuarios, POIs e itinerarios en su primer tramo.
+
+---
+
+## 4. Endpoints de Fase 2 (objetivo)
+
+| ID | Ruta | Módulo |
+|---|---|---|
+| E-30 | `POST /checkins` | gamificacion |
+| E-32 | `GET /mapa-personal`, `GET /insignias/mias`, `GET /ranking` | gamificacion |
+| E-33 | `GET /recompensas`, `POST /canjes`, `POST /canjes/validar` | gamificacion |
+| E-34 | `POST /grupos` | social |
+| E-35 | `GET /grupos`, `GET /grupos/:id`, `GET /grupos/mios` | social |
+| E-36 | `POST /grupos/:id/unirse` | social |
+| E-37 | `POST /grupos/:id/salir`, `DELETE /grupos/:id` | social |
+| E-38 | `GET /grupos/:id/secreto` | social |
+| E-39 | `POST /viajes/:id/iniciar` | social |
+| E-40 | `GET /viajes/:id`, `POST /viajes/:id/cancelar`, `POST /viajes/:id/eventos/:eventoId/completar` | social |
+| E-41 | `POST /viajes/:id/calificaciones`, `GET /usuarios/:id/karma` | social |
+| E-42 | `POST /dispositivos` | social |
+| E-43 | `POST /reportes` | auth |
+| E-44 | `POST /verificacion`, `GET /verificacion/estado` | auth |
+| E-45 | `POST /negocios/:id/reclamar`, `POST /negocios/:id/reclamar/confirmar`, `GET /negocios/mios` | anfitriones |
+| E-46 | `GET/POST/PATCH/DELETE /negocios/:id/promociones` | anfitriones |
+
+---
+
+## 5. Reglas de autorización
+
+- `JwtAuthGuard` global: toda ruta es privada salvo `@Publico()`.
+- `RolesGuard`: roles declarados por endpoint.
+- Propiedad: solo el dueño edita su negocio, ruta o itinerario; ajenos → 404.
+- Admin: puede operar catálogo y cuentas, pero no cambia contraseñas ni datos de otro usuario.
+- Sync: el `opId` de otro usuario → `DATOS_INVALIDOS`.
+
+---
+
+## 6. Idempotencia
+
+| Operación | Clave | Comportamiento |
+|---|---|---|
+| Guardar itinerario | `(usuario_id, op_id)` | Repetir devuelve el mismo id |
+| Sync | `sync_operacion.op_id` | `duplicada` con el resultado original |
+| Eliminar itinerario | `opId` | 204 idempotente |
+| Copiar ruta | `opId` | Una sola vez por usuario/ruta |
+| Unirse a grupo (F2) | `(grupo_id, usuario_id)` | Sin duplicado |
+
+---
+
+## 7. Compatibilidad y versionado
+
+- No hay `/v1`; la compatibilidad se mantiene agregando campos y evitando romper formas.
+- `packages/contracts` es la referencia de tipos; se compila a `dist`.
+- Cambios de esquema que afecten la respuesta deben reflejarse en contratos y en la app en el mismo paso.
+- Swagger se genera desde DTOs; mantener `@ApiProperty` al día.
+
+---
+
+## 8. Ejemplos de errores de negocio
+
+| Situación | HTTP | Código |
+|---|---|---|
+| Presupuesto insuficiente para cualquier parada | 400 | `ITINERARIO_IMPOSIBLE` |
+| Ruta sin paradas o con POI cerrado | 400 | `RUTA_INVALIDA` |
+| Publicar una ruta ya publicada | 409 | `ESTADO_INVALIDO` |
+| Reenviar una operación ya aplicada | 200 | `duplicada` |
+| Token vencido | 401 | `TOKEN_EXPIRADO` |
+| Login desde cuenta suspendida | 403 | `CUENTA_SUSPENDIDA` |

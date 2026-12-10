@@ -485,3 +485,45 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 - **DB-03**: `nest build` no copia `seeds/data/municipios.csv` a `dist`. No afecta a `seed:dev` (usa `tsx` sobre `src`); si en el futuro se necesita un seed compilado, añadir la copia de assets en `nest-cli.json`.
 - **QA-01 / FRONT-10 / FRONT-11**: los archivos de spec no existen en `docs/specs/`; se preguntará al llegar a esos pasos.
 - El stack anterior (`...\Trekko\trekko-api`) quedó detenido; reiniciarlo con su propio `docker compose up -d` cuando se necesite.
+
+## UI-02 — Directorio incremental y portada POI (2026-12-07)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| UI-02-01 | El Directorio muestra 20 POIs inicialmente y agrega lotes de 20 al llegar al final; filtra y ordena el universo local completo antes de paginar la lista visible. | Mantiene el comportamiento offline y los conteos de filtros; la paginación REST y el sync no cambian. Aprobado por el humano. |
+| UI-02-02 | `imagenUrl` es opcional y nullable, derivado de `poi.fotos[1]`; la caché actualiza la primera foto en `fotos_json`, que ya existe. | No requiere migración ni inventa imágenes; `null` representa ausencia y el fallback visual existente se conserva. Aprobado por el humano. |
+| UI-02-03 | El cliente aplica cada página E-10 de hasta 50 deltas con una sola transacción WatermelonDB, agrupando altas, cambios y bajas. | Evita una escritura por POI y conserva la descarga completa offline-first, el cursor y la paginación REST. Aprobado por el humano durante la validación del rendimiento (2026-12-07). |
+| GEN-01-01 | El presupuesto es tope estricto e incluye visitas, traslados y hospedaje en todas las jornadas; la duración es el total acumulado entre días y la división diaria limita cada jornada a la mitad del total (diferencia máxima de 1 min). | La salida anterior podía exceder presupuesto (en particular al agregar hospedaje después de dividir) y duplicar el máximo de horas. Aprobado por el humano (2026-12-07). |
+| GEN-01-02 | Clasificación ambiental orientativa por categoría: `aventura` al aire libre; `restaurante`, `hospedaje`, `artesania` bajo techo; `atractivo`, `guia` y categorías desconocidas ambiguas. Auto conserva su configuración actual; transporte público estima 20 km/h y $12 por tramo; a pie 4.5 km/h y $0. | No hay etiquetas de ambiente ni red de transporte en el modelo. Se usan coordenadas y heurísticas explícitas autorizadas por el humano; la UI advierte que son estimaciones, no navegación. |
+| GEN-01-03 | E-10 incluye horario y duración; el móvil hace una descarga completa de respaldo una sola vez antes de volver al cursor delta. | La generación local descartaba POIs que no se habían abierto antes; los campos ya existen en el API y el esquema móvil, sin requerir migración. |
+
+## WEB-01 — Panel administrativo web (2026-12-07)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| WEB-01-01 | Frontend independiente `apps/admin` con React + Vite + TypeScript; no comparte runtime ni pantallas con Expo. | Confirmado por el humano; la SPA se ejecuta en navegador. |
+| WEB-01-02 | Reutilizar `POST /auth/login` y la autorización del rol `admin`; no codificar `admin/1234`. Mantener tokens en memoria y exigir login tras recargar. | Confirmado por el humano para usar autenticación existente; evita credenciales predecibles y persistencia de tokens accesible a JavaScript. |
+| WEB-01-03 | Actualizar contadores con polling de 10 segundos, solo mientras la pestaña esté visible. | Confirmado por el humano; no requiere introducir un Gateway nuevo para el MVP. |
+| WEB-01-04 | Cuenta activa = `estado='activa'`; itinerario activo = `deleted_at IS NULL`. | Definiciones de actividad confirmadas; usan las columnas existentes. |
+| WEB-01-05 | Ocultar POIs de forma individual; no habrá ocultación masiva. | Confirmado por el humano para evitar una acción global destructiva. |
+| WEB-01-06 | Los itinerarios administrativos se consultan en modo de solo lectura. | Confirmado por el humano. |
+| WEB-01-07 | WEB-01 es Fase 2 y no se inicia hasta que QA-01 H4 esté aprobado y BACK-11 completado. | El panel depende de reportes/sanciones y datos de Fase 2; además, 00 prohíbe iniciar Fase 2 antes de QA-01. |
+| WEB-01-08 | Cuentas de solo lectura; sanciones solo vía validación de reportes; reportes abiertos se pueden validar o descartar. | Confirmado por el humano; la implementación sigue pendiente de aprobación integral de WEB-01 y sus dependencias. |
+| WEB-01-09 | Excepción humana: iniciar el primer tramo de WEB-01 sin declarar QA-01 H4 ni BACK-11 completados. | Aprobada el 2026-12-07. Se limita a resumen, cuentas, POIs e itinerarios con datos existentes; reportes se difieren hasta DB-07/BACK-11. |
+| WEB-01-10 | Crear `step/WEB-01` desde el HEAD actual de `step/SEC-01`, no desde `main`, para preservar cambios locales preexistentes. | Aprobado por el humano el 2026-12-07; se documenta como desviación de rama y no se limpia ni reubica el worktree existente. |
+| WEB-01-11 | Actualizar `pnpm-lock.yaml` para fijar las dependencias exactas de `apps/admin`. | Necesario para que el nuevo workspace sea reproducible con `pnpm install --frozen-lockfile`; el lockfile queda justificado como archivo adicional al listado permitido. |
+| WEB-01-12 | Permitir en el `.env` local de la API los orígenes `localhost:5173` y `127.0.0.1:5173`, y configurar `apps/admin/.env` con el origen local de API. | Autorizado por el humano el 2026-12-07 para dejar funcional el panel local; solo se modificó CORS y la URL web, sin leer ni alterar credenciales. `.env` permanece ignorado por Git; no se habilita CORS comodín. |
+
+## SEC-01 — Remediación acotada de hallazgos QA H2 (2026-12-07)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| SEC-01-01 | Fijar `cross-spawn` a `7.1.1` con `pnpm.overrides`, sin actualizar TypeORM ni otras dependencias. | Aprobado por el humano (2026-12-07); audit de producción sin hallazgos altos/críticos y sin cambios no relacionados en el lockfile. |
+| SEC-01-02 | Actualizar únicamente la expectativa en `validacion.test.ts` para incluir `ambiente='combinado'` y `medioTransporte='auto'`. | Aprobado por el humano (2026-12-07) tras GEN-01; test dirigido y suite móvil completa pasan. |
+
+## QA-01 H2 — Revalidación posterior a SEC-01 (2026-12-07)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| QA-H2-RV-01 | Ejecutar la revalidación en `step/SEC-01` y documentar la desviación, sin cambiar de rama ni alterar los cambios locales. | Aprobado por el humano después de que Git rechazara el cambio a `step/QA-01` para proteger modificaciones preexistentes. El intento de cambio fue abortado sin alterar el worktree. |
+| QA-H2-RV-02 | Conservar el reporte inicial y crear un reporte separado de seguimiento. | El reporte inicial registra el estado anterior a SEC-01; no se reescriben los hallazgos históricos. H2 sigue NO APROBADO por criterios operativos y manuales pendientes. |
