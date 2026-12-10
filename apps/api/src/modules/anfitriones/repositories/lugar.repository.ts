@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { ContactoPoi, Horario } from '@trekko/contracts';
 import { DataSource } from 'typeorm';
 
+import {
+  reemplazarFotos,
+  reemplazarHorario,
+} from '../../../database/esquema/horario-media';
+
 /** Fila de lugar para la API (ficha + subtipo `poi`). */
 export interface FilaLugar {
   id: string;
@@ -150,11 +155,6 @@ export class LugarRepository {
   constructor(private readonly dataSource: DataSource) {}
 
   async insertar(datos: DatosNuevoLugar): Promise<FilaLugar> {
-    const contactoJson = JSON.stringify({
-      ...datos.contacto,
-      ...(datos.instagram ? { instagram: datos.instagram } : {}),
-    });
-
     const filas = await this.dataSource.query<Array<{ id: string }>>(
       `
         INSERT INTO poi (
@@ -162,8 +162,8 @@ export class LugarRepository {
           destino_id, ubicacion, direccion,
           calle, num_exterior, num_interior, colonia, zona, localidad,
           codigo_postal, referencias,
-          costo_promedio, duracion_visita_min, horario, contacto,
-          telefono, whatsapp, sitio_web, fotos,
+          costo_promedio, duracion_visita_min,
+          telefono, whatsapp, sitio_web,
           negocio_id, punto_seguro, es_ejemplo, activo
         )
         VALUES (
@@ -175,9 +175,9 @@ export class LugarRepository {
           ST_SetSRID(ST_MakePoint($7, $6), 4326), $8,
           $9, $10, $11, $12, $13, $14,
           $15, $16,
-          $17, $18::smallint, $19::jsonb, $20::jsonb,
-          $21, $22, $23, $24::text[],
-          $25::uuid, $26, $27, $28
+          $17, $18::smallint,
+          $19, $20, $21,
+          $22::uuid, $23, $24, $25
         )
         RETURNING id
       `,
@@ -200,12 +200,9 @@ export class LugarRepository {
         datos.referencias,
         datos.costoPromedio,
         datos.duracionVisitaMin,
-        JSON.stringify(datos.horario),
-        contactoJson,
         datos.telefono,
         datos.whatsapp,
         datos.sitioWeb,
-        datos.fotos,
         datos.negocioId,
         datos.puntoSeguro,
         datos.esEjemplo,
@@ -213,14 +210,23 @@ export class LugarRepository {
       ],
     );
 
+    const id = filas[0].id;
+    await reemplazarHorario(this.dataSource, id, datos.horario);
+    await reemplazarFotos(this.dataSource, id, id, datos.fotos);
+    if (datos.instagram) {
+      await this.dataSource.query(
+        `UPDATE ficha SET instagram = $2 WHERE id = $1::uuid`,
+        [id, datos.instagram],
+      );
+    }
     if (datos.estado === 'oculto') {
       await this.dataSource.query(
         `UPDATE ficha SET estado = 'oculto' WHERE id = $1::uuid`,
-        [filas[0].id],
+        [id],
       );
     }
 
-    return (await this.buscarPorFichaId(filas[0].id)) as FilaLugar;
+    return (await this.buscarPorFichaId(id)) as FilaLugar;
   }
 
   async buscarPorFichaId(id: string): Promise<FilaLugar | null> {
@@ -322,10 +328,6 @@ export class LugarRepository {
           cambios.duracionVisitaMin,
         );
       }
-      if (cambios.horario !== undefined) {
-        parametros.push(JSON.stringify(cambios.horario));
-        asignaciones.push(`horario = $${parametros.length}::jsonb`);
-      }
       if (cambios.telefono !== undefined) {
         agregar((n) => `telefono = $${n}`, cambios.telefono);
       }
@@ -334,16 +336,6 @@ export class LugarRepository {
       }
       if (cambios.sitioWeb !== undefined) {
         agregar((n) => `sitio_web = $${n}`, cambios.sitioWeb);
-      }
-      if (cambios.instagram !== undefined) {
-        agregar(
-          (n) =>
-            `contacto = COALESCE(contacto, '{}'::jsonb) || jsonb_build_object('instagram', $${n}::text)`,
-          cambios.instagram,
-        );
-      }
-      if (cambios.fotos !== undefined) {
-        agregar((n) => `fotos = $${n}::text[]`, cambios.fotos);
       }
       if (cambios.puntoSeguro !== undefined) {
         agregar((n) => `punto_seguro = $${n}`, cambios.puntoSeguro);
@@ -372,6 +364,18 @@ export class LugarRepository {
           `UPDATE ficha SET estado = $2 WHERE id = $1::uuid`,
           [id, cambios.estado],
         );
+      }
+      if (cambios.instagram !== undefined) {
+        await manager.query(
+          `UPDATE ficha SET instagram = $2 WHERE id = $1::uuid`,
+          [id, cambios.instagram],
+        );
+      }
+      if (cambios.horario !== undefined) {
+        await reemplazarHorario(manager, id, cambios.horario);
+      }
+      if (cambios.fotos !== undefined) {
+        await reemplazarFotos(manager, id, id, cambios.fotos);
       }
 
       const filas = await manager.query<FilaLugar[]>(

@@ -2186,3 +2186,34 @@ Adoptar el modelo final en la caché móvil, mostrar los cuatro tipos en el dire
 - La migración v4 no se puede ejecutar en Jest (sin puente WatermelonDB); `expo export` pasa y la validación en device queda pendiente.
 - No se tocó `trekko_dev` ni se ejecutó `seed:dev`.
 
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B3 (Admin, limpieza y regresión).**
+
+## Qué se agregó o cambió
+- **Migración `LimpiezaLegado`**: retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` y `itinerario_parada.traslado_km`. Antes reemplaza la función/trigger `sincronizar_ficha_desde_lugar()` para no leer `contacto` y elimina el trigger de transición. El `down` recrea columnas, datos derivados, vista, triggers y `traslado_km` con backfill desde `traslado_m`.
+- **Escrituras**: admin (`PoiRepository`), lugares (`LugarRepository`) y seeds (`sembrarPois`, `limpiarLegadoDemo`) usan `database/esquema/horario-media.ts` para escribir `poi_horario`/`poi_horario_excepcion`/`media`; el instagram vive en `ficha.instagram`.
+- **Itinerarios**: se deja de escribir/mapear `itinerario_parada.traslado_km`; la fuente es `traslado_m`.
+- **Pruebas**: catálogo, rutas, traslados, sync, seeds, ola2 y esquema se adaptaron a las tablas normalizadas; el test de `v_poi_api` pasa a comprobar su ausencia; el `down/up` de B2 revierte y reaplica B1/B3 en orden.
+- **Admin**: se mantiene el alcance de OLA-2 (prestadores, ofertas, aportes); negocios/suscripciones quedan deshabilitados y documentados (OLA4B3-06).
+- **Documentación**: `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (OLA4B3-01…07), `docs/planes/guias/README.md`.
+
+## Motivo
+Cerrar Ola 4 retirando el legado con un `down` real, dejar las escrituras en el modelo final y mantener la regresión verde.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796893000000-LimpiezaLegado.ts`
+- `apps/api/src/database/esquema/horario-media.ts`
+- `apps/api/src/database/seeds/pois/index.ts`
+- `apps/api/src/modules/catalogo/repositories/poi.repository.ts`
+- `apps/api/src/modules/anfitriones/repositories/lugar.repository.ts`
+- `apps/api/src/modules/rutas/{repositories/itinerario.repository.ts,entities/itinerario-parada.entity.ts}`
+- `apps/api/test/{catalogo,rutas,traslados,sync,seeds-f1,ola2-api,db-esquema-f1}.e2e-spec.ts`
+- `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md`, `docs/planes/guias/README.md`, `MODIFICACIONES.md`
+
+## Notas
+- `trekko_dev` **no** se migró en esta ola; la limpieza se probó en `trekko_test` (`up/down/up`). El respaldo previo es `%TEMP%\trekko_dev_pre_ola4.dump`.
+- El panel admin no tiene UI de negocios/suscripciones porque faltan `GET /admin/negocios` y BACK-11; se documenta como pendiente.
+- `seed:dev` sigue sin sembrar POIs; `seed:demo` se adaptó a las tablas normalizadas.
+

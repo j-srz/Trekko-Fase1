@@ -1,5 +1,9 @@
 import type { EntityManager } from 'typeorm';
 
+import {
+  reemplazarFotos,
+  reemplazarHorario,
+} from '../../esquema/horario-media';
 import type { MunicipioSeed } from '../municipios';
 import { construirPoisF1, TOTAL_POIS_POR_MUNICIPIO } from './generador';
 import type { PoiSemilla, ResultadoPois } from './tipos';
@@ -34,7 +38,7 @@ export async function sembrarPois(
       `
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion, direccion,
-          costo_promedio, duracion_visita_min, horario, contacto, fotos,
+          costo_promedio, duracion_visita_min, telefono, whatsapp, sitio_web,
           destacado, punto_seguro, calificacion_promedio, num_resenas,
           puntuacion_visible, verificado_en_campo, activo, es_ejemplo
         )
@@ -42,7 +46,7 @@ export async function sembrarPois(
           $1::varchar(150), $2, c.id, m.id,
           ST_SetSRID(ST_MakePoint($3, $4), 4326),
           $5, $6::numeric, $7::smallint,
-          $8::jsonb, $9::jsonb, $10::text[],
+          $8::text, $9::text, $10::text,
           $11, $12, $13::numeric, $14::integer, $15::numeric,
           $16, true, true
         FROM categoria c, municipio m
@@ -64,9 +68,9 @@ export async function sembrarPois(
         poi.direccion,
         poi.costoPromedio,
         poi.duracionVisitaMin,
-        JSON.stringify(poi.horario),
-        JSON.stringify(poi.contacto),
-        poi.fotos,
+        poi.contacto.telefono ?? null,
+        poi.contacto.whatsapp ?? null,
+        poi.contacto.sitioWeb ?? null,
         poi.destacado,
         poi.puntoSeguro,
         poi.calificacionPromedio,
@@ -80,6 +84,8 @@ export async function sembrarPois(
 
     if (filas.length > 0) {
       insertados += 1;
+      await reemplazarHorario(manager, filas[0].id, poi.horario);
+      await reemplazarFotos(manager, filas[0].id, filas[0].id, poi.fotos);
     }
   }
 
@@ -127,7 +133,9 @@ async function limpiarLegadoDemo(manager: EntityManager): Promise<void> {
     UPDATE poi p
     SET nombre = btrim(regexp_replace(p.nombre, '^\\[DEMO\\]\\s*', '')),
         descripcion = 'Lugar de interés local en ' || m.nombre || '.',
-        contacto = '{}'::jsonb,
+        telefono = NULL,
+        whatsapp = NULL,
+        sitio_web = NULL,
         es_ejemplo = true
     FROM municipio m
     WHERE p.municipio_id = m.id

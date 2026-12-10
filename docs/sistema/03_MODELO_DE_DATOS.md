@@ -105,9 +105,9 @@ En v2 se agrega `prestador_id` para separar la persona/empresa (`prestador`) del
 | `direccion` | text | — |
 | `costo_promedio` | numeric(10,2) | ≥ 0 |
 | `duracion_visita_min` | smallint | > 0 |
-| `horario` | jsonb | `{lun:[[a,c]],…,excepciones}` |
-| `contacto` | jsonb | `{telefono, whatsapp, sitioWeb}` |
-| `fotos` | text[] | URLs |
+| ~~`horario`~~ | — | **Retirado en OLA-4**; usar `poi_horario`/`poi_horario_excepcion` |
+| ~~`contacto`~~ | — | **Retirado en OLA-4**; usar las columnas de `ficha` |
+| ~~`fotos`~~ | — | **Retirado en OLA-4**; usar `media` |
 | `negocio_id` | uuid FK | nullable |
 | `destacado` | boolean | lo controla la suscripción |
 | `punto_seguro` | boolean | — |
@@ -136,7 +136,7 @@ En v2 se agrega `prestador_id` para separar la persona/empresa (`prestador`) del
 
 ### 3.11 `itinerario_parada`
 
-`itinerario_id`, `dia`, `orden`, `poi_id`, `hora_llegada`, `duracion_visita_min`, `costo`, `traslado_km`, `traslado_min`, `traslado_costo`. PK `(itinerario_id, dia, orden)`.
+`itinerario_id`, `dia`, `orden`, `poi_id`, `hora_llegada`, `duracion_visita_min`, `costo`, `traslado_min`, `traslado_costo`, `traslado_m`, `traslado_polyline`, `salida`, `nota`. PK `(itinerario_id, dia, orden)`. `traslado_km` se retiró en OLA-4.
 
 ### 3.12 `sync_operacion`
 
@@ -471,11 +471,12 @@ lugar de las columnas heredadas:
 | `fotos_de_lugar(poi_id)` | URLs de `media` ordenadas por portada y `orden`, sin duplicados |
 | `imagen_de_lugar(poi_id)` | Primera foto o `NULL` |
 
-Mientras dure la transición, un trigger (`trg_poi_horario_media_upsert`) copia
-`poi.horario` y `poi.fotos` a las tablas normalizadas en las escrituras que aún
-usan las columnas heredadas (seeds, importador y pruebas). La API de catálogo
-**no** lee esas columnas. En B3 se eliminan las columnas, el trigger y la vista
-`v_poi_api`, y las escrituras pasan a las tablas normalizadas.
+La migración **`LimpiezaLegado` (OLA-4-B3)** retiró `v_poi_api`, `poi.horario`,
+`poi.fotos`, `poi.contacto` y `itinerario_parada.traslado_km`. Las escrituras
+de admin, importador, lugares y seeds escriben directamente `poi_horario`,
+`poi_horario_excepcion` y `media`; el contacto vive en las columnas de `ficha`.
+El `down` recrea las columnas, las rellena desde las tablas normalizadas y
+restaura la vista y los triggers.
 
 ## 9. Estado de la base de desarrollo
 

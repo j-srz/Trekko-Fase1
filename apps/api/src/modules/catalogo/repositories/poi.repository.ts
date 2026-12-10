@@ -7,6 +7,8 @@ import type {
   TipoGastoCategoria,
 } from '@trekko/contracts';
 
+import { reemplazarHorario } from '../../../database/esquema/horario-media';
+
 /** Filtros de `GET /pois/cercanos` ya validados por el DTO. */
 export interface FiltrosCercanos {
   lat: number;
@@ -583,15 +585,15 @@ export class PoiRepository {
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion,
           destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
-          direccion, costo_promedio, duracion_visita_min, horario, contacto,
+          direccion, costo_promedio, duracion_visita_min,
           negocio_id, activo
         )
         VALUES (
           $1, $2, $3::smallint, $4::smallint,
           ST_SetSRID(ST_MakePoint($6, $5), 4326),
-          COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
-          false, $14, $15, $16,
-          $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
+          COALESCE($11::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+          false, $12, $13, $14,
+          $7, $8, $9::smallint, $10::uuid, true
         )
         RETURNING id
       `,
@@ -605,8 +607,6 @@ export class PoiRepository {
         datos.direccion,
         datos.costoPromedio,
         datos.duracionVisitaMin,
-        JSON.stringify(datos.horario),
-        JSON.stringify(datos.contacto),
         datos.negocioId,
         datos.destinoId ?? null,
         datos.contacto.telefono ?? null,
@@ -615,7 +615,9 @@ export class PoiRepository {
       ],
     );
 
-    return (await this.buscarAdminPorId(filas[0].id)) as FilaPoiAdmin;
+    const id = filas[0].id;
+    await reemplazarHorario(this.dataSource, id, datos.horario);
+    return (await this.buscarAdminPorId(id)) as FilaPoiAdmin;
   }
 
   async listarAdmin(filtros: FiltrosPoiAdmin): Promise<ResultadoPoiAdmin> {
@@ -771,17 +773,13 @@ export class PoiRepository {
         `duracion_visita_min = $${parametros.length}::smallint`,
       );
     }
-    if (cambios.horario !== undefined) {
-      parametros.push(JSON.stringify(cambios.horario));
-      asignaciones.push(`horario = $${parametros.length}::jsonb`);
-    }
     if (cambios.contacto !== undefined) {
-      parametros.push(JSON.stringify(cambios.contacto));
-      const indice = parametros.length;
-      asignaciones.push(`contacto = $${indice}::jsonb`);
-      asignaciones.push(`telefono = ($${indice}::jsonb)->>'telefono'`);
-      asignaciones.push(`whatsapp = ($${indice}::jsonb)->>'whatsapp'`);
-      asignaciones.push(`sitio_web = ($${indice}::jsonb)->>'sitioWeb'`);
+      parametros.push(cambios.contacto.telefono ?? null);
+      asignaciones.push(`telefono = $${parametros.length}`);
+      parametros.push(cambios.contacto.whatsapp ?? null);
+      asignaciones.push(`whatsapp = $${parametros.length}`);
+      parametros.push(cambios.contacto.sitioWeb ?? null);
+      asignaciones.push(`sitio_web = $${parametros.length}`);
     }
     if (cambios.direccion !== undefined) {
       parametros.push(cambios.direccion);
@@ -814,6 +812,9 @@ export class PoiRepository {
 
     if (filas.length === 0) {
       return null;
+    }
+    if (cambios.horario !== undefined) {
+      await reemplazarHorario(this.dataSource, id, cambios.horario);
     }
     return this.buscarAdminPorId(id);
   }
@@ -867,16 +868,16 @@ export class PoiRepository {
             INSERT INTO poi (
               nombre, descripcion, categoria_id, municipio_id, ubicacion,
               destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
-              direccion, costo_promedio, duracion_visita_min, horario, contacto,
+              direccion, costo_promedio, duracion_visita_min,
               negocio_id, activo
             )
             SELECT
               $1::varchar, $2::text, $3::smallint, $4::smallint,
               ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326),
-              COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
-              false, $14::text, $15::text, $16::text,
-              $7::text, $8::numeric, $9::smallint, $10::jsonb, $11::jsonb,
-              $12::uuid, true
+              COALESCE($11::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+              false, $12::text, $13::text, $14::text,
+              $7::text, $8::numeric, $9::smallint,
+              $10::uuid, true
             WHERE NOT EXISTS (
               SELECT 1 FROM poi
               WHERE nombre = $1::varchar
@@ -898,8 +899,6 @@ export class PoiRepository {
             datos.direccion,
             datos.costoPromedio,
             datos.duracionVisitaMin,
-            JSON.stringify(datos.horario),
-            JSON.stringify(datos.contacto),
             datos.negocioId,
             datos.destinoId ?? null,
             datos.contacto.telefono ?? null,
@@ -910,6 +909,7 @@ export class PoiRepository {
 
         if (insertadas.length > 0) {
           insertados += 1;
+          await reemplazarHorario(manager, insertadas[0].id, datos.horario);
         } else {
           existentes += 1;
         }

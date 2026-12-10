@@ -762,3 +762,15 @@ desarrollo y `http://valhalla:8002` en producción/red interna.
 | OLA4B2-08 | La purga de logout elimina también `aportes` y `resenas` locales. | Son contenido del usuario y no deben enviarse con otra cuenta; se amplía F0303-05 de forma explícita. |
 | OLA4B2-09 | El directorio usa `PoiVista.tipo` y muestra chips Todos/Lugar/Actividad/Servicio; «evento» queda en el tipo pero sin datos porque no hay endpoint de eventos. | Cumple el filtro por tipo con lo que el API ya expone, sin inventar eventos. |
 
+## OLA-4-B3 — Admin, limpieza y regresión (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B3-01 | La migración `LimpiezaLegado` retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` y `itinerario_parada.traslado_km` después de reemplazar la función/trigger de `ficha` y eliminar el trigger de transición. | La API, seeds y pruebas ya no leen las columnas; retirarlas cierra la deuda de Ola 1/2 sin romper escrituras. |
+| OLA4B3-02 | El `down` es real: recrea las columnas con sus defaults, las rellena desde `horario_de_lugar`, `fotos_de_lugar`, las columnas de contacto y `ficha.instagram`; restaura la vista, los triggers/funciones y `traslado_km` desde `traslado_m`. | La guía exige un `down` real y el usuario exige reversibilidad con respaldo. Los datos derivados se reconstruyen; el contenido que no existe en tablas normalizadas no se inventa. |
+| OLA4B3-03 | Las escrituras de admin, importador, lugares y seeds pasan a `reutilizar` helpers de `database/esquema/horario-media.ts` (`reemplazarHorario`, `reemplazarFotos`). | Evita duplicar SQL en cuatro sitios y mantiene la regla de SQL fuera de controllers/services. |
+| OLA4B3-04 | Un día ausente en el `Horario` significa «sin dato» y no genera fila en `poi_horario`; un arreglo vacío sí genera `cerrado`. | Conserva la semántica de Ola 1 (`{}` = desconocido) y evita que una ruta se bloquee por horarios que nadie declaró. |
+| OLA4B3-05 | `trekko_dev` **no** se migra en esta ola: la limpieza se validó en `trekko_test` con `up/down/up` y el respaldo `%TEMP%\trekko_dev_pre_ola4.dump` queda como condición para aplicarla. | Es la ola destructiva; no se toca dev sin aprobación explícita y sin un nuevo build móvil que deje de leer el esquema viejo. |
+| OLA4B3-06 | El admin cubre prestadores, ofertas (tarifas, reseñas) y aportes. Negocios/suscripciones y reportes quedan **deshabilitados** porque no existen `GET /admin/negocios` ni BACK-11. | La guía §8 permite dejar la sección deshabilitada y documentarlo; no se inventan endpoints. |
+| OLA4B3-07 | `seed:dev` no siembra POIs (solo perfiles y catálogos); `seed:demo` sigue siendo el único que crea el catálogo sintético y ahora escribe horario/media normalizados. | Cumple «seeds no repueblan demo por defecto» y evita que la limpieza rompa el seed de demostración. |
+
