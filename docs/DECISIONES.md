@@ -735,3 +735,42 @@ desarrollo y `http://valhalla:8002` en producción/red interna.
 | OLA3B3-M06 | La comparativa «X min en coche · Y min caminando» **no** se implementa todavía: la propuesta y `GET /rutas/:id` solo exponen el perfil elegido, no ambos. Queda como pendiente de contrato (no se inventan tiempos ni se agregan endpoints). | Mostrar el segundo modo exigiría exponer dos traslados por par o una consulta adicional; fuera del alcance móvil de este bloque. |
 | OLA3B3-M07 | `generarDesdeRuta` usa `factorSinuosidad ?? factorRuta ?? 1.35` (y la misma tarifa/velocidad del núcleo) y añade al resultado `distanciaTotalM`, `m` y `estimado: true`; no reordena las paradas. | Alinea la copia offline de una ruta con la respuesta de E-19 de Ola 3 y elimina el `possibly undefined` del alias legacy. |
 
+## OLA-4-B1 — Contratos y API finales (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B1-01 | `FichaResumen` se agrega como contrato de listados; `PoiResumen`/`PoiDetalle` quedan `@deprecated` pero **no** se retiran en B1. | La app v3 todavía consume la forma de POI; retirar el alias rompería clientes antes de que B2 publique v4. Se documenta una versión de transición. |
+| OLA4B1-02 | `Ruta` expone `rutaOrigenId`, `version`, `esDerivada` y `atribucion` (opcionales en el tipo, poblados por la API). | Cierra C5 sin cambiar la forma de las rutas existentes; una ruta original devuelve `null/1/false/null`. |
+| OLA4B1-03 | La API lee `ficha` (nombre, descripción, precio, duración, contacto), `poi_horario`/`poi_horario_excepcion` (horario) y `media` (fotos) mediante `horario_de_lugar`, `fotos_de_lugar` e `imagen_de_lugar`. No lee `poi.horario`, `poi.fotos` ni `poi.contacto`. | Cumple «no queda lectura de columnas legadas» sin un rename destructivo prematuro. |
+| OLA4B1-04 | Se mantiene temporalmente un trigger (`trg_poi_horario_media_upsert`) que copia `poi.horario`/`poi.fotos` a las tablas normalizadas. | Las seeds, el importador y las pruebas siguen escribiendo las columnas heredadas; el trigger conserva la paridad mientras B3 voltea la fuente de escritura y retira las columnas. |
+| OLA4B1-05 | La función `sincronizar_ficha_desde_lugar()` se reemplaza para completar `telefono`/`whatsapp`/`sitio_web` desde `poi.contacto` cuando las columnas están vacías. | Evita perder el respaldo de contacto que usaba la API mientras `poi` siga siendo la fuente de escritura y mantiene el orden columna > JSON. |
+| OLA4B1-06 | Errores nuevos: `SERVICIO_SIN_UBICACION` (400), `TARIFA_BASE_DUPLICADA` (409), `RUTA_DERIVADA_INVALIDA` (400) y `RESENA_SIN_CHECKIN` (400). Sustituyen códigos genéricos en los casos correspondientes. | Contratos finales explícitos y probados; no se inventan códigos para casos que ya tenían uno específico. |
+| OLA4B1-07 | `GET /pois` se documenta como alias deprecado de `GET /fichas?tipo=lugar`; no se crea `GET /fichas` en B1. | La guía permite «alias o deprecación documentada»; crear el endpoint sin contrato de paginación/delta habría inventado API. |
+| OLA4B1-08 | `RUTA_DERIVADA_INVALIDA` se reserva a rutas sin paradas; el resto de casos sigue respondiendo `NO_ENCONTRADO`/`SIN_PERMISO`. | Evita revelar la existencia de rutas ajenas y mantiene la semántica de los tests de linaje. |
+
+## OLA-4-B2 — Móvil v4 y sync (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B2-01 | Esquema local **v4 aditivo**: añade `tipo` a `pois`, `modo_transporte`/`distancia_total_m` a `itinerarios` y diez tablas (`fichas`, `lugares`, `servicios`, `actividades`, `tarifas`, `prestadores`, `media`, `horarios`, `aportes`, `resenas`). No borra ni migra filas existentes. | Cumple «v3→v4 sin pérdida» y conserva las pruebas de FRONT-02/04/06. |
+| OLA4B2-02 | La caché `fichas` desnormaliza `municipio_id` y `ubicacion_*` para que el directorio pueda listar servicios/actividades sin consultar el lugar en cada emisión. | WatermelonDB observa por tabla; resolver el lugar en cada cambio obligaría a suscripciones asíncronas y parpadeos. Es una proyección local, no un cambio del modelo del servidor. |
+| OLA4B2-03 | Los subtipos guardan los campos de listado y el detalle completo se conserva en `fichas.detalle_json`; el horario se normaliza en `horarios` y las fotos en `media`. | Evita duplicar decenas de columnas que la UI no consulta y mantiene el detalle offline fiel al contrato. |
+| OLA4B2-04 | El pull de servicios/actividades es **completo** (50 × 10 páginas), no delta: el API no expone `actualizadoDesde` para E-49/E-50. Se registra como pendiente de backend. | B2 no podía tocar `apps/api` según la guía; inventar un delta sin endpoint habría roto el contrato. |
+| OLA4B2-05 | Reseñas y aportes se reintentan por REST (`POST /resenas`, `POST /aportes`) desde `cola_sync` con el `opId` del cliente; el servidor los deduplica por `op_id` (índice único parcial). Un 409 se trata como éxito. | Evita añadir tipos nuevos a `/sync` y cumple «se sincroniza una sola vez» con reintentos seguros. |
+| OLA4B2-06 | `resena.op_id` y `aporte.op_id` son columnas nuevas nullable con índice único parcial; las filas históricas no se tocan. | Migración aditiva y reversible; el `down` solo elimina índices/columnas. |
+| OLA4B2-07 | El check-in sigue siendo online; solo la reseña y el aporte se encolan sin red. | El check-in verifica la visita y no debe inventarse; encolarlo sin GPS sería una reseña sin evidencia. |
+| OLA4B2-08 | La purga de logout elimina también `aportes` y `resenas` locales. | Son contenido del usuario y no deben enviarse con otra cuenta; se amplía F0303-05 de forma explícita. |
+| OLA4B2-09 | El directorio usa `PoiVista.tipo` y muestra chips Todos/Lugar/Actividad/Servicio; «evento» queda en el tipo pero sin datos porque no hay endpoint de eventos. | Cumple el filtro por tipo con lo que el API ya expone, sin inventar eventos. |
+
+## OLA-4-B3 — Admin, limpieza y regresión (2026-12-10)
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| OLA4B3-01 | La migración `LimpiezaLegado` retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` y `itinerario_parada.traslado_km` después de reemplazar la función/trigger de `ficha` y eliminar el trigger de transición. | La API, seeds y pruebas ya no leen las columnas; retirarlas cierra la deuda de Ola 1/2 sin romper escrituras. |
+| OLA4B3-02 | El `down` es real: recrea las columnas con sus defaults, las rellena desde `horario_de_lugar`, `fotos_de_lugar`, las columnas de contacto y `ficha.instagram`; restaura la vista, los triggers/funciones y `traslado_km` desde `traslado_m`. | La guía exige un `down` real y el usuario exige reversibilidad con respaldo. Los datos derivados se reconstruyen; el contenido que no existe en tablas normalizadas no se inventa. |
+| OLA4B3-03 | Las escrituras de admin, importador, lugares y seeds pasan a `reutilizar` helpers de `database/esquema/horario-media.ts` (`reemplazarHorario`, `reemplazarFotos`). | Evita duplicar SQL en cuatro sitios y mantiene la regla de SQL fuera de controllers/services. |
+| OLA4B3-04 | Un día ausente en el `Horario` significa «sin dato» y no genera fila en `poi_horario`; un arreglo vacío sí genera `cerrado`. | Conserva la semántica de Ola 1 (`{}` = desconocido) y evita que una ruta se bloquee por horarios que nadie declaró. |
+| OLA4B3-05 | `trekko_dev` **no** se migra en esta ola: la limpieza se validó en `trekko_test` con `up/down/up` y el respaldo `%TEMP%\trekko_dev_pre_ola4.dump` queda como condición para aplicarla. | Es la ola destructiva; no se toca dev sin aprobación explícita y sin un nuevo build móvil que deje de leer el esquema viejo. |
+| OLA4B3-06 | El admin cubre prestadores, ofertas (tarifas, reseñas) y aportes. Negocios/suscripciones y reportes quedan **deshabilitados** porque no existen `GET /admin/negocios` ni BACK-11. | La guía §8 permite dejar la sección deshabilitada y documentarlo; no se inventan endpoints. |
+| OLA4B3-07 | `seed:dev` no siembra POIs (solo perfiles y catálogos); `seed:demo` sigue siendo el único que crea el catálogo sintético y ahora escribe horario/media normalizados. | Cumple «seeds no repueblan demo por defecto» y evita que la limpieza rompa el seed de demostración. |
+

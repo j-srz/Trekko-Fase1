@@ -20,6 +20,8 @@ export interface DatosNuevaResena {
   calificacion: number;
   texto: string | null;
   origen: 'verificada' | 'semilla';
+  /** OLA-4: claves de idempotencia para reintentos offline. */
+  opId?: string | null;
 }
 
 export interface CriterioValor {
@@ -51,9 +53,9 @@ export class ResenaRepository {
     const filas = await this.dataSource.query<FilaResena[]>(
       `
         INSERT INTO resena (
-          usuario_id, ficha_id, check_in_id, calificacion, texto, origen
+          usuario_id, ficha_id, check_in_id, calificacion, texto, origen, op_id
         )
-        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::smallint, $5, $6)
+        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::smallint, $5, $6, $7::uuid)
         RETURNING *
       `,
       [
@@ -63,9 +65,18 @@ export class ResenaRepository {
         datos.calificacion,
         datos.texto,
         datos.origen,
+        datos.opId ?? null,
       ],
     );
     return filas[0];
+  }
+
+  async buscarPorOpId(opId: string): Promise<FilaResena | null> {
+    const filas = await this.dataSource.query<FilaResena[]>(
+      'SELECT * FROM resena WHERE op_id = $1::uuid',
+      [opId],
+    );
+    return filas[0] ?? null;
   }
 
   async buscarPorCheckIn(checkInId: string): Promise<FilaResena | null> {

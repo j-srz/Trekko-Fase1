@@ -101,6 +101,14 @@ export class CriterioResenaDto {
 
 /** POST /resenas. */
 export class CrearResenaDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Idempotencia de reintentos offline (OLA-4).',
+  })
+  @IsOptional()
+  @IsUUID()
+  opId?: string;
+
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   fichaId!: string;
@@ -136,6 +144,14 @@ export class CrearResenaDto {
 
 /** POST /aportes. */
 export class CrearAporteDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Idempotencia de reintentos offline (OLA-4).',
+  })
+  @IsOptional()
+  @IsUUID()
+  opId?: string;
+
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   fichaId!: string;

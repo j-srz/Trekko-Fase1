@@ -51,10 +51,7 @@ export class ServiciosService {
       dto.puntoEncuentro != null ||
       dto.areaCobertura != null;
     if (!tieneUbicacion) {
-      throw datosInvalidos(
-        'lugarId',
-        'Un servicio necesita lugar, punto de encuentro o área de cobertura.',
-      );
+      throw servicioSinUbicacion();
     }
     if (dto.clase === 'renta' && dto.modalidad !== 'en_sitio') {
       throw datosInvalidos(
@@ -142,10 +139,7 @@ export class ServiciosService {
     };
 
     if (efectivo.lugarId === null && efectivo.punto === null && !efectivo.area) {
-      throw datosInvalidos(
-        'lugarId',
-        'Un servicio necesita lugar, punto de encuentro o área de cobertura.',
-      );
+      throw servicioSinUbicacion();
     }
     if (efectivo.clase === 'renta' && efectivo.modalidad !== 'en_sitio') {
       throw datosInvalidos(
@@ -336,6 +330,15 @@ function sinPermiso(): ForbiddenException {
   return new ForbiddenException({
     codigo: 'SIN_PERMISO',
     mensaje: 'No tienes permiso sobre este recurso.',
+  });
+}
+
+/** Error de contrato final (OLA-4-B1): servicio sin lugar, punto ni área. */
+function servicioSinUbicacion(): BadRequestException {
+  return new BadRequestException({
+    codigo: 'SERVICIO_SIN_UBICACION',
+    mensaje:
+      'Un servicio necesita lugar, punto de encuentro o área de cobertura.',
   });
 }
 

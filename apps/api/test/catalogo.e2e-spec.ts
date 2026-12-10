@@ -110,19 +110,28 @@ describe('BACK-03 — catálogo y POIs', () => {
   const baseDelta = new Date(Date.now() - 60_000).toISOString();
   const futuroDelta = new Date(Date.now() + 60 * 60_000).toISOString();
 
+  /**
+   * OLA-4-B3: `poi.horario`, `poi.fotos` y `poi.contacto` ya no existen. La
+   * prueba escribe las columnas de contacto y las tablas normalizadas, igual
+   * que la API.
+   */
   async function insertarPoi(datos: DatosPoi): Promise<string> {
+    const contacto = datos.contacto ?? {
+      telefono: '+520000000000',
+      whatsapp: '+520000000000',
+    };
     const filas = await dataSource.query<Array<{ id: string }>>(
       `
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion, direccion,
-          costo_promedio, duracion_visita_min, horario, contacto, fotos,
+          costo_promedio, duracion_visita_min, telefono, whatsapp,
           negocio_id, destacado, punto_seguro, activo
         )
         VALUES (
           $1, $2, $3, $4,
           ST_SetSRID(ST_MakePoint($6, $5), 4326),
-          $7, $8, $9, $10::jsonb, $11::jsonb, $12::text[],
-          $13::uuid, false, true, $14
+          $7, $8, $9, $10, $11,
+          $12::uuid, false, true, $13
         )
         RETURNING id
       `,
@@ -136,81 +145,90 @@ describe('BACK-03 — catálogo y POIs', () => {
         `Calle E2E ${datos.etiqueta}`,
         datos.costo,
         90,
-        JSON.stringify(datos.horario),
-        JSON.stringify(
-          datos.contacto ?? {
-            telefono: '+52 000 000 0000',
-            whatsapp: '+520000000000',
-          },
-        ),
-        datos.fotos ?? ['https://ejemplo.mx/foto.jpg'],
+        contacto.telefono ?? null,
+        contacto.whatsapp ?? null,
         datos.negocioId ?? null,
         datos.activo ?? true,
       ],
     );
 
-    return filas[0]?.id ?? '';
+    const id = filas[0]?.id ?? '';
+    await normalizarHorario(id, datos.horario);
+    await insertarFotos(id, datos.fotos ?? ['https://ejemplo.mx/foto.jpg']);
+    return id;
+  }
+
+  async function normalizarHorario(poiId: string, horario: Horario): Promise<void> {
+    const dias: Array<[keyof Horario, number]> = [
+      ['lun', 1],
+      ['mar', 2],
+      ['mie', 3],
+      ['jue', 4],
+      ['vie', 5],
+      ['sab', 6],
+      ['dom', 7],
+    ];
+    for (const [clave, dia] of dias) {
+      const rangos = horario[clave] as [string, string][];
+      if (!Array.isArray(rangos) || rangos.length === 0) {
+        await dataSource.query(
+          `INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+           VALUES ($1::uuid, $2::smallint, 1, true, false)`,
+          [poiId, dia],
+        );
+        continue;
+      }
+      let orden = 1;
+      for (const rango of rangos) {
+        const abierto24h = rango[0] === '00:00' && rango[1] === '24:00';
+        await dataSource.query(
+          `INSERT INTO poi_horario (
+             poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra
+           ) VALUES ($1::uuid, $2::smallint, $3::smallint, false, $4, $5::time, $6::time)`,
+          [poiId, dia, orden, abierto24h, abierto24h ? null : rango[0], abierto24h ? null : rango[1]],
+        );
+        orden += 1;
+      }
+    }
+
+    const excepciones = horario.excepciones ?? {};
+    for (const [fecha, rangos] of Object.entries(excepciones)) {
+      if (!Array.isArray(rangos) || rangos.length === 0) {
+        await dataSource.query(
+          `INSERT INTO poi_horario_excepcion (poi_id, fecha, cerrado, abierto_24h)
+           VALUES ($1::uuid, $2::date, true, false)`,
+          [poiId, fecha],
+        );
+        continue;
+      }
+      for (const rango of rangos) {
+        await dataSource.query(
+          `INSERT INTO poi_horario_excepcion (
+             poi_id, fecha, cerrado, abierto_24h, abre, cierra
+           ) VALUES ($1::uuid, $2::date, false, false, $3::time, $4::time)`,
+          [poiId, fecha, rango[0], rango[1]],
+        );
+      }
+    }
+  }
+
+  async function insertarFotos(poiId: string, fotos: string[]): Promise<void> {
+    let orden = 0;
+    for (const url of fotos) {
+      if (url.trim().length === 0) continue;
+      await dataSource.query(
+        `INSERT INTO media (poi_id, ficha_id, url, orden, es_portada)
+         VALUES ($1::uuid, $1::uuid, $2, $3::smallint, $4)`,
+        [poiId, url, orden, orden === 0],
+      );
+      orden += 1;
+    }
   }
 
   function cercanos(
     query: Record<string, string | number>,
   ): ReturnType<ReturnType<typeof cliente>['get']> {
     return servidor.get('/pois/cercanos').set('Authorization', autorizacion).query(query);
-  }
-
-  /**
-   * Aplica el mismo backfill de OLA-1-B2 a un POI creado después de migrar.
-   * Así la prueba de paridad compara el JSON con las tablas normalizadas sin
-   * depender de datos sembrados.
-   */
-  async function normalizarHorario(poiId: string): Promise<void> {
-    const dias = `(VALUES ('lun',1),('mar',2),('mie',3),('jue',4),('vie',5),('sab',6),('dom',7))`;
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
-        SELECT $1::uuid, d.dia, 1, true, false
-        FROM ${dias} AS d(clave, dia), poi p
-        WHERE p.id = $1::uuid
-          AND jsonb_typeof(p.horario -> d.clave) = 'array'
-          AND jsonb_array_length(p.horario -> d.clave) = 0
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
-        SELECT $1::uuid, d.dia, 1, false, true
-        FROM ${dias} AS d(clave, dia), poi p
-        WHERE p.id = $1::uuid
-          AND (p.horario -> d.clave) = '[["00:00","24:00"]]'::jsonb
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra)
-        SELECT
-          $1::uuid, d.dia, r.orden::smallint, false, false,
-          (r.rango ->> 0)::time, (r.rango ->> 1)::time
-        FROM ${dias} AS d(clave, dia), poi p,
-             LATERAL jsonb_array_elements(p.horario -> d.clave) WITH ORDINALITY AS r(rango, orden)
-        WHERE p.id = $1::uuid
-          AND jsonb_typeof(p.horario -> d.clave) = 'array'
-          AND jsonb_array_length(p.horario -> d.clave) > 0
-          AND (p.horario -> d.clave) <> '[["00:00","24:00"]]'::jsonb
-      `,
-      [poiId],
-    );
-    await dataSource.query(
-      `
-        INSERT INTO media (poi_id, url, orden, es_portada)
-        SELECT p.id, f.url, (f.orden - 1)::smallint, f.orden = 1
-        FROM poi p, LATERAL unnest(p.fotos) WITH ORDINALITY AS f(url, orden)
-        WHERE p.id = $1::uuid
-          AND btrim(f.url) <> ''
-      `,
-      [poiId],
-    );
   }
 
   beforeAll(async () => {
@@ -700,14 +718,13 @@ describe('BACK-03 — catálogo y POIs', () => {
       expect(detalle.enlaces).toEqual({});
     });
 
-    it('usa las columnas de contacto antes que el JSON (OLA-1)', async () => {
+    it('usa las columnas de contacto de la ficha (OLA-1/OLA-4)', async () => {
       await dataSource.query(
         `
           UPDATE poi
           SET telefono = '+524495556677',
               whatsapp = '+524495556677',
-              sitio_web = 'https://ejemplo.mx/lugar',
-              contacto = '{"telefono":"+520000000000"}'::jsonb
+              sitio_web = 'https://ejemplo.mx/lugar'
           WHERE id = $1::uuid
         `,
         [poiAlfa],
@@ -852,9 +869,8 @@ describe('BACK-03 — catálogo y POIs', () => {
       expect(malaCategoria.status).toBe(400);
     });
 
-    it('OLA-1-B2: paridad entre poi.horario y poi_horario en una muestra', async () => {
-      await normalizarHorario(poiAlfa);
-      await normalizarHorario(poiCerrado);
+    it('OLA-1-B2/OLA-4: el horario normalizado refleja el contrato', async () => {
+      // OLA-4-B3: la fuente es `poi_horario`; `poi.horario` ya no existe.
 
       const abierto24 = await dataSource.query<
         Array<{ dia_semana: number; cerrado: boolean; abierto_24h: boolean }>
@@ -1064,9 +1080,10 @@ describe('BACK-03 — catálogo y POIs', () => {
 
       const vista = await dataSource.query<Array<Record<string, unknown>>>(
         `
-          SELECT id, nombre, activo, categoria_id, municipio_id
-          FROM v_poi_api
-          WHERE id = $1::uuid
+          SELECT f.id, f.nombre, f.categoria_id, p.municipio_id
+          FROM ficha f
+          JOIN poi p ON p.ficha_id = f.id
+          WHERE f.id = $1::uuid
         `,
         [poiId],
       );
@@ -1074,7 +1091,6 @@ describe('BACK-03 — catálogo y POIs', () => {
         {
           id: poiId,
           nombre: `${prefijo} FichaB2 editado`,
-          activo: true,
           categoria_id: categoriaId,
           municipio_id: municipioId,
         },
@@ -1483,8 +1499,7 @@ describe('BACK-03 — catálogo y POIs', () => {
         `
           INSERT INTO poi (
             nombre, descripcion, categoria_id, municipio_id, ubicacion, direccion,
-            costo_promedio, duracion_visita_min, horario, contacto, fotos,
-            destacado, punto_seguro, activo
+            costo_promedio, duracion_visita_min, destacado, punto_seguro, activo
           )
           SELECT
             $1 || ' perf ' || i,
@@ -1501,9 +1516,6 @@ describe('BACK-03 — catálogo y POIs', () => {
             'Calle Perf ' || i,
             100,
             60,
-            '{"lun":[["00:00","24:00"]],"mar":[["00:00","24:00"]],"mie":[["00:00","24:00"]],"jue":[["00:00","24:00"]],"vie":[["00:00","24:00"]],"sab":[["00:00","24:00"]],"dom":[["00:00","24:00"]]}'::jsonb,
-            '{}'::jsonb,
-            '{}'::text[],
             false,
             false,
             true

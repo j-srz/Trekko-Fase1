@@ -107,12 +107,12 @@ describe('OLA-3-B2 — traslados y configuración del generador', () => {
       `
         INSERT INTO poi (
           nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
-          duracion_visita_min, horario, contacto, activo, punto_ruteo
+          duracion_visita_min, activo, punto_ruteo
         )
         VALUES (
           $1, $2::smallint, $3::smallint,
           ST_SetSRID(ST_MakePoint($5, $4), 4326),
-          0, 60, '{}'::jsonb, '{}'::jsonb, true,
+          0, 60, true,
           CASE WHEN $6 THEN ST_SetSRID(ST_MakePoint($5, $4), 4326) END
         )
         RETURNING id

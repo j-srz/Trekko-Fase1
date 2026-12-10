@@ -22,6 +22,8 @@ export interface DatosNuevoAporte {
   texto: string | null;
   duracionMin: number | null;
   fotos: string[];
+  /** OLA-4: clave de idempotencia para reintentos offline. */
+  opId?: string | null;
 }
 
 export interface FiltrosAporteAdmin {
@@ -45,9 +47,9 @@ export class AporteRepository {
     const filas = await this.dataSource.query<FilaAporte[]>(
       `
         INSERT INTO aporte (
-          ficha_id, usuario_id, tipo, texto, duracion_min, fotos, estado
+          ficha_id, usuario_id, tipo, texto, duracion_min, fotos, estado, op_id
         )
-        VALUES ($1::uuid, $2::uuid, $3, $4, $5::smallint, $6::text[], 'pendiente')
+        VALUES ($1::uuid, $2::uuid, $3, $4, $5::smallint, $6::text[], 'pendiente', $7::uuid)
         RETURNING *
       `,
       [
@@ -57,9 +59,18 @@ export class AporteRepository {
         datos.texto,
         datos.duracionMin,
         datos.fotos,
+        datos.opId ?? null,
       ],
     );
     return filas[0];
+  }
+
+  async buscarPorOpId(opId: string): Promise<FilaAporte | null> {
+    const filas = await this.dataSource.query<FilaAporte[]>(
+      'SELECT * FROM aporte WHERE op_id = $1::uuid',
+      [opId],
+    );
+    return filas[0] ?? null;
   }
 
   async buscarPorId(id: string): Promise<FilaAporte | null> {

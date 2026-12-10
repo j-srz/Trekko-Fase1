@@ -7,6 +7,8 @@ import type {
   TipoGastoCategoria,
 } from '@trekko/contracts';
 
+import { reemplazarHorario } from '../../../database/esquema/horario-media';
+
 /** Filtros de `GET /pois/cercanos` ya validados por el DTO. */
 export interface FiltrosCercanos {
   lat: number;
@@ -50,7 +52,8 @@ export interface FilaPoiResumen {
   telefono: string | null;
   whatsapp: string | null;
   sitio_web: string | null;
-  contacto: ContactoPoi;
+  /** Ya no se proyecta; se conserva para compatibilidad de tipos. */
+  contacto?: ContactoPoi;
   negocio_contacto: ContactoPoi | null;
   horario: Horario;
   distancia_m?: number;
@@ -178,30 +181,38 @@ interface UbicacionPoi {
   lng: number;
 }
 
-/** Selección común de columnas para listados (sin datos de usuario). */
+/**
+ * Selección común de columnas para listados (sin datos de usuario).
+ *
+ * OLA-4-B1: lee del modelo final (`ficha` para el supertipo, `poi_horario` y
+ * `media` mediante las funciones de lectura). No lee `poi.horario`,
+ * `poi.fotos` ni `poi.contacto` JSON.
+ */
 const COLUMNAS_RESUMEN = `
   p.id,
-  p.nombre,
+  f.nombre,
   p.municipio_id,
-  p.destino_id,
-  p.es_ejemplo,
+  f.destino_id,
+  f.es_ejemplo,
   ST_Y(p.ubicacion) AS lat,
   ST_X(p.ubicacion) AS lng,
-  p.costo_promedio,
+  f.costo_estimado AS costo_promedio,
   p.destacado,
-  p.puntuacion_visible,
-  p.num_resenas,
-  p.fotos[1] AS imagen_url,
-  p.telefono,
-  p.whatsapp,
-  p.sitio_web,
-  p.contacto,
+  f.calificacion_ponderada AS puntuacion_visible,
+  f.num_resenas,
+  imagen_de_lugar(p.id) AS imagen_url,
+  f.telefono,
+  f.whatsapp,
+  f.sitio_web,
   n.contacto AS negocio_contacto,
-  p.horario,
+  horario_de_lugar(p.id) AS horario,
   c.id AS categoria_id,
   c.slug AS categoria_slug,
   c.nombre AS categoria_nombre
 `;
+
+/** Join obligatorio con el supertipo `ficha` para las lecturas del modelo final. */
+const JOIN_FICHA = 'JOIN ficha f ON f.id = p.ficha_id';
 
 /**
  * Acceso a `poi` (DB-02). ÚNICO lugar del módulo con SQL.
@@ -237,7 +248,8 @@ export class PoiRepository {
             ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography
           ) AS distancia_m
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         LEFT JOIN negocio n ON n.id = p.negocio_id
         WHERE p.activo = true
           AND ST_DWithin(
@@ -246,7 +258,7 @@ export class PoiRepository {
             $3
           )
           AND ($4::text[] IS NULL OR c.slug = ANY($4))
-          AND ($5::numeric IS NULL OR p.costo_promedio <= $5)
+          AND ($5::numeric IS NULL OR f.costo_estimado <= $5)
           AND ($6::smallint IS NULL OR p.municipio_id = $6)
         ${orden}
       `,
@@ -289,26 +301,27 @@ export class PoiRepository {
 
     if (filtros.costoMax !== undefined) {
       parametros.push(filtros.costoMax);
-      condiciones.push(`p.costo_promedio <= $${parametros.length}::numeric`);
+      condiciones.push(`f.costo_estimado <= $${parametros.length}::numeric`);
     }
 
     if (filtros.q && filtros.q.length > 0) {
       parametros.push(`%${filtros.q}%`);
       condiciones.push(
-        `(p.nombre ILIKE $${parametros.length} OR p.descripcion ILIKE $${parametros.length})`,
+        `(f.nombre ILIKE $${parametros.length} OR f.descripcion ILIKE $${parametros.length})`,
       );
     }
 
     const where = `WHERE ${condiciones.join(' AND ')}`;
     const orden = filtros.actualizadoDesde
-      ? 'ORDER BY p.updated_at ASC, p.id ASC'
-      : 'ORDER BY p.destacado DESC, p.nombre ASC';
+      ? 'ORDER BY f.actualizado_en ASC, p.id ASC'
+      : 'ORDER BY p.destacado DESC, f.nombre ASC';
 
     const totales = await this.dataSource.query<Array<{ total: number }>>(
       `
         SELECT count(*)::int AS total
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         ${where}
       `,
       parametros,
@@ -325,10 +338,11 @@ export class PoiRepository {
         SELECT
           ${COLUMNAS_RESUMEN},
           p.activo,
-          p.updated_at AS actualizado_en,
-          p.duracion_visita_min
+          f.actualizado_en AS actualizado_en,
+          f.duracion_visita_min
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         LEFT JOIN negocio n ON n.id = p.negocio_id
         ${where}
         ${orden}
@@ -350,16 +364,17 @@ export class PoiRepository {
       `
         SELECT
           ${COLUMNAS_RESUMEN},
-          p.descripcion,
+          f.descripcion,
           p.direccion,
-          p.fotos,
-          p.duracion_visita_min,
+          fotos_de_lugar(p.id) AS fotos,
+          f.duracion_visita_min,
           p.punto_seguro,
           n.id AS negocio_id,
           n.nombre AS negocio_nombre,
           n.verificado AS negocio_verificado
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         LEFT JOIN negocio n ON n.id = p.negocio_id
         WHERE p.id = $1::uuid
           AND p.activo = true
@@ -380,22 +395,23 @@ export class PoiRepository {
       `
         SELECT
           p.id,
-          p.nombre,
+          f.nombre,
           p.municipio_id,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
-          p.costo_promedio,
-          p.duracion_visita_min,
-          p.horario,
+          f.costo_estimado AS costo_promedio,
+          f.duracion_visita_min,
+          horario_de_lugar(p.id) AS horario,
           p.punto_seguro,
-          p.puntuacion_visible,
+          f.calificacion_ponderada AS puntuacion_visible,
           p.activo,
           p.negocio_id,
           c.id AS categoria_id,
           c.slug AS categoria_slug,
           c.tipo_gasto
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         WHERE p.id = ANY($1::uuid[])
       `,
       [ids],
@@ -416,22 +432,23 @@ export class PoiRepository {
       `
         SELECT
           p.id,
-          p.nombre,
+          f.nombre,
           p.municipio_id,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
-          p.costo_promedio,
-          p.duracion_visita_min,
-          p.horario,
+          f.costo_estimado AS costo_promedio,
+          f.duracion_visita_min,
+          horario_de_lugar(p.id) AS horario,
           p.punto_seguro,
-          p.puntuacion_visible,
+          f.calificacion_ponderada AS puntuacion_visible,
           p.activo,
           p.negocio_id,
           c.id AS categoria_id,
           c.slug AS categoria_slug,
           c.tipo_gasto
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         WHERE p.activo = true
           AND p.municipio_id = $1::smallint
           AND ($2::text[] IS NULL OR c.slug = ANY($2))
@@ -498,7 +515,8 @@ export class PoiRepository {
             ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography
           ) AS distancia_m
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         LEFT JOIN negocio n ON n.id = p.negocio_id
         WHERE p.activo = true
           AND p.id <> $1::uuid
@@ -507,7 +525,7 @@ export class PoiRepository {
             ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography,
             $4
           )
-          AND ($5::smallint IS NULL OR p.categoria_id = $5)
+          AND ($5::smallint IS NULL OR f.categoria_id = $5)
         ORDER BY distancia_m ASC
         LIMIT $6
       `,
@@ -567,15 +585,15 @@ export class PoiRepository {
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion,
           destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
-          direccion, costo_promedio, duracion_visita_min, horario, contacto,
+          direccion, costo_promedio, duracion_visita_min,
           negocio_id, activo
         )
         VALUES (
           $1, $2, $3::smallint, $4::smallint,
           ST_SetSRID(ST_MakePoint($6, $5), 4326),
-          COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
-          false, $14, $15, $16,
-          $7, $8, $9::smallint, $10::jsonb, $11::jsonb, $12::uuid, true
+          COALESCE($11::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+          false, $12, $13, $14,
+          $7, $8, $9::smallint, $10::uuid, true
         )
         RETURNING id
       `,
@@ -589,8 +607,6 @@ export class PoiRepository {
         datos.direccion,
         datos.costoPromedio,
         datos.duracionVisitaMin,
-        JSON.stringify(datos.horario),
-        JSON.stringify(datos.contacto),
         datos.negocioId,
         datos.destinoId ?? null,
         datos.contacto.telefono ?? null,
@@ -599,7 +615,9 @@ export class PoiRepository {
       ],
     );
 
-    return (await this.buscarAdminPorId(filas[0].id)) as FilaPoiAdmin;
+    const id = filas[0].id;
+    await reemplazarHorario(this.dataSource, id, datos.horario);
+    return (await this.buscarAdminPorId(id)) as FilaPoiAdmin;
   }
 
   async listarAdmin(filtros: FiltrosPoiAdmin): Promise<ResultadoPoiAdmin> {
@@ -613,19 +631,20 @@ export class PoiRepository {
       WHERE ($1::boolean IS NULL OR p.activo = $1)
         AND (
           $2::text IS NULL
-          OR p.nombre ILIKE '%' || $2 || '%'
+          OR f.nombre ILIKE '%' || $2 || '%'
           OR c.nombre ILIKE '%' || $2 || '%'
           OR m.nombre ILIKE '%' || $2 || '%'
         )
-        AND ($3::boolean IS NULL OR p.es_ejemplo = $3)
-        AND ($4::smallint IS NULL OR p.destino_id = $4)
+        AND ($3::boolean IS NULL OR f.es_ejemplo = $3)
+        AND ($4::smallint IS NULL OR f.destino_id = $4)
     `;
 
     const totales = await this.dataSource.query<Array<{ total: number }>>(
       `
         SELECT count(*)::int AS total
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         JOIN municipio m ON m.id = p.municipio_id
         ${where}
       `,
@@ -635,29 +654,34 @@ export class PoiRepository {
     const filas = await this.dataSource.query<FilaPoiAdmin[]>(
       `
         SELECT
-          p.id, p.nombre, p.descripcion,
+          p.id, f.nombre, f.descripcion,
           p.municipio_id,
-          p.destino_id,
-          p.es_ejemplo,
+          f.destino_id,
+          f.es_ejemplo,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
-          p.costo_promedio,
-          p.duracion_visita_min,
-          p.horario,
-          p.contacto,
+          f.costo_estimado AS costo_promedio,
+          f.duracion_visita_min,
+          horario_de_lugar(p.id) AS horario,
+          jsonb_strip_nulls(jsonb_build_object(
+            'telefono', f.telefono,
+            'whatsapp', f.whatsapp,
+            'sitioWeb', f.sitio_web
+          )) AS contacto,
           p.direccion,
           p.negocio_id,
           p.activo,
-          p.created_at,
-          p.updated_at,
+          f.creado_en AS created_at,
+          f.actualizado_en AS updated_at,
           c.id AS categoria_id,
           c.slug AS categoria_slug,
           c.nombre AS categoria_nombre
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         JOIN municipio m ON m.id = p.municipio_id
         ${where}
-        ORDER BY p.created_at DESC, p.id DESC
+        ORDER BY f.creado_en DESC, p.id DESC
         LIMIT $5 OFFSET $6
       `,
       [...parametros, filtros.limit, (filtros.page - 1) * filtros.limit],
@@ -671,26 +695,31 @@ export class PoiRepository {
     const filas = await this.dataSource.query<FilaPoiAdmin[]>(
       `
         SELECT
-          p.id, p.nombre, p.descripcion,
+          p.id, f.nombre, f.descripcion,
           p.municipio_id,
-          p.destino_id,
-          p.es_ejemplo,
+          f.destino_id,
+          f.es_ejemplo,
           ST_Y(p.ubicacion) AS lat,
           ST_X(p.ubicacion) AS lng,
-          p.costo_promedio,
-          p.duracion_visita_min,
-          p.horario,
-          p.contacto,
+          f.costo_estimado AS costo_promedio,
+          f.duracion_visita_min,
+          horario_de_lugar(p.id) AS horario,
+          jsonb_strip_nulls(jsonb_build_object(
+            'telefono', f.telefono,
+            'whatsapp', f.whatsapp,
+            'sitioWeb', f.sitio_web
+          )) AS contacto,
           p.direccion,
           p.negocio_id,
           p.activo,
-          p.created_at,
-          p.updated_at,
+          f.creado_en AS created_at,
+          f.actualizado_en AS updated_at,
           c.id AS categoria_id,
           c.slug AS categoria_slug,
           c.nombre AS categoria_nombre
         FROM poi p
-        JOIN categoria c ON c.id = p.categoria_id
+        ${JOIN_FICHA}
+        JOIN categoria c ON c.id = f.categoria_id
         WHERE p.id = $1::uuid
       `,
       [id],
@@ -744,17 +773,13 @@ export class PoiRepository {
         `duracion_visita_min = $${parametros.length}::smallint`,
       );
     }
-    if (cambios.horario !== undefined) {
-      parametros.push(JSON.stringify(cambios.horario));
-      asignaciones.push(`horario = $${parametros.length}::jsonb`);
-    }
     if (cambios.contacto !== undefined) {
-      parametros.push(JSON.stringify(cambios.contacto));
-      const indice = parametros.length;
-      asignaciones.push(`contacto = $${indice}::jsonb`);
-      asignaciones.push(`telefono = ($${indice}::jsonb)->>'telefono'`);
-      asignaciones.push(`whatsapp = ($${indice}::jsonb)->>'whatsapp'`);
-      asignaciones.push(`sitio_web = ($${indice}::jsonb)->>'sitioWeb'`);
+      parametros.push(cambios.contacto.telefono ?? null);
+      asignaciones.push(`telefono = $${parametros.length}`);
+      parametros.push(cambios.contacto.whatsapp ?? null);
+      asignaciones.push(`whatsapp = $${parametros.length}`);
+      parametros.push(cambios.contacto.sitioWeb ?? null);
+      asignaciones.push(`sitio_web = $${parametros.length}`);
     }
     if (cambios.direccion !== undefined) {
       parametros.push(cambios.direccion);
@@ -787,6 +812,9 @@ export class PoiRepository {
 
     if (filas.length === 0) {
       return null;
+    }
+    if (cambios.horario !== undefined) {
+      await reemplazarHorario(this.dataSource, id, cambios.horario);
     }
     return this.buscarAdminPorId(id);
   }
@@ -840,16 +868,16 @@ export class PoiRepository {
             INSERT INTO poi (
               nombre, descripcion, categoria_id, municipio_id, ubicacion,
               destino_id, es_ejemplo, telefono, whatsapp, sitio_web,
-              direccion, costo_promedio, duracion_visita_min, horario, contacto,
+              direccion, costo_promedio, duracion_visita_min,
               negocio_id, activo
             )
             SELECT
               $1::varchar, $2::text, $3::smallint, $4::smallint,
               ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326),
-              COALESCE($13::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
-              false, $14::text, $15::text, $16::text,
-              $7::text, $8::numeric, $9::smallint, $10::jsonb, $11::jsonb,
-              $12::uuid, true
+              COALESCE($11::smallint, (SELECT id FROM destino WHERE municipio_id = $4::smallint)),
+              false, $12::text, $13::text, $14::text,
+              $7::text, $8::numeric, $9::smallint,
+              $10::uuid, true
             WHERE NOT EXISTS (
               SELECT 1 FROM poi
               WHERE nombre = $1::varchar
@@ -871,8 +899,6 @@ export class PoiRepository {
             datos.direccion,
             datos.costoPromedio,
             datos.duracionVisitaMin,
-            JSON.stringify(datos.horario),
-            JSON.stringify(datos.contacto),
             datos.negocioId,
             datos.destinoId ?? null,
             datos.contacto.telefono ?? null,
@@ -883,6 +909,7 @@ export class PoiRepository {
 
         if (insertadas.length > 0) {
           insertados += 1;
+          await reemplazarHorario(manager, insertadas[0].id, datos.horario);
         } else {
           existentes += 1;
         }

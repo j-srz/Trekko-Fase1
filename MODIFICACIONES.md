@@ -2120,3 +2120,100 @@ Cerrar la parte móvil de Ola 3: elegir modo de transporte, mostrar tiempos/dist
 - No se tocó la API, migraciones, admin ni `trekko_dev`. No se ejecutó `seed:dev`.
 - Pendiente de contrato: comparativa con ambos modos (ver OLA3B3-M06); pendiente de device: a11y, mapa real y APK nueva.
 
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B1 (Contratos y API finales).**
+
+## Qué se agregó o cambió
+- **Contratos**: nuevo `FichaResumen` y `TipoFichaPublica`; `PoiResumen`/`PoiDetalle` marcados `@deprecated` (se mantienen una versión). `Ruta` incorpora `rutaOrigenId`, `version`, `esDerivada` y `atribucion`; `aRuta` los puebla desde la fila.
+- **Migración `ApiModeloFinal`**: funciones `horario_de_lugar`, `fotos_de_lugar` e `imagen_de_lugar`; trigger `trg_poi_horario_media_upsert` para mantener `poi_horario`/`poi_horario_excepcion`/`media` desde las columnas heredadas durante la transición; `sincronizar_ficha_desde_lugar()` completa el contacto desde `poi.contacto`. Todo con `down` real.
+- **API**: `PoiRepository` y `LugarRepository` leen nombre/descripción/precio/duración/contacto de `ficha`, horario de `poi_horario` y fotos de `media`; el contacto ya no usa `poi.contacto` JSON. Filtros de costo, texto y orden usan `ficha`.
+- **Errores**: `SERVICIO_SIN_UBICACION`, `TARIFA_BASE_DUPLICADA`, `RUTA_DERIVADA_INVALIDA`, `RESENA_SIN_CHECKIN`, con pruebas e2e actualizadas/nuevas.
+- **Pruebas**: `catalogo.e2e-spec` deja de replicar el backfill (lo hace el trigger); `db-esquema-f1` amplía la holgura del bucle de reversión; `ola2-api` y `reputacion` cubren los códigos nuevos.
+- **Documentación**: `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md` (OLA4B1-01…08).
+
+## Motivo
+Cerrar los contratos del modelo final y dejar de leer columnas heredadas sin aplicar todavía el rename/drop destructivo (reservado a B3).
+
+## Archivos afectados
+- `packages/contracts/src/tipos/{pois,rutas}.ts`
+- `apps/api/src/database/migrations/1796891000000-ApiModeloFinal.ts`
+- `apps/api/src/modules/catalogo/{repositories/poi.repository.ts,services/catalogo.service.ts}`
+- `apps/api/src/modules/anfitriones/{repositories/lugar.repository.ts,services/servicios.service.ts,services/tarifas.service.ts}`
+- `apps/api/src/modules/gamificacion/services/resenas.service.ts`
+- `apps/api/src/modules/rutas/services/rutas.service.ts`
+- `apps/api/test/{catalogo,ola2-api,reputacion,db-esquema-f1}.e2e-spec.ts`
+- `docs/sistema/{03_MODELO_DE_DATOS,04_API_REST}.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- `poi.horario`, `poi.fotos`, `poi.contacto`, `v_poi_api` y `itinerario_parada.traslado_km` **siguen existiendo** en B1; su retiro es B3 tras confirmar consumidores y con `trekko_test` para `up/down/up`.
+- Las escrituras de admin/importador/lugares siguen tocando las columnas heredadas; el trigger las refleja en las tablas normalizadas. B3 invertirá esa dirección.
+- No se ejecutó `seed:dev` ni se aplicó `down` en `trekko_dev`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B2 (Móvil v4 y sync).**
+
+## Qué se agregó o cambió
+- **WatermelonDB v4** (`VERSION_ESQUEMA = 4`): `tipo` en `pois`; `modo_transporte`/`distancia_total_m` en `itinerarios`; tablas `fichas`, `lugares`, `servicios`, `actividades`, `tarifas`, `prestadores`, `media`, `horarios`, `aportes` y `resenas`. Migración `v3→v4` aditiva con `addColumns` + `createTable`.
+- **Repositorios**: `FichaLocalRepo` (fichas/subtipos, tarifas, prestador, media, horario, ofertas) y `ContenidoLocalRepo` (reseñas/aportes pendientes).
+- **Sync v4**: el delta de POIs alimenta también `fichas`/`lugares`; se añaden pull completos de `/servicios` y `/actividades`; tarifas y detalle se cachean al abrirlos; reseñas/aportes se reintentan por REST con `opId`.
+- **API**: `resena.op_id`/`aporte.op_id` (migración `IdempotenciaContenido`), `opId` en `CrearResenaPeticion`/`CrearAportePeticion`, deduplicación en los servicios y contratos.
+- **UI**: chips de tipo en el directorio (Todos/Lugar/Actividad/Servicio); servicios y actividades abren `app/ficha/[id]`; reseña/aporte offline muestra «guardado en el dispositivo»; la purga de logout incluye el contenido propio.
+- **Pruebas**: esquema local v4 y migración; pull de ofertas; cola de reseñas/aportes; fallback offline de ficha/tarifas; auth con la purga nueva.
+
+## Motivo
+Adoptar el modelo final en la caché móvil, mostrar los cuatro tipos en el directorio y cumplir «la reseña offline se sincroniza una sola vez».
+
+## Archivos afectados
+- `apps/mobile/src/core/db/{schema,migraciones}.ts`, `modelos/index.ts`, `modelos/modelos-final.ts`
+- `apps/mobile/src/core/db/repositorios/{ficha-local,contenido-local,index}.ts`
+- `apps/mobile/src/core/sync/{sync.service,index}.ts`
+- `apps/mobile/src/features/catalogo/{types,filtros}.ts`, `components/FiltrosPoi.tsx`, `services/catalogo.service.ts`
+- `apps/mobile/src/features/fichas/{services/fichas.service.ts,services/experiencia.service.ts,hooks/useExperiencia.ts}`
+- `apps/mobile/src/features/auth/services/auth.service.ts`
+- `apps/mobile/app/(tabs)/directorio.tsx`, `apps/mobile/src/core/i18n/es.ts`
+- `apps/mobile/test/{esquema-local.test.ts,helpers/fakes-catalogo.ts}`, `src/features/auth/services/__tests__/auth.service.test.ts`
+- `apps/api/src/database/migrations/1796892000000-IdempotenciaContenido.ts`
+- `apps/api/src/modules/gamificacion/{dto/reputacion.dto.ts,repositories/resena.repository.ts,repositories/aporte.repository.ts,services/resenas.service.ts,services/aportes.service.ts}`
+- `packages/contracts/src/tipos/reputacion.ts`
+- `docs/sistema/{06_APP_MOVIL,07_OFFLINE_SYNC}.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- El pull de servicios/actividades es completo porque el API no tiene delta para esas ofertas (OLA4B2-04). No se inventó el endpoint.
+- La migración v4 no se puede ejecutar en Jest (sin puente WatermelonDB); `expo export` pasa y la validación en device queda pendiente.
+- No se tocó `trekko_dev` ni se ejecutó `seed:dev`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-4-B3 (Admin, limpieza y regresión).**
+
+## Qué se agregó o cambió
+- **Migración `LimpiezaLegado`**: retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` y `itinerario_parada.traslado_km`. Antes reemplaza la función/trigger `sincronizar_ficha_desde_lugar()` para no leer `contacto` y elimina el trigger de transición. El `down` recrea columnas, datos derivados, vista, triggers y `traslado_km` con backfill desde `traslado_m`.
+- **Escrituras**: admin (`PoiRepository`), lugares (`LugarRepository`) y seeds (`sembrarPois`, `limpiarLegadoDemo`) usan `database/esquema/horario-media.ts` para escribir `poi_horario`/`poi_horario_excepcion`/`media`; el instagram vive en `ficha.instagram`.
+- **Itinerarios**: se deja de escribir/mapear `itinerario_parada.traslado_km`; la fuente es `traslado_m`.
+- **Pruebas**: catálogo, rutas, traslados, sync, seeds, ola2 y esquema se adaptaron a las tablas normalizadas; el test de `v_poi_api` pasa a comprobar su ausencia; el `down/up` de B2 revierte y reaplica B1/B3 en orden.
+- **Admin**: se mantiene el alcance de OLA-2 (prestadores, ofertas, aportes); negocios/suscripciones quedan deshabilitados y documentados (OLA4B3-06).
+- **Documentación**: `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md` (OLA4B3-01…07), `docs/planes/guias/README.md`.
+
+## Motivo
+Cerrar Ola 4 retirando el legado con un `down` real, dejar las escrituras en el modelo final y mantener la regresión verde.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796893000000-LimpiezaLegado.ts`
+- `apps/api/src/database/esquema/horario-media.ts`
+- `apps/api/src/database/seeds/pois/index.ts`
+- `apps/api/src/modules/catalogo/repositories/poi.repository.ts`
+- `apps/api/src/modules/anfitriones/repositories/lugar.repository.ts`
+- `apps/api/src/modules/rutas/{repositories/itinerario.repository.ts,entities/itinerario-parada.entity.ts}`
+- `apps/api/test/{catalogo,rutas,traslados,sync,seeds-f1,ola2-api,db-esquema-f1}.e2e-spec.ts`
+- `docs/sistema/03_MODELO_DE_DATOS.md`, `docs/PROGRESO.md`, `docs/DECISIONES.md`, `docs/planes/guias/README.md`, `MODIFICACIONES.md`
+
+## Notas
+- `trekko_dev` **no** se migró en esta ola; la limpieza se probó en `trekko_test` (`up/down/up`). El respaldo previo es `%TEMP%\trekko_dev_pre_ola4.dump`.
+- El panel admin no tiene UI de negocios/suscripciones porque faltan `GET /admin/negocios` y BACK-11; se documenta como pendiente.
+- `seed:dev` sigue sin sembrar POIs; `seed:demo` se adaptó a las tablas normalizadas.
+

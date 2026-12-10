@@ -23,7 +23,11 @@ import {
   guardarSesion,
   obtenerRefreshToken,
 } from '@/core/auth/sesion.store';
-import { ColaSyncRepo, ItinerarioLocalRepo } from '@/core/db/repositorios';
+import {
+  ColaSyncRepo,
+  ContenidoLocalRepo,
+  ItinerarioLocalRepo,
+} from '@/core/db/repositorios';
 
 /** Rutas del API de auth (CONTRATO_API_REST §2). */
 export const RUTAS_AUTH_API = {
@@ -57,6 +61,8 @@ export interface DependenciasAuth {
 export async function purgarDatosUsuarioLocal(): Promise<void> {
   await new ItinerarioLocalRepo().eliminarTodos();
   await new ColaSyncRepo().limpiar();
+  // OLA-4-B2: las reseñas/aportes propios tampoco sobreviven al cierre.
+  await new ContenidoLocalRepo().limpiar();
 }
 
 const dependenciasPorDefecto: DependenciasAuth = {

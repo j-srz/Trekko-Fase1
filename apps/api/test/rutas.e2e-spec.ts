@@ -194,12 +194,12 @@ describe('BACK-04 — rutas e itinerarios', () => {
       `
         INSERT INTO poi (
           nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
-          duracion_visita_min, horario, contacto, puntuacion_visible, activo
+          duracion_visita_min, puntuacion_visible, activo
         )
         VALUES (
           $1, $2::smallint, $3::smallint,
           ST_SetSRID(ST_MakePoint($5, $4), 4326),
-          $6, $7::smallint, $8::jsonb, '{}'::jsonb, $9, $10
+          $6, $7::smallint, $8, $9
         )
         RETURNING id
       `,
@@ -211,12 +211,40 @@ describe('BACK-04 — rutas e itinerarios', () => {
         datos.lng,
         datos.costo,
         datos.duracionVisitaMin,
-        JSON.stringify(datos.horario),
         datos.puntuacionVisible ?? 4,
         datos.activo ?? true,
       ],
     );
-    return filas[0].id;
+    const id = filas[0].id;
+    // OLA-4-B3: el horario vive en `poi_horario`.
+    const dias = `(VALUES ('lun',1),('mar',2),('mie',3),('jue',4),('vie',5),('sab',6),('dom',7))`;
+    await dataSource.query(
+      `INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+       SELECT $1::uuid, d.dia, 1, true, false FROM ${dias} AS d(clave, dia)
+       WHERE jsonb_typeof($2::jsonb -> d.clave) = 'array'
+         AND jsonb_array_length($2::jsonb -> d.clave) = 0`,
+      [id, JSON.stringify(datos.horario)],
+    );
+    await dataSource.query(
+      `INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+       SELECT $1::uuid, d.dia, 1, false, true FROM ${dias} AS d(clave, dia)
+       WHERE ($2::jsonb -> d.clave) = '[["00:00","24:00"]]'::jsonb`,
+      [id, JSON.stringify(datos.horario)],
+    );
+    await dataSource.query(
+      `INSERT INTO poi_horario (
+         poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra
+       )
+       SELECT $1::uuid, d.dia, r.orden::smallint, false, false,
+         (r.rango ->> 0)::time, (r.rango ->> 1)::time
+       FROM ${dias} AS d(clave, dia),
+         LATERAL jsonb_array_elements($2::jsonb -> d.clave) WITH ORDINALITY AS r(rango, orden)
+       WHERE jsonb_typeof($2::jsonb -> d.clave) = 'array'
+         AND jsonb_array_length($2::jsonb -> d.clave) > 0
+         AND ($2::jsonb -> d.clave) <> '[["00:00","24:00"]]'::jsonb`,
+      [id, JSON.stringify(datos.horario)],
+    );
+    return id;
   }
 
   async function contar(sql: string, parametros: unknown[] = []): Promise<number> {
@@ -543,7 +571,7 @@ describe('BACK-04 — rutas e itinerarios', () => {
       `
         INSERT INTO poi (
           nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
-          duracion_visita_min, horario, contacto, puntuacion_visible, activo
+          duracion_visita_min, puntuacion_visible, activo
         )
         SELECT
           $1 || ' ' || serie,
@@ -558,13 +586,19 @@ describe('BACK-04 — rutas e itinerarios', () => {
           ),
           (serie % 5) * 10,
           30,
-          $4::jsonb,
-          '{}'::jsonb,
           4,
           true
         FROM generate_series(1, 500) AS serie
       `,
-      [prefijo, catAtr, munPerformance, JSON.stringify(ABIERTO_24H)],
+      [prefijo, catAtr, munPerformance],
+    );
+    // OLA-4-B3: sin `poi.horario`, el horario abierto 24 h se siembra aparte.
+    await dataSource.query(
+      `INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+       SELECT p.id, d.dia, 1, false, true
+       FROM poi p CROSS JOIN (VALUES (1),(2),(3),(4),(5),(6),(7)) AS d(dia)
+       WHERE p.municipio_id = $1::smallint`,
+      [munPerformance],
     );
 
     // 300 POIs con matriz completa del perfil auto para medir p95 del generador.
@@ -572,7 +606,7 @@ describe('BACK-04 — rutas e itinerarios', () => {
       `
         INSERT INTO poi (
           nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
-          duracion_visita_min, horario, contacto, puntuacion_visible, activo
+          duracion_visita_min, puntuacion_visible, activo
         )
         SELECT
           $1 || ' PR ' || serie,
@@ -587,13 +621,18 @@ describe('BACK-04 — rutas e itinerarios', () => {
           ),
           0,
           45,
-          $4::jsonb,
-          '{}'::jsonb,
           4,
           true
         FROM generate_series(1, 300) AS serie
       `,
-      [prefijo, catAtr, munPerformanceRuteo, JSON.stringify(ABIERTO_24H)],
+      [prefijo, catAtr, munPerformanceRuteo],
+    );
+    await dataSource.query(
+      `INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+       SELECT p.id, d.dia, 1, false, true
+       FROM poi p CROSS JOIN (VALUES (1),(2),(3),(4),(5),(6),(7)) AS d(dia)
+       WHERE p.municipio_id = $1::smallint`,
+      [munPerformanceRuteo],
     );
 
     await dataSource.query(

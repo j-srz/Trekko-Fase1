@@ -11,6 +11,7 @@
  * Depende de interfaces (puertos) para que las pruebas usen fakes en memoria.
  */
 import type {
+  Actividad,
   CategoriaPublica,
   MunicipioPublico,
   OperacionSync,
@@ -19,9 +20,10 @@ import type {
   RespuestaSync,
   ResultadoSync,
   Ruta,
+  Servicio,
 } from '@trekko/contracts';
 
-import { esErrorDeRed } from '@/core/api/error-api';
+import { ErrorApi, esErrorDeRed } from '@/core/api/error-api';
 import type { OperacionPendiente } from '@/core/db/repositorios/cola-sync.repo';
 
 export const CLAVE_META_POIS = 'pois_actualizado_desde';
@@ -53,6 +55,13 @@ export interface PuertoPoiRepo {
   aplicarDeltas(deltas: PoiDelta[]): Promise<void>;
 }
 
+/** Caché v4 de fichas, servicios y actividades (OLA-4-B2). */
+export interface PuertoFichaRepo {
+  aplicarLugares(deltas: PoiDelta[]): Promise<void>;
+  reemplazarServicios(servicios: Servicio[]): Promise<void>;
+  reemplazarActividades(actividades: Actividad[]): Promise<void>;
+}
+
 export interface PuertoCatalogoRepo {
   reemplazarMunicipios(municipios: MunicipioPublico[]): Promise<void>;
   reemplazarCategorias(categorias: CategoriaPublica[]): Promise<void>;
@@ -77,7 +86,11 @@ export interface PuertoItinerarioSync {
 }
 
 export interface PuertoColaSyncRepo {
-  encolar(tipo: string, datos: Record<string, unknown>): Promise<string>;
+  encolar(
+    tipo: string,
+    datos: Record<string, unknown>,
+    opIdExistente?: string,
+  ): Promise<string>;
   obtenerPendientes(limite: number): Promise<OperacionPendiente[]>;
   marcarEnviando(opIds: string[]): Promise<void>;
   marcarOk(opIds: string[]): Promise<void>;
@@ -90,16 +103,26 @@ export interface PuertoMetaRepo {
   guardar(clave: string, valor: string): Promise<void>;
 }
 
+/** Estado de las reseñas/aportes locales tras el push (OLA-4-B2). */
+export interface PuertoContenidoSync {
+  marcarResena(opId: string, estado: 'ok' | 'rechazada'): Promise<void>;
+  marcarAporte(opId: string, estado: 'ok' | 'rechazada'): Promise<void>;
+}
+
 export interface DependenciasSync {
   clienteApi: PuertoClienteSync;
   poiRepo: PuertoPoiRepo;
   catalogoRepo: PuertoCatalogoRepo;
   colaSyncRepo: PuertoColaSyncRepo;
   metaRepo: PuertoMetaRepo;
+  /** Caché v4 de fichas, servicios y actividades (OLA-4-B2). */
+  fichaRepo?: PuertoFichaRepo;
   /** Caché de rutas (FRONT-06). Opcional para no romper pruebas antiguas. */
   rutaRepo?: PuertoRutaRepo;
   /** Estado de sync de itinerarios (FRONT-06). */
   itinerarioRepo?: PuertoItinerarioSync;
+  /** Estado local de reseñas/aportes (OLA-4-B2). */
+  contenidoRepo?: PuertoContenidoSync;
   /** Solo para pruebas: sustituye el retardo del backoff. */
   retrasar?: (ms: number) => Promise<void>;
 }
@@ -120,9 +143,17 @@ export class SyncService {
     return this.promesaEnCurso;
   }
 
-  /** Encola una operación y dispara un sync en segundo plano. Devuelve el `opId`. */
-  async encolar(tipo: string, datos: Record<string, unknown>): Promise<string> {
-    const opId = await this.deps.colaSyncRepo.encolar(tipo, datos);
+  /**
+   * Encola una operación y dispara un sync en segundo plano. Devuelve el
+   * `opId`; si el llamador ya generó uno (reseñas/aportes), se reutiliza para
+   * que la fila local y la cola compartan la misma clave de idempotencia.
+   */
+  async encolar(
+    tipo: string,
+    datos: Record<string, unknown>,
+    opIdExistente?: string,
+  ): Promise<string> {
+    const opId = await this.deps.colaSyncRepo.encolar(tipo, datos, opIdExistente);
     void this.sincronizar();
     return opId;
   }
@@ -158,6 +189,7 @@ export class SyncService {
     await this.pullMunicipios();
     await this.pullCategorias();
     await this.pullPois();
+    await this.pullOfertas();
     await this.pullRutas();
   }
 
@@ -187,6 +219,7 @@ export class SyncService {
       const respuesta = await this.deps.clienteApi.get<RespuestaPaginada<PoiDelta>>(ruta);
 
       await this.deps.poiRepo.aplicarDeltas(respuesta.data);
+      await this.deps.fichaRepo?.aplicarLugares(respuesta.data);
       for (const delta of respuesta.data) {
         const ms = Date.parse(delta.actualizadoEn);
         if (maxActualizadoEn === null || ms > maxActualizadoEn) {
@@ -222,6 +255,41 @@ export class SyncService {
   }
 
   /**
+   * Pull de servicios y actividades (E-49/E-50). El API no expone delta para
+   * estas ofertas; se reemplaza la caché completa con tope de 10 páginas.
+   * Queda como pendiente de backend un delta por `actualizado_en`.
+   */
+  private async pullOfertas(): Promise<void> {
+    if (!this.deps.fichaRepo) {
+      return;
+    }
+    await this.pullOfertasTipo<Servicio>('/servicios', (items) =>
+      this.deps.fichaRepo?.reemplazarServicios(items),
+    );
+    await this.pullOfertasTipo<Actividad>('/actividades', (items) =>
+      this.deps.fichaRepo?.reemplazarActividades(items),
+    );
+  }
+
+  private async pullOfertasTipo<T>(
+    ruta: string,
+    reemplazar: (items: T[]) => Promise<void> | undefined,
+  ): Promise<void> {
+    const items: T[] = [];
+    for (let pagina = 1; pagina <= MAX_PAGINAS_RUTAS; pagina += 1) {
+      const respuesta = await this.deps.clienteApi.get<RespuestaPaginada<T>>(
+        `${ruta}?page=${pagina}&limit=${LIMITE_PULL}`,
+      );
+      items.push(...respuesta.data);
+      const { page, limit, total } = respuesta.meta;
+      if (respuesta.data.length === 0 || page * limit >= total) {
+        break;
+      }
+    }
+    await reemplazar(items);
+  }
+
+  /**
    * Pull de rutas publicadas (E-15). Se reemplaza la caché completa; el tope de
    * 10 páginas evita un bucle si el API crece fuera de lo previsto.
    */
@@ -252,23 +320,86 @@ export class SyncService {
       return;
     }
 
-    const opIds = pendientes.map((p) => p.opId);
-    await this.deps.colaSyncRepo.marcarEnviando(opIds);
+    await this.deps.colaSyncRepo.marcarEnviando(pendientes.map((p) => p.opId));
 
-    try {
-      const operaciones: OperacionSync[] = pendientes.map((p) => ({
-        opId: p.opId,
-        tipo: p.tipo,
-        datos: p.datos,
-        ocurridoEn: new Date(p.ocurridoEn).toISOString(),
-      }));
-      const respuesta = await this.deps.clienteApi.post<RespuestaSync>('/sync', { operaciones });
-      await this.aplicarResultados(respuesta.resultados);
-    } catch (error) {
-      if (esErrorDeRed(error)) {
-        await this.deps.colaSyncRepo.marcarErrorReintentar(opIds, mensajeDeError(error));
+    const contenido = pendientes.filter((p) => esContenido(p.tipo));
+    const sync = pendientes.filter((p) => !esContenido(p.tipo));
+
+    if (sync.length > 0) {
+      try {
+        const operaciones: OperacionSync[] = sync.map((p) => ({
+          opId: p.opId,
+          tipo: p.tipo,
+          datos: p.datos,
+          ocurridoEn: new Date(p.ocurridoEn).toISOString(),
+        }));
+        const respuesta = await this.deps.clienteApi.post<RespuestaSync>('/sync', {
+          operaciones,
+        });
+        await this.aplicarResultados(respuesta.resultados);
+      } catch (error) {
+        if (esErrorDeRed(error)) {
+          await this.deps.colaSyncRepo.marcarErrorReintentar(
+            sync.map((p) => p.opId),
+            mensajeDeError(error),
+          );
+        }
+        throw error;
       }
-      throw error;
+    }
+
+    // Reseñas y aportes se envían a su endpoint REST con el `opId` del cliente;
+    // el servidor los deduplica y un reintento no duplica contenido.
+    for (const operacion of contenido) {
+      try {
+        await this.enviarContenido(operacion);
+        await this.marcarContenidoOk(operacion);
+        await this.deps.colaSyncRepo.marcarOk([operacion.opId]);
+      } catch (error) {
+        if (esDuplicado(error)) {
+          await this.marcarContenidoOk(operacion);
+          await this.deps.colaSyncRepo.marcarOk([operacion.opId]);
+          continue;
+        }
+        if (esErrorDeRed(error)) {
+          await this.deps.colaSyncRepo.marcarErrorReintentar(
+            [operacion.opId],
+            mensajeDeError(error),
+          );
+          throw error;
+        }
+        await this.deps.colaSyncRepo.marcarRechazada(
+          operacion.opId,
+          mensajeDeError(error),
+        );
+        await this.marcarContenidoRechazado(operacion);
+      }
+    }
+  }
+
+  private enviarContenido(operacion: OperacionPendiente): Promise<unknown> {
+    const cuerpo = { ...operacion.datos, opId: operacion.opId };
+    return this.deps.clienteApi.post(
+      operacion.tipo === 'resena.crear' ? '/resenas' : '/aportes',
+      cuerpo,
+    );
+  }
+
+  private async marcarContenidoOk(operacion: OperacionPendiente): Promise<void> {
+    if (operacion.tipo === 'resena.crear') {
+      await this.deps.contenidoRepo?.marcarResena(operacion.opId, 'ok');
+    } else {
+      await this.deps.contenidoRepo?.marcarAporte(operacion.opId, 'ok');
+    }
+  }
+
+  private async marcarContenidoRechazado(
+    operacion: OperacionPendiente,
+  ): Promise<void> {
+    if (operacion.tipo === 'resena.crear') {
+      await this.deps.contenidoRepo?.marcarResena(operacion.opId, 'rechazada');
+    } else {
+      await this.deps.contenidoRepo?.marcarAporte(operacion.opId, 'rechazada');
     }
   }
 
@@ -335,4 +466,13 @@ export class SyncService {
 
 function mensajeDeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Tipos de contenido que se envían por REST con `opId` (OLA-4-B2). */
+function esContenido(tipo: string): boolean {
+  return tipo === 'resena.crear' || tipo === 'aporte.crear';
+}
+
+function esDuplicado(error: unknown): boolean {
+  return error instanceof ErrorApi && error.statusCode === 409;
 }

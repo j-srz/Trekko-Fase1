@@ -22,16 +22,6 @@ import { cliente, crearAppPruebas } from './crear-app';
 
 const PASSWORD = 'Clave-E2E-Sync-123';
 
-const ABIERTO_24H = {
-  lun: [['00:00', '24:00']],
-  mar: [['00:00', '24:00']],
-  mie: [['00:00', '24:00']],
-  jue: [['00:00', '24:00']],
-  vie: [['00:00', '24:00']],
-  sab: [['00:00', '24:00']],
-  dom: [['00:00', '24:00']],
-};
-
 /** Handlers efímeros: demuestran que un módulo nuevo no toca `common/sync`. */
 @Injectable()
 @SyncHandler('e2e.eco')
@@ -199,16 +189,16 @@ describe('BACK-06 — sincronización offline', () => {
       `
         INSERT INTO poi (
           nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
-          duracion_visita_min, horario, contacto, puntuacion_visible, activo
+          duracion_visita_min, puntuacion_visible, activo
         )
         VALUES (
           $1, $2::smallint, $3::smallint,
           ST_SetSRID(ST_MakePoint(-102.3, 21.88), 4326),
-          50, 60::smallint, $4::jsonb, '{}'::jsonb, 4, true
+          50, 60::smallint, 4, true
         )
         RETURNING id
       `,
-      [`${prefijo} POI`, categoriaId, municipioId, JSON.stringify(ABIERTO_24H)],
+      [`${prefijo} POI`, categoriaId, municipioId],
     );
     poiId = pois[0].id;
 

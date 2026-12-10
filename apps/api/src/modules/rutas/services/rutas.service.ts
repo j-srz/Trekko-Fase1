@@ -56,6 +56,10 @@ function aRuta(fila: FilaRuta): Ruta {
     publicadaEn: fila.publicada_en
       ? new Date(fila.publicada_en).toISOString()
       : undefined,
+    rutaOrigenId: fila.ruta_origen_id,
+    version: fila.version,
+    esDerivada: fila.es_derivada,
+    atribucion: fila.atribucion,
   };
 }
 
@@ -334,6 +338,14 @@ export class RutasService {
       (fila.estado !== EstadoRuta.Publicada && !esDueno(fila, usuario))
     ) {
       throw noEncontrado();
+    }
+
+    // Una ruta sin paradas no se puede derivar a un plan utilizable.
+    if (fila.paradas.length === 0) {
+      throw new BadRequestException({
+        codigo: 'RUTA_DERIVADA_INVALIDA',
+        mensaje: 'La ruta original no tiene paradas que copiar.',
+      });
     }
 
     const atribucion = `Basada en la ruta "${fila.titulo}" de ${fila.autor_nombre}`;

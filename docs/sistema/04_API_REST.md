@@ -28,11 +28,11 @@ Swagger: `http://localhost:3000/docs` (deshabilitado en producción salvo `SWAGG
 
 | HTTP | Códigos |
 |---|---|
-| 400 | `DATOS_INVALIDOS`, `ITINERARIO_IMPOSIBLE`, `RUTA_INVALIDA` |
+| 400 | `DATOS_INVALIDOS`, `ITINERARIO_IMPOSIBLE`, `RUTA_INVALIDA`, `SERVICIO_SIN_UBICACION`, `RUTA_DERIVADA_INVALIDA`, `RESENA_SIN_CHECKIN` |
 | 401 | `NO_AUTENTICADO`, `TOKEN_EXPIRADO`, `CREDENCIALES_INVALIDAS` |
 | 403 | `SIN_PERMISO`, `CUENTA_SUSPENDIDA` |
 | 404 | `NO_ENCONTRADO` |
-| 409 | `CORREO_EN_USO`, `CUPO_LLENO`, `OPERACION_DUPLICADA`, `ESTADO_INVALIDO` |
+| 409 | `CORREO_EN_USO`, `CUPO_LLENO`, `OPERACION_DUPLICADA`, `TARIFA_BASE_DUPLICADA`, `ESTADO_INVALIDO` |
 | 429 | `DEMASIADAS_PETICIONES` |
 
 - Los errores no revelan si un correo existe.
@@ -166,6 +166,25 @@ Reglas:
 ```
 
 Respuesta por operación: `ok`, `duplicada` o `rechazada` con `motivo`.
+
+### Contratos finales (OLA-4-B1)
+
+- `FichaResumen` es la forma compartida de un `lugar`, `evento`, `actividad` o
+  `servicio` en listados. `PoiResumen` y `PoiDetalle` quedan **deprecados** y se
+  mantienen una versión más como alias compatible de un `lugar` para la app
+  móvil v3.
+- `Ruta` incorpora `rutaOrigenId`, `version`, `esDerivada` y `atribucion`; una
+  ruta original los devuelve en `null`/`1`/`false`/`null` y una derivada
+  conserva el linaje aunque se borre la original.
+- La API lee el modelo final: nombre, descripción, precio, duración y contacto
+  desde `ficha`; horario desde `poi_horario`/`poi_horario_excepcion`; fotos
+  desde `media`. Ya no lee `poi.horario`, `poi.fotos` ni `poi.contacto`.
+- `GET /pois` y `GET /pois/:id` se mantienen como alias de lectura de un
+  `lugar` (equivalente a `GET /fichas?tipo=lugar`). Su deprecación formal es de
+  Ola 4: los clientes nuevos deben usar `GET /fichas/:id` y el delta de
+  fichas. No se retiran en B1 para no romper la app v3.
+- Errores nuevos: `SERVICIO_SIN_UBICACION` (400), `TARIFA_BASE_DUPLICADA`
+  (409), `RUTA_DERIVADA_INVALIDA` (400) y `RESENA_SIN_CHECKIN` (400).
 
 ### Payloads nuevos (2026-12-09)
 

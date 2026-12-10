@@ -3,6 +3,9 @@ import { FichaYLugar1796880177477 } from '../src/database/migrations/17968801774
 import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
 import { ReputacionYAportes1796882000000 } from '../src/database/migrations/1796882000000-ReputacionYAportes';
 import { TrasladosYGenerador1796883000000 } from '../src/database/migrations/1796883000000-TrasladosYGenerador';
+import { ApiModeloFinal1796891000000 } from '../src/database/migrations/1796891000000-ApiModeloFinal';
+import { IdempotenciaContenido1796892000000 } from '../src/database/migrations/1796892000000-IdempotenciaContenido';
+import { LimpiezaLegado1796893000000 } from '../src/database/migrations/1796893000000-LimpiezaLegado';
 
 /**
  * DB-02 — esquema de Fase 1 (usuarios, catálogo, negocios y POIs).
@@ -489,14 +492,14 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
         INSERT INTO poi (
           nombre, descripcion, categoria_id, municipio_id, ubicacion,
           costo_promedio, duracion_visita_min, telefono, whatsapp, sitio_web,
-          contacto, calificacion_promedio, num_resenas, puntuacion_visible,
+          calificacion_promedio, num_resenas, puntuacion_visible,
           es_ejemplo, activo
         )
         VALUES (
           $1, $2, $3, $4,
           ST_SetSRID(ST_MakePoint(-102.701, 21.801), 4326),
           125.50, 45, '+524491112233', '+524494445566', 'https://ejemplo.mx/b2',
-          '{"instagram":"@trekko_b2"}'::jsonb, 4.25, 3, 4.10, true, true
+          4.25, 3, 4.10, true, true
         )
         RETURNING id
       `,
@@ -508,6 +511,11 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
       ],
     );
     poiId = pois[0]?.id ?? '';
+    // OLA-4-B3: el instagram vive en ficha, no en poi.contacto.
+    await dataSource.query(
+      'UPDATE ficha SET instagram = $2 WHERE id = $1::uuid',
+      [poiId, '@trekko_b2'],
+    );
 
     await dataSource.query(
       `INSERT INTO media (poi_id, url, orden, es_portada)
@@ -665,47 +673,24 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
     expect(nuevas[0]).toEqual({ media: null, ruta: null, parada: null });
   });
 
-  it('v_poi_api devuelve la forma antigua y es de solo lectura', async () => {
-    const filas = await dataSource.query<Array<Record<string, unknown>>>(
+  it('OLA-4-B3: la vista legada y las columnas heredadas ya no existen', async () => {
+    const objetos = await dataSource.query<
+      Array<{ vista: string | null; horario: string | null; fotos: string | null; contacto: string | null }>
+    >(
       `
         SELECT
-          id, nombre, descripcion, categoria_id, municipio_id, activo,
-          es_ejemplo, telefono, destino_id, costo_promedio::text AS costo_promedio
-        FROM v_poi_api
-        WHERE id = $1::uuid
-      `,
-      [poiId],
-    );
-
-    expect(filas).toHaveLength(1);
-    expect(filas[0]).toMatchObject({
-      id: poiId,
-      nombre: `[OLA2B2-${SUFIJO}] POI principal`,
-      categoria_id: categoriaId,
-      municipio_id: municipioId,
-      activo: true,
-      es_ejemplo: true,
-      telefono: '+524491112233',
-      costo_promedio: '125.50',
-    });
-    expect(filas[0]?.destino_id).toBeGreaterThan(0);
-
-    const vistas = await dataSource.query<Array<{ is_updatable: string }>>(
-      `
-        SELECT is_updatable
-        FROM information_schema.views
-        WHERE table_schema = 'public' AND table_name = 'v_poi_api'
+          to_regclass('public.v_poi_api')::text AS vista,
+          (SELECT to_regclass('public.poi_horario')::text) AS horario,
+          (SELECT to_regclass('public.media')::text) AS fotos,
+          (SELECT attname FROM pg_attribute
+            WHERE attrelid = 'poi'::regclass AND attname = 'contacto'
+              AND NOT attisdropped) AS contacto
       `,
     );
-    expect(vistas).toEqual([{ is_updatable: 'NO' }]);
-
-    const error = await capturarError(() =>
-      dataSource.query(
-        "UPDATE v_poi_api SET nombre = 'no permitido' WHERE id = $1::uuid",
-        [poiId],
-      ),
-    );
-    expect(error.codigo).toBe('55000');
+    expect(objetos[0]?.vista).toBeNull();
+    expect(objetos[0]?.horario).toBe('poi_horario');
+    expect(objetos[0]?.fotos).toBe('media');
+    expect(objetos[0]?.contacto).toBeNull();
   });
 
   it('un INSERT/UPDATE/DELETE legacy mantiene la ficha sincronizada', async () => {
@@ -780,20 +765,19 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
 
   it('down y up de la migración son reversibles y reproducen el backfill', async () => {
     const migracion = new FichaYLugar1796880177477();
-    // OLA-2-B3: `servicio`/`actividad`/`tarifa` y el trigger de ciclos dependen
-    // de `ficha` y `poi.lugar_padre_id`; se revierte B3 primero para probar el
-    // `down` de B2 de forma aislada.
     const migracionB3 = new ServiciosActividadesTarifas1796881300000();
-    // OLA-2-B4: check-in, reseñas, favoritos, aportes y duración observada
-    // dependen de `ficha`; se revierte B4 antes de B2 y se reaplica al final.
     const migracionB4 = new ReputacionYAportes1796882000000();
-    // OLA-3-B2: `traslado` referencia `poi(ficha_id)`, que el `down` de B2
-    // retira; se revierte antes y se reaplica al final (MODIFICACIONES.md).
     const migracionOla3 = new TrasladosYGenerador1796883000000();
+    const migracionApi = new ApiModeloFinal1796891000000();
+    const migracionIdempotencia = new IdempotenciaContenido1796892000000();
+    const migracionLimpieza = new LimpiezaLegado1796893000000();
     const queryRunner = dataSource.createQueryRunner();
     await queryRunner.connect();
 
     try {
+      await migracionLimpieza.down(queryRunner);
+      await migracionIdempotencia.down(queryRunner);
+      await migracionApi.down(queryRunner);
       await migracionOla3.down(queryRunner);
       await migracionB4.down(queryRunner);
       await migracionB3.down(queryRunner);
@@ -872,6 +856,9 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
       await migracionB3.up(queryRunner);
       await migracionB4.up(queryRunner);
       await migracionOla3.up(queryRunner);
+      await migracionApi.up(queryRunner);
+      await migracionIdempotencia.up(queryRunner);
+      await migracionLimpieza.up(queryRunner);
 
       const fichaRestaurada = await dataSource.query<
         Array<{ id: string; tipo: string; estado: string }>
@@ -897,11 +884,10 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
         parada: poiId,
       });
 
-      const vistaRestaurada = await dataSource.query<Array<{ total: number }>>(
-        'SELECT count(*)::int AS total FROM v_poi_api WHERE id = $1::uuid',
-        [poiId],
-      );
-      expect(vistaRestaurada[0]?.total).toBe(1);
+      const vistaRestaurada = await dataSource.query<
+        Array<{ vista: string | null }>
+      >("SELECT to_regclass('public.v_poi_api')::text AS vista");
+      expect(vistaRestaurada[0]?.vista).toBeNull();
 
       const triggers = await dataSource.query<Array<{ tgname: string }>>(
         `
@@ -925,7 +911,8 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
     // Revierte DB-02 y cualquier migración aplicada después (DB-04…): la prueba
     // no debe depender de cuál fue la última. El tope evita un bucle si un
     // `down` dejara de eliminar sus tablas.
-    for (let intento = 0; intento < 10; intento += 1) {
+    // Holgura sobre el número de migraciones posteriores a DB-01 (hoy 11).
+    for (let intento = 0; intento < 25; intento += 1) {
       const tablas = await tablasPublicas();
       if (!tablas.includes('poi')) {
         break;

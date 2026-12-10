@@ -151,13 +151,13 @@ export class ItinerarioRepository {
             `
               INSERT INTO itinerario_parada (
                 itinerario_id, dia, orden, poi_id, hora_llegada,
-                duracion_visita_min, costo, traslado_km, traslado_min,
+                duracion_visita_min, costo, traslado_min,
                 traslado_costo, traslado_m, traslado_polyline, salida
               )
               VALUES (
                 $1::uuid, $2::smallint, $3::smallint, $4::uuid, $5::time,
-                $6::smallint, $7, $8, $9::smallint, $10,
-                $11::integer, $12, ($5::time + make_interval(mins => $6::int))::time
+                $6::smallint, $7, $8::smallint, $9,
+                $10::integer, $11, ($5::time + make_interval(mins => $6::int))::time
               )
             `,
             [
@@ -168,7 +168,6 @@ export class ItinerarioRepository {
               parada.horaLlegada,
               parada.duracionVisitaMin,
               parada.costoMxn,
-              parada.traslado?.km ?? null,
               parada.traslado?.min ?? null,
               parada.traslado?.costoMxn ?? null,
               parada.traslado?.m ??

@@ -12,6 +12,7 @@ import {
   OPCIONES_TIEMPO,
   TECLADO,
   TESTID,
+  TIPOS_DIRECTORIO,
   VARIANTE,
   testIdMunicipio,
   testIdTiempo,
@@ -63,6 +64,23 @@ export function FiltrosPoi({
 
       {abierto ? (
         <View style={estilos.panel} testID={TESTID.filtrosPanel}>
+          <View style={estilos.seccion}>
+            <Text allowFontScaling style={estilos.tituloSeccion}>
+              {t('catalogo.filtros.tipo')}
+            </Text>
+            <View style={estilos.fila}>
+              {TIPOS_DIRECTORIO.map((opcion) => (
+                <Chip
+                  key={opcion.valor}
+                  etiqueta={opcion.etiqueta}
+                  onPress={() => onCambiar({ tipo: opcion.valor })}
+                  seleccionado={filtros.tipo === opcion.valor}
+                  testID={opcion.testID}
+                />
+              ))}
+            </View>
+          </View>
+
           {categorias.length > 0 ? (
             <View style={estilos.seccion}>
               <Text allowFontScaling style={estilos.tituloSeccion}>

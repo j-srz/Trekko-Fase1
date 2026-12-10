@@ -154,6 +154,24 @@ export function useExperiencia(
         setPaso(PASO_APORTE);
         return true;
       } catch (fallo) {
+        if (esErrorDeRed(fallo) && servicio.guardarResenaOffline) {
+          try {
+            const local = await servicio.guardarResenaOffline(
+              fichaId,
+              checkIn.id,
+              calificacion,
+              texto,
+              criterios,
+            );
+            setResena(local);
+            setSinRed(true);
+            setMensajeExito(t('ficha.experiencia.guardadaOffline'));
+            setPaso(PASO_APORTE);
+            return true;
+          } catch {
+            // Si tampoco se puede guardar localmente, se informa del error.
+          }
+        }
         setError(describir(fallo));
         return false;
       } finally {
@@ -190,6 +208,23 @@ export function useExperiencia(
         setPaso(PASO_FIN);
         return true;
       } catch (fallo) {
+        if (esErrorDeRed(fallo) && servicio.guardarAporteOffline) {
+          try {
+            const local = await servicio.guardarAporteOffline(
+              fichaId,
+              TIPO_APORTE_DURACION,
+              texto,
+              duracionMin,
+            );
+            setAporte(local);
+            setSinRed(true);
+            setMensajeExito(t('ficha.experiencia.guardadaOffline'));
+            setPaso(PASO_FIN);
+            return true;
+          } catch {
+            // Si tampoco se puede guardar localmente, se informa del error.
+          }
+        }
         setError(describir(fallo));
         return false;
       } finally {

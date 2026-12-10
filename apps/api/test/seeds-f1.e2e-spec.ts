@@ -364,9 +364,13 @@ describe('DB-03 — seeds base de Fase 1', () => {
           p.verificado_en_campo,
           p.costo_promedio::text,
           p.duracion_visita_min,
-          p.contacto,
-          p.horario,
-          p.fotos,
+          COALESCE(jsonb_strip_nulls(jsonb_build_object(
+            'telefono', f.telefono,
+            'whatsapp', f.whatsapp,
+            'sitio_web', f.sitio_web
+          )), '{}'::jsonb) AS contacto,
+          horario_de_lugar(p.id) AS horario,
+          fotos_de_lugar(p.id) AS fotos,
           p.destacado,
           p.es_ejemplo,
           p.num_resenas,
@@ -376,6 +380,7 @@ describe('DB-03 — seeds base de Fase 1', () => {
           ST_Y(m.centroide) AS centro_lat,
           ST_X(m.centroide) AS centro_lng
         FROM poi p
+        JOIN ficha f ON f.id = p.ficha_id
         JOIN municipio m ON m.id = p.municipio_id
         WHERE m.clave = ANY($1)
         ORDER BY m.clave, p.nombre

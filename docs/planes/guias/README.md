@@ -154,6 +154,6 @@ Un bloque se considera terminado cuando:
 | 1 | 🟨 Local | Bloques B1–B6 implementados; pendiente validación humana y device |
 | 2 | 🟨 Local | B1–B6 implementados y verificados en local; pendiente validación en device, 30 POIs reales y aprobación humana |
 | 3 | 🟨 Local | B1–B3 implementados y verificados en local; pendiente APK/device, comparativa de dos perfiles y job del worker |
-| 4 | ⬜ Pendiente | Depende de Ola 3 |
+| 4 | 🟨 Local | B1–B3 implementados y verificados en local; `trekko_dev` sin migrar (respaldo previo). Pendiente: UI de negocios/suscripciones, delta de ofertas, device y aprobación humana |
 
 > Actualizar esta tabla al cerrar cada ola.

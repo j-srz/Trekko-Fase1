@@ -32,6 +32,17 @@ export class ResenasService {
     usuario: UsuarioAutenticado,
     dto: CrearResenaPeticion,
   ): Promise<Resena> {
+    // OLA-4: el `opId` del reintento devuelve la reseña ya creada.
+    if (dto.opId) {
+      const previa = await this.resenas.buscarPorOpId(dto.opId);
+      if (previa) {
+        if (previa.usuario_id !== usuario.id) {
+          throw datosInvalidos('opId', 'La operación pertenece a otro usuario.');
+        }
+        return aResena(previa);
+      }
+    }
+
     if (!(await this.fichas.existeFicha(dto.fichaId))) {
       throw noEncontradoFicha();
     }
@@ -51,6 +62,7 @@ export class ResenasService {
       calificacion: dto.calificacion,
       texto: dto.texto ?? null,
       origen: dto.origen,
+      opId: dto.opId ?? null,
     });
 
     if (dto.criterios && dto.criterios.length > 0) {
@@ -99,10 +111,10 @@ export class ResenasService {
     dto: CrearResenaPeticion,
   ): Promise<void> {
     if (!dto.checkInId) {
-      throw datosInvalidos(
-        'checkInId',
-        'Una reseña verificada exige un check-in propio.',
-      );
+      throw new BadRequestException({
+        codigo: 'RESENA_SIN_CHECKIN',
+        mensaje: 'Una reseña verificada exige un check-in propio.',
+      });
     }
 
     const checkIn = await this.checkIns.buscarPorId(dto.checkInId);

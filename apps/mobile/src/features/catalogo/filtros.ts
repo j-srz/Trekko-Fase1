@@ -54,6 +54,9 @@ export function filtrarPois(pois: readonly PoiVista[], filtros: FiltrosPoi): Poi
       if (filtros.municipioId !== null && poi.municipioId !== filtros.municipioId) {
         return false;
       }
+      if (filtros.tipo !== 'todos' && poi.tipo !== filtros.tipo) {
+        return false;
+      }
       return coincideTiempo(poi, filtros.tiempoMaxMin);
     })
     .sort((a, b) => {
@@ -70,7 +73,8 @@ export function hayFiltros(filtros: FiltrosPoi): boolean {
     filtros.categorias.length > 0 ||
     filtros.costoMax !== null ||
     filtros.municipioId !== null ||
-    filtros.tiempoMaxMin !== null
+    filtros.tiempoMaxMin !== null ||
+    filtros.tipo !== 'todos'
   );
 }
 
@@ -80,6 +84,7 @@ export function contarFiltros(filtros: FiltrosPoi): number {
     filtros.categorias.length +
     (filtros.costoMax !== null ? 1 : 0) +
     (filtros.municipioId !== null ? 1 : 0) +
-    (filtros.tiempoMaxMin !== null ? 1 : 0)
+    (filtros.tiempoMaxMin !== null ? 1 : 0) +
+    (filtros.tipo !== 'todos' ? 1 : 0)
   );
 }

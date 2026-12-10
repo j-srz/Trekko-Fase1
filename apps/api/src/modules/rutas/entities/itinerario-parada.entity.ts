@@ -24,15 +24,6 @@ export class ItinerarioParada {
   @Column({ type: 'numeric', precision: 10, scale: 2, default: 0 })
   costo!: string;
 
-  @Column({
-    name: 'traslado_km',
-    type: 'numeric',
-    precision: 6,
-    scale: 2,
-    nullable: true,
-  })
-  trasladoKm!: string | null;
-
   @Column({ name: 'traslado_min', type: 'smallint', nullable: true })
   trasladoMin!: number | null;
 

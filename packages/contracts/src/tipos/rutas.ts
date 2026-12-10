@@ -56,6 +56,13 @@ export interface Ruta {
   usos: number;
   paradas: RutaParada[];
   publicadaEn?: string;
+  /** Autoría de rutas (OLA-2): ruta de la que se deriva, si aplica. */
+  rutaOrigenId?: string | null;
+  /** Versión de la ruta; una derivada empieza en la versión de la original + 1. */
+  version?: number;
+  esDerivada?: boolean;
+  /** Texto visible de atribución (“Basada en la ruta de …”). */
+  atribucion?: string | null;
 }
 
 /** POST /rutas/:id/copiar (E-19): crea un itinerario desde una ruta. */

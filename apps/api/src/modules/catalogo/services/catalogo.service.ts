@@ -378,9 +378,6 @@ export class CatalogoService {
     if (fila.telefono) propio.telefono = fila.telefono;
     if (fila.whatsapp) propio.whatsapp = fila.whatsapp;
     if (fila.sitio_web) propio.sitioWeb = fila.sitio_web;
-    if (Object.keys(propio).length === 0) {
-      Object.assign(propio, fila.contacto ?? {});
-    }
 
     const saneadoPropio = this.enlaces.sanear(propio);
     if (Object.keys(saneadoPropio).length > 0) {
