@@ -12,7 +12,9 @@
   "config": {
     "tarifaKm": 5,
     "velocidadKmh": 40,
-    "factorRuta": 1.3,
+    "factorSinuosidad": 1.35,
+    "factorDuracionRuteo": 1.15,
+    "bufferParadaMin": 10,
     "pesos": {
       "interes": 0.4,
       "calificacion": 0.4,
@@ -351,7 +353,8 @@
       "intereses": [],
       "incluirHospedaje": false,
       "permitirDividirDias": false,
-      "horaInicio": "09:00"
+      "horaInicio": "09:00",
+      "modoTransporte": "auto"
     },
     "dias": [
       {
@@ -373,13 +376,15 @@
             "poiId": "b-mirador",
             "nombre": "Mirador",
             "categoriaSlug": "atractivo",
-            "horaLlegada": "10:26",
+            "horaLlegada": "10:41",
             "duracionVisitaMin": 90,
             "costoMxn": 50,
             "traslado": {
-              "km": 17.33,
-              "min": 26,
-              "costoMxn": 86.67
+              "km": 18,
+              "min": 31,
+              "costoMxn": 90,
+              "m": 18000,
+              "estimado": true
             }
           },
           {
@@ -387,26 +392,29 @@
             "poiId": "c-comida",
             "nombre": "Comida",
             "categoriaSlug": "restaurante",
-            "horaLlegada": "12:22",
+            "horaLlegada": "12:52",
             "duracionVisitaMin": 75,
             "costoMxn": 250,
             "traslado": {
-              "km": 17.33,
-              "min": 26,
-              "costoMxn": 86.67
+              "km": 18,
+              "min": 31,
+              "costoMxn": 90,
+              "m": 18000,
+              "estimado": true
             }
           }
         ]
       }
     ],
-    "costoTotalMxn": 473.33,
-    "duracionTotalMin": 277,
+    "costoTotalMxn": 480,
+    "duracionTotalMin": 317,
+    "distanciaTotalM": 36000,
     "desglose": {
       "accesos": 50,
       "comida": 250,
       "compras": 0,
       "hospedaje": 0,
-      "traslados": 173.33
+      "traslados": 180
     },
     "dentroDePresupuesto": true,
     "advertencias": [

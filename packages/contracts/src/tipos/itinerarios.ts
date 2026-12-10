@@ -1,6 +1,14 @@
 /** Payloads de itinerarios (CONTRATO_API_REST §4.3). */
 
 export type AmbienteItinerario = 'combinado' | 'aire_libre' | 'bajo_techo';
+
+/**
+ * Modo de transporte de Ola 3 (C1). Se resuelve contra la matriz `traslado`
+ * cuando existe; `publico` queda como respaldo legacy sin matriz.
+ */
+export type ModoTransporteItinerario = 'auto' | 'caminando' | 'bicicleta';
+
+/** @deprecated Sustituido por `modoTransporte` (se sigue aceptando). */
 export type MedioTransporteItinerario = 'auto' | 'publico' | 'a_pie';
 
 /** Parámetros aceptados por POST /itinerarios/generar. */
@@ -18,14 +26,26 @@ export interface ParametrosItinerario {
   /** HH:mm; por defecto "09:00". */
   horaInicio?: string;
   ambiente?: AmbienteItinerario;
+  /**
+   * Modo de Ola 3. Si llega junto con `medioTransporte`, este último se
+   * ignora.
+   */
+  modoTransporte?: ModoTransporteItinerario;
+  /** @deprecated Usar `modoTransporte`; `a_pie` se mapea a `caminando`. */
   medioTransporte?: MedioTransporteItinerario;
 }
 
-/** Costo y tiempo del traslado hacia una parada; null en la primera. */
+/** Costo, distancia y tiempo del traslado hacia una parada; null en la primera. */
 export interface TrasladoParada {
   km: number;
   min: number;
   costoMxn: number;
+  /** Distancia en metros (Ola 3); aditivo, `km` se conserva. */
+  m?: number;
+  /** `true` si la duración/distancia vino del respaldo y no de `traslado`. */
+  estimado?: boolean;
+  /** Trazo codificado del par (perfil elegido), si el worker ya lo calculó. */
+  polyline?: string;
 }
 
 /** Una parada del itinerario propuesto. */
@@ -84,6 +104,8 @@ export interface ItinerarioPropuesta {
   dias: DiaItinerario[];
   costoTotalMxn: number;
   duracionTotalMin: number;
+  /** Suma de los traslados entre paradas, en metros (Ola 3, aditivo). */
+  distanciaTotalM?: number;
   desglose: DesgloseCostos;
   dentroDePresupuesto: boolean;
   advertencias: AdvertenciaItinerario[];

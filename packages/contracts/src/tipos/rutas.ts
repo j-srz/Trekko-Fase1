@@ -32,6 +32,8 @@ export interface RutaParada {
   categoriaSlug: string;
   /** Costo de referencia del POI en MXN. */
   costoPromedio: number;
+  /** Trazo del traslado desde la parada anterior; null en la primera. */
+  polyline?: string | null;
 }
 
 /** Autor embebido de una ruta. */

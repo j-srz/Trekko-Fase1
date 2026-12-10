@@ -4,6 +4,7 @@ import type {
   CoberturaPerfil,
   Coordenada,
   FilaMatriz,
+  FilaTramo,
   ParTraslado,
   PerfilTraslado,
 } from '../tipos';
@@ -354,4 +355,114 @@ export class TrasladoRepository {
       duracionS: Number(fila.duracion_s),
     };
   }
+
+  /**
+   * Configuración editable del generador. Devuelve solo las claves numéricas
+   * vigentes; el llamador decide el respaldo de cada una.
+   */
+  async obtenerConfiguracion(): Promise<Record<string, number>> {
+    const filas = await this.dataSource.query<
+      Array<{ clave: string; valor: string }>
+    >('SELECT clave, valor FROM config_generador');
+    return Object.fromEntries(
+      filas.map((fila) => [fila.clave, Number(fila.valor)]),
+    );
+  }
+
+  /**
+   * Matriz vigente entre los candidatos de una generación, en UNA consulta
+   * indexada por `(perfil, origen, destino)`. El generador nunca consulta par
+   * por par ni llama a Valhalla.
+   */
+  async listarMatriz(
+    ids: readonly string[],
+    perfil: PerfilTraslado,
+  ): Promise<FilaTramo[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const filas = await this.dataSource.query<
+      Array<{
+        origen_id: string;
+        destino_id: string;
+        perfil: PerfilTraslado;
+        distancia_m: number;
+        duracion_s: number;
+        polyline: string | null;
+      }>
+    >(
+      `
+        SELECT
+          origen_id, destino_id, perfil, distancia_m, duracion_s, polyline
+        FROM traslado
+        WHERE perfil = $1
+          AND origen_id = ANY($2::uuid[])
+          AND destino_id = ANY($2::uuid[])
+          AND NOT obsoleto
+          AND distancia_m IS NOT NULL
+          AND duracion_s IS NOT NULL
+      `,
+      [perfil, ids],
+    );
+    return filas.map(aFilaTramo);
+  }
+
+  /**
+   * Trazos de pares concretos (paradas consecutivas de una ruta). El perfil
+   * por defecto es `auto` (comportamiento previo de los itinerarios).
+   */
+  async listarTramosDePares(
+    pares: readonly { origenId: string; destinoId: string }[],
+    perfil: PerfilTraslado,
+  ): Promise<FilaTramo[]> {
+    if (pares.length === 0) {
+      return [];
+    }
+    const filas = await this.dataSource.query<
+      Array<{
+        origen_id: string;
+        destino_id: string;
+        perfil: PerfilTraslado;
+        distancia_m: number;
+        duracion_s: number;
+        polyline: string | null;
+      }>
+    >(
+      `
+        SELECT
+          t.origen_id, t.destino_id, t.perfil, t.distancia_m, t.duracion_s,
+          t.polyline
+        FROM unnest($1::uuid[], $2::uuid[]) AS p(origen_id, destino_id)
+        JOIN traslado t
+          ON t.origen_id = p.origen_id
+         AND t.destino_id = p.destino_id
+         AND t.perfil = $3
+         AND NOT t.obsoleto
+      `,
+      [
+        pares.map((par) => par.origenId),
+        pares.map((par) => par.destinoId),
+        perfil,
+      ],
+    );
+    return filas.map(aFilaTramo);
+  }
+}
+
+function aFilaTramo(fila: {
+  origen_id: string;
+  destino_id: string;
+  perfil: PerfilTraslado;
+  distancia_m: number;
+  duracion_s: number;
+  polyline: string | null;
+}): FilaTramo {
+  return {
+    origenId: fila.origen_id,
+    destinoId: fila.destino_id,
+    perfil: fila.perfil,
+    distanciaM: Number(fila.distancia_m),
+    duracionS: Number(fila.duracion_s),
+    polyline: fila.polyline,
+  };
 }

@@ -16,6 +16,7 @@ import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
 import type { GestorTransaccional } from '../../../common/sync/sync-handler.interface';
 import { esFechaCalendario } from '../../../common/utils/fechas';
 import { CatalogoService } from '../../catalogo';
+import { TrasladosService } from '../../traslados';
 import type { AdminItinerario } from '../dto/admin-itinerario.dto';
 import type { CopiarRutaDto } from '../dto/copiar-ruta.dto';
 import type { GenerarItinerarioDto } from '../dto/generar-itinerario.dto';
@@ -38,11 +39,45 @@ function redondearDos(valor: number): number {
 function aGuardado(fila: FilaItinerario): ItinerarioGuardado {
   return {
     ...fila.parametros,
+    ...(fila.parametros.distanciaTotalM === undefined &&
+    fila.distancia_total_m !== null
+      ? { distanciaTotalM: fila.distancia_total_m }
+      : {}),
+    ...(fila.parametros.parametros.modoTransporte === undefined &&
+    fila.modo_transporte !== null
+      ? {
+          parametros: {
+            ...fila.parametros.parametros,
+            modoTransporte: fila.modo_transporte as
+              | 'auto'
+              | 'caminando'
+              | 'bicicleta',
+          },
+        }
+      : {}),
     id: fila.id,
     titulo: fila.titulo ?? undefined,
     creadoEn: new Date(fila.created_at).toISOString(),
     origenRutaId: fila.origen_ruta_id ?? undefined,
   };
+}
+
+/** Resuelve el modo guardado; `publico` se conserva como legacy. */
+function modoGuardado(
+  parametros: ItinerarioPropuesta['parametros'],
+): 'auto' | 'caminando' | 'bicicleta' | 'publico' {
+  if (parametros.modoTransporte !== undefined) {
+    return parametros.modoTransporte;
+  }
+  switch (parametros.medioTransporte) {
+    case 'a_pie':
+      return 'caminando';
+    case 'publico':
+      return 'publico';
+    case 'auto':
+    default:
+      return 'auto';
+  }
 }
 
 function esViolacionUnica(error: unknown): boolean {
@@ -73,6 +108,7 @@ export class ItinerariosService {
     private readonly catalogo: CatalogoService,
     private readonly calculo: CalculoRutaService,
     private readonly itinerarios: ItinerarioRepository,
+    private readonly traslados: TrasladosService,
   ) {}
 
   /** E-12: no persiste (BACK-04 §7). */
@@ -103,6 +139,7 @@ export class ItinerariosService {
     await this.validarPropuesta(dto.propuesta);
 
     const parametros = dto.propuesta.parametros;
+    const modo = modoGuardado(parametros);
     try {
       const fila = await this.itinerarios.insertar(
         {
@@ -120,6 +157,12 @@ export class ItinerariosService {
           advertencias: dto.propuesta.advertencias,
           origenRutaId: null,
           opId: dto.opId,
+          modoTransporte: modo,
+          horaInicio: parametros.horaInicio ?? null,
+          distanciaTotalM: distanciaTotal(dto.propuesta),
+          numDias: dto.propuesta.dias.length,
+          origen: 'generador',
+          generadoPor: dto.propuesta.origen,
         },
         manager,
       );
@@ -260,6 +303,12 @@ export class ItinerariosService {
         advertencias: propuesta.advertencias,
         origenRutaId: ruta.id,
         opId: dto.opId,
+        modoTransporte: modoGuardado(propuesta.parametros),
+        horaInicio: propuesta.parametros.horaInicio ?? null,
+        distanciaTotalM: distanciaTotal(propuesta),
+        numDias: propuesta.dias.length,
+        origen: 'ruta',
+        generadoPor: propuesta.origen,
       });
       return { itinerario: aGuardado(fila), creado: true };
     } catch (error: unknown) {
@@ -307,6 +356,7 @@ export class ItinerariosService {
     let costoParadas = 0;
     let costoTraslados = 0;
     let duracion = 0;
+    let paradasConDuracion = 0;
     for (const parada of paradas) {
       const poi = porId.get(parada.poiId);
       costoParadas += parada.costoMxn;
@@ -314,6 +364,7 @@ export class ItinerariosService {
       // La pernocta no consume duración de actividades (decisión BACK04-06).
       if (poi?.tipoGasto !== 'hospedaje') {
         duracion += parada.duracionVisitaMin + (parada.traslado?.min ?? 0);
+        paradasConDuracion += 1;
       }
     }
 
@@ -341,7 +392,14 @@ export class ItinerariosService {
     }
 
     const toleranciaDuracion = Math.max(1, paradas.length);
-    if (Math.abs(duracion - propuesta.duracionTotalMin) > toleranciaDuracion) {
+    const buffer =
+      (await this.traslados.obtenerConfiguracion())['buffer_parada_min'] ?? 0;
+    const duracionConBuffer = duracion + buffer * paradasConDuracion;
+    const coincideDuracion =
+      Math.abs(duracion - propuesta.duracionTotalMin) <= toleranciaDuracion ||
+      Math.abs(duracionConBuffer - propuesta.duracionTotalMin) <=
+        toleranciaDuracion;
+    if (!coincideDuracion) {
       throw datosInvalidos(
         'duracionTotalMin',
         'La duración total no coincide con las paradas y traslados.',
@@ -375,6 +433,7 @@ export class ItinerariosService {
     };
 
     let finAnterior = inicio;
+    let distanciaTotalM = 0;
     const paradasContrato = paradas.map((parada, indice) => {
       const poi = calculo.pois.get(parada.poiId);
       const metros = indice === 0 ? 0 : (calculo.distanciasM[indice - 1] ?? 0);
@@ -382,6 +441,7 @@ export class ItinerariosService {
       const minutosViaje = this.calculo.minutosDeKm(kmEfectivos);
       const llegada = indice === 0 ? inicio : finAnterior + minutosViaje;
       finAnterior = llegada + parada.duracionVisitaMin;
+      distanciaTotalM += Math.round(metros);
 
       const costo = poi?.costoPromedio ?? 0;
       switch (poi?.tipoGasto) {
@@ -417,6 +477,8 @@ export class ItinerariosService {
                 km: redondearDos(kmEfectivos),
                 min: Math.round(minutosViaje),
                 costoMxn: this.calculo.costoDeKm(kmEfectivos),
+                m: Math.round(metros),
+                estimado: true,
               },
       };
     });
@@ -445,6 +507,7 @@ export class ItinerariosService {
         incluirHospedaje: false,
         permitirDividirDias: false,
         horaInicio,
+        modoTransporte: 'auto',
       },
       dias: [
         {
@@ -455,6 +518,7 @@ export class ItinerariosService {
       ],
       costoTotalMxn: calculo.costoEstimado,
       duracionTotalMin: calculo.duracionMin,
+      distanciaTotalM,
       desglose: desgloseFinal,
       dentroDePresupuesto: true,
       advertencias: [] as AdvertenciaItinerario[],
@@ -477,4 +541,22 @@ function datosInvalidos(campo: string, mensaje: string): BadRequestException {
     mensaje: 'Los datos enviados no son válidos.',
     detalles: [{ campo, mensaje }],
   });
+}
+
+/** Distancia total de la propuesta; acepta clientes antiguos sin `m`. */
+function distanciaTotal(propuesta: ItinerarioPropuesta): number {
+  if (propuesta.distanciaTotalM !== undefined) {
+    return Math.round(propuesta.distanciaTotalM);
+  }
+  return Math.round(
+    propuesta.dias
+      .flatMap((dia) => dia.paradas)
+      .reduce((total, parada) => {
+        const traslado = parada.traslado;
+        if (!traslado) {
+          return total;
+        }
+        return total + (traslado.m ?? (traslado.km ?? 0) * 1000);
+      }, 0),
+  );
 }

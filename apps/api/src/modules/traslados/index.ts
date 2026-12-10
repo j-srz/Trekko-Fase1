@@ -6,6 +6,7 @@
 export { TrasladosModule } from './traslados.module';
 export {
   TrasladosService,
+  claveTramo,
   TAMANO_LOTE_POR_DEFECTO,
   LADO_MAXIMO_MATRIZ,
   type OpcionesTraslados,
@@ -20,6 +21,7 @@ export {
   type Coordenada,
   type ErrorTraslado,
   type FilaMatriz,
+  type FilaTramo,
   type ParTraslado,
   type PerfilTraslado,
   type ResultadoMatriz,

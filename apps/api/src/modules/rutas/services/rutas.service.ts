@@ -16,6 +16,10 @@ import {
 import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
 import type { UsuarioAutenticado } from '../../../common/decorators/usuario-actual.decorator';
 import { CatalogoService } from '../../catalogo';
+import {
+  claveTramo,
+  TrasladosService,
+} from '../../traslados';
 import type { ActualizarRutaDto } from '../dto/actualizar-ruta.dto';
 import type { CopiarRutaDto } from '../dto/copiar-ruta.dto';
 import type { CreateRutaDto } from '../dto/create-ruta.dto';
@@ -93,6 +97,7 @@ export class RutasService {
     private readonly calculo: CalculoRutaService,
     private readonly validador: RutaValidadorService,
     private readonly itinerarios: ItinerariosService,
+    private readonly traslados: TrasladosService,
     private readonly eventos: EventEmitter2,
   ) {}
 
@@ -222,7 +227,42 @@ export class RutasService {
     ) {
       throw noEncontrado();
     }
-    return aRuta(fila);
+    return this.conTrazos(aRuta(fila));
+  }
+
+  /**
+   * OLA-3-B3: agrega `polyline` por parada con los trazos ya calculados por el
+   * worker (perfil `auto` por defecto). Si no hay trazo para el par, `null`.
+   */
+  private async conTrazos(ruta: Ruta): Promise<Ruta> {
+    const pares = ruta.paradas
+      .map((parada, indice) => {
+        const anterior = ruta.paradas[indice - 1];
+        return anterior === undefined
+          ? null
+          : { origenId: anterior.poiId, destinoId: parada.poiId };
+      })
+      .filter(
+        (par): par is { origenId: string; destinoId: string } => par !== null,
+      );
+    if (pares.length === 0) {
+      return ruta;
+    }
+
+    const trazos = await this.traslados.obtenerTramosDePares(pares, 'auto');
+    return {
+      ...ruta,
+      paradas: ruta.paradas.map((parada, indice) => {
+        const anterior = ruta.paradas[indice - 1];
+        if (anterior === undefined) {
+          return { ...parada, polyline: null };
+        }
+        const trazo = trazos.get(
+          claveTramo(anterior.poiId, parada.poiId),
+        );
+        return { ...parada, polyline: trazo?.polyline ?? null };
+      }),
+    };
   }
 
   /** E-15: solo publicadas. */

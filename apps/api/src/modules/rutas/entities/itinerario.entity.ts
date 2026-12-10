@@ -66,6 +66,30 @@ export class Itinerario {
   @Column({ name: 'origen_ruta_id', type: 'uuid', nullable: true })
   origenRutaId!: string | null;
 
+  @Column({ name: 'destino_id', type: 'smallint', nullable: true })
+  destinoId!: number | null;
+
+  @Column({ type: 'smallint', nullable: true })
+  personas!: number | null;
+
+  @Column({ name: 'hora_inicio', type: 'time', nullable: true })
+  horaInicio!: string | null;
+
+  @Column({ name: 'modo_transporte', type: 'text', nullable: true })
+  modoTransporte!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  origen!: string | null;
+
+  @Column({ name: 'distancia_total_m', type: 'integer', nullable: true })
+  distanciaTotalM!: number | null;
+
+  @Column({ name: 'num_dias', type: 'smallint', nullable: true })
+  numDias!: number | null;
+
+  @Column({ name: 'generado_por', type: 'text', nullable: true })
+  generadoPor!: string | null;
+
   @Column({ name: 'op_id', type: 'uuid', nullable: true })
   opId!: string | null;
 

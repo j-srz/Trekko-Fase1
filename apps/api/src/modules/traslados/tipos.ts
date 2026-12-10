@@ -40,6 +40,16 @@ export interface FilaMatriz {
   duracionS: number;
 }
 
+/** Lectura para el generador (OLA-3-B3): matriz + trazo opcional. */
+export interface FilaTramo {
+  origenId: string;
+  destinoId: string;
+  perfil: PerfilTraslado;
+  distanciaM: number;
+  duracionS: number;
+  polyline: string | null;
+}
+
 export interface CoberturaPerfil {
   perfil: PerfilTraslado;
   /** Pares dirigidos esperados: POIs × (POIs - 1). */

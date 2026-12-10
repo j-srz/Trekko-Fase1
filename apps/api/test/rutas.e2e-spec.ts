@@ -21,6 +21,7 @@ import {
   type RutaUsadaEvent,
 } from '../src/modules/rutas';
 import { RutaRepository } from '../src/modules/rutas/repositories/ruta.repository';
+import { ValhallaClient } from '../src/modules/traslados';
 import { cliente, crearAppPruebas } from './crear-app';
 
 /**
@@ -109,6 +110,8 @@ describe('BACK-04 — rutas e itinerarios', () => {
   let munVacio = 0;
   let munCaro = 0;
   let munPerformance = 0;
+  let munRuteo = 0;
+  let munPerformanceRuteo = 0;
 
   let pA = '';
   let pB = '';
@@ -121,6 +124,10 @@ describe('BACK-04 — rutas e itinerarios', () => {
   let pR2 = '';
   let pRLejos = '';
   let pRInactivo = '';
+
+  let rA = '';
+  let rB = '';
+  let rC = '';
 
   let propuesta: ItinerarioPropuesta;
   let itinerarioGuardado: ItinerarioGuardado;
@@ -217,6 +224,34 @@ describe('BACK-04 — rutas e itinerarios', () => {
     return filas[0]?.total ?? 0;
   }
 
+  async function sembrarTraslado(
+    origenId: string,
+    destinoId: string,
+    perfil: 'auto' | 'caminando' | 'bicicleta',
+    distanciaM: number,
+    duracionS: number,
+    polyline: string | null = null,
+  ): Promise<void> {
+    await dataSource.query(
+      `
+        INSERT INTO traslado (
+          origen_id, destino_id, perfil, distancia_m, duracion_s, polyline,
+          proveedor, version_red, obsoleto, calculado_en
+        )
+        VALUES (
+          $1::uuid, $2::uuid, $3, $4::integer, $5::integer, $6,
+          'e2e', 'e2e-ola3-b3', false, now()
+        )
+        ON CONFLICT (origen_id, destino_id, perfil) DO UPDATE
+        SET distancia_m = EXCLUDED.distancia_m,
+            duracion_s = EXCLUDED.duracion_s,
+            polyline = EXCLUDED.polyline,
+            obsoleto = false
+      `,
+      [origenId, destinoId, perfil, distanciaM, duracionS, polyline],
+    );
+  }
+
   async function limpiar(): Promise<void> {
     const usuarios = `SELECT id FROM usuario WHERE correo LIKE $1`;
     await dataSource.query(
@@ -281,6 +316,8 @@ describe('BACK-04 — rutas e itinerarios', () => {
     munVacio = await crearMunicipio(`${clavePrefijo}-vacio`);
     munCaro = await crearMunicipio(`${clavePrefijo}-caro`);
     munPerformance = await crearMunicipio(`${clavePrefijo}-perf`);
+    munRuteo = await crearMunicipio(`${clavePrefijo}-ruteo`);
+    munPerformanceRuteo = await crearMunicipio(`${clavePrefijo}-perf-ruteo`);
 
     creador = await registrar('creador');
     otro = await registrar('otro');
@@ -399,6 +436,97 @@ describe('BACK-04 — rutas e itinerarios', () => {
       activo: false,
     });
 
+    rA = await crearPoi({
+      nombre: `${prefijo} Ruteo A`,
+      categoriaId: catAtr,
+      municipioId: munRuteo,
+      lat: 21.88,
+      lng: -102.3,
+      costo: 0,
+      duracionVisitaMin: 60,
+      horario: ABIERTO_24H,
+      puntuacionVisible: 5,
+    });
+    rB = await crearPoi({
+      nombre: `${prefijo} Ruteo B`,
+      categoriaId: catAtr,
+      municipioId: munRuteo,
+      lat: 21.9,
+      lng: -102.3,
+      costo: 0,
+      duracionVisitaMin: 60,
+      horario: ABIERTO_24H,
+      puntuacionVisible: 4.5,
+    });
+    rC = await crearPoi({
+      nombre: `${prefijo} Ruteo C`,
+      categoriaId: catRest,
+      municipioId: munRuteo,
+      lat: 21.92,
+      lng: -102.3,
+      costo: 0,
+      duracionVisitaMin: 60,
+      horario: ABIERTO_24H,
+      puntuacionVisible: 4.8,
+    });
+
+    // Matriz de prueba: el orden esperado es A → B → C (B es el más cercano).
+    for (const perfil of ['auto', 'caminando'] as const) {
+      const factor = perfil === 'auto' ? 1 : 6;
+      const prefijoTrazo = perfil === 'auto' ? 'AUTO' : 'WALK';
+      await sembrarTraslado(
+        rA,
+        rB,
+        perfil,
+        10_000,
+        600 * factor,
+        `${prefijoTrazo}-AB`,
+      );
+      await sembrarTraslado(
+        rB,
+        rA,
+        perfil,
+        10_000,
+        600 * factor,
+        `${prefijoTrazo}-BA`,
+      );
+      await sembrarTraslado(
+        rB,
+        rC,
+        perfil,
+        5_000,
+        300 * factor,
+        `${prefijoTrazo}-BC`,
+      );
+      await sembrarTraslado(
+        rC,
+        rB,
+        perfil,
+        5_000,
+        300 * factor,
+        `${prefijoTrazo}-CB`,
+      );
+      await sembrarTraslado(
+        rA,
+        rC,
+        perfil,
+        30_000,
+        1_800 * factor,
+        `${prefijoTrazo}-AC`,
+      );
+      await sembrarTraslado(
+        rC,
+        rA,
+        perfil,
+        30_000,
+        1_800 * factor,
+        `${prefijoTrazo}-CA`,
+      );
+    }
+
+    // Trazo para GET /rutas/:id (perfil auto por defecto).
+    await sembrarTraslado(pR1, pR2, 'auto', 11_000, 900, 'RUTA-12');
+
     await crearPoi({
       nombre: `${prefijo} Caro`,
       categoriaId: catRest,
@@ -438,6 +566,62 @@ describe('BACK-04 — rutas e itinerarios', () => {
       `,
       [prefijo, catAtr, munPerformance, JSON.stringify(ABIERTO_24H)],
     );
+
+    // 300 POIs con matriz completa del perfil auto para medir p95 del generador.
+    await dataSource.query(
+      `
+        INSERT INTO poi (
+          nombre, categoria_id, municipio_id, ubicacion, costo_promedio,
+          duracion_visita_min, horario, contacto, puntuacion_visible, activo
+        )
+        SELECT
+          $1 || ' PR ' || serie,
+          $2::smallint,
+          $3::smallint,
+          ST_SetSRID(
+            ST_MakePoint(
+              -102.3 + ((serie % 20) * 0.002),
+              21.88 + (floor(serie / 20.0) * 0.002)
+            ),
+            4326
+          ),
+          0,
+          45,
+          $4::jsonb,
+          '{}'::jsonb,
+          4,
+          true
+        FROM generate_series(1, 300) AS serie
+      `,
+      [prefijo, catAtr, munPerformanceRuteo, JSON.stringify(ABIERTO_24H)],
+    );
+
+    await dataSource.query(
+      `
+        INSERT INTO traslado (
+          origen_id, destino_id, perfil, distancia_m, duracion_s, proveedor,
+          version_red, obsoleto, calculado_en
+        )
+        SELECT
+          o.ficha_id,
+          d.ficha_id,
+          'auto',
+          1_000 + (abs(hashtext(o.ficha_id::text || d.ficha_id::text)) % 4_000),
+          round(
+            (1_000 + (abs(hashtext(o.ficha_id::text || d.ficha_id::text)) % 4_000))
+              / 40 * 3.6
+          )::integer,
+          'e2e',
+          'e2e-ola3-b3',
+          false,
+          now()
+        FROM poi o
+        JOIN poi d ON d.municipio_id = o.municipio_id
+        WHERE o.municipio_id = $1::smallint
+          AND o.ficha_id <> d.ficha_id
+      `,
+      [munPerformanceRuteo],
+    );
   });
 
   afterAll(async () => {
@@ -468,28 +652,37 @@ describe('BACK-04 — rutas e itinerarios', () => {
       expect(propuesta.parametros).toMatchObject({
         ambiente: 'combinado',
         medioTransporte: 'auto',
+        modoTransporte: 'auto',
       });
       expect(propuesta.dias).toHaveLength(1);
       expect(propuesta.dias[0].paradas.map((parada) => parada.poiId)).toEqual([
         pA,
         pB,
         pC,
-        pD,
       ]);
       expect(propuesta.dias[0].paradas.map((parada) => parada.poiId)).not.toContain(
         pCerrado,
       );
+      expect(propuesta.dias[0].paradas.map((parada) => parada.poiId)).not.toContain(
+        pD,
+      );
       expect(propuesta.advertencias.map((item) => item.codigo)).toContain(
         'POI_CERRADO_OMITIDO',
       );
-      expect(propuesta.costoTotalMxn).toBeCloseTo(710, 2);
-      expect(propuesta.duracionTotalMin).toBe(348);
+      expect(propuesta.costoTotalMxn).toBeCloseTo(480, 2);
+      expect(propuesta.duracionTotalMin).toBe(317);
+      expect(propuesta.distanciaTotalM).toBe(36_000);
+      expect(propuesta.dias[0].paradas[1].traslado).toMatchObject({
+        m: 18_000,
+        km: 18,
+        estimado: true,
+      });
       expect(propuesta.desglose).toMatchObject({
         accesos: 50,
         comida: 250,
-        compras: 150,
+        compras: 0,
         hospedaje: 0,
-        traslados: 260,
+        traslados: 180,
       });
       expect(
         await contar(
@@ -540,8 +733,8 @@ describe('BACK-04 — rutas e itinerarios', () => {
       expect(paradas[paradas.length - 1].poiId).toBe(pHotel);
       expect(cuerpo.desglose.hospedaje).toBe(300);
       // La pernocta no consume el presupuesto de duración de actividades.
-      expect(cuerpo.duracionTotalMin).toBe(348);
-      expect(cuerpo.costoTotalMxn).toBeCloseTo(1010, 0);
+      expect(cuerpo.duracionTotalMin).toBe(317);
+      expect(cuerpo.costoTotalMxn).toBeCloseTo(870.05, 2);
     });
 
     it('devuelve SIN_CANDIDATOS en un municipio sin POIs', async () => {
@@ -593,7 +786,7 @@ describe('BACK-04 — rutas e itinerarios', () => {
         .send({
           municipioId: munGeneracion,
           fecha: fechaDomingo,
-          duracionHoras: 6,
+          duracionHoras: 8,
           presupuestoMxn: 1000,
           intereses: [],
           permitirDividirDias: true,
@@ -602,7 +795,7 @@ describe('BACK-04 — rutas e itinerarios', () => {
       expect(respuesta.status).toBe(200);
       const cuerpo = respuesta.body as ItinerarioPropuesta;
       expect(cuerpo.dias).toHaveLength(2);
-      expect(cuerpo.duracionTotalMin).toBeLessThanOrEqual(360);
+      expect(cuerpo.duracionTotalMin).toBeLessThanOrEqual(480);
       expect(cuerpo.dias.map((dia) => dia.paradas.length)).toEqual([2, 2]);
       expect(cuerpo.sugerencias.map((item) => item.tipo)).toContain(
         'DIVIDIR_DOS_DIAS',
@@ -666,6 +859,197 @@ describe('BACK-04 — rutas e itinerarios', () => {
         0,
       );
       expect(transcurrido).toBeLessThan(3000);
+    });
+  });
+
+  describe('OLA-3-B3 — matriz de traslados y modo de transporte', () => {
+    let propuestaAuto: ItinerarioPropuesta;
+    let propuestaCaminando: ItinerarioPropuesta;
+
+    function generar(modo: 'auto' | 'caminando') {
+      return servidor
+        .post('/itinerarios/generar')
+        .set(cabecera(creador))
+        .send({
+          municipioId: munRuteo,
+          fecha: fechaDomingo,
+          duracionHoras: 6,
+          presupuestoMxn: 1000,
+          intereses: [],
+          modoTransporte: modo,
+        });
+    }
+
+    it('auto y caminando usan la misma matriz con tiempos y costo distintos', async () => {
+      const auto = await generar('auto');
+      const caminando = await generar('caminando');
+      expect(auto.status).toBe(200);
+      expect(caminando.status).toBe(200);
+      propuestaAuto = auto.body as ItinerarioPropuesta;
+      propuestaCaminando = caminando.body as ItinerarioPropuesta;
+
+      expect(propuestaAuto.parametros.modoTransporte).toBe('auto');
+      expect(propuestaCaminando.parametros.modoTransporte).toBe('caminando');
+      expect(propuestaAuto.dias[0].paradas.map((p) => p.poiId)).toEqual([
+        rA,
+        rB,
+        rC,
+      ]);
+      expect(propuestaCaminando.dias[0].paradas.map((p) => p.poiId)).toEqual([
+        rA,
+        rB,
+        rC,
+      ]);
+
+      expect(propuestaAuto.distanciaTotalM).toBe(15_000);
+      expect(propuestaCaminando.distanciaTotalM).toBe(15_000);
+      expect(propuestaAuto.dias[0].paradas[1].traslado).toMatchObject({
+        m: 10_000,
+        min: 12,
+        costoMxn: 50,
+        estimado: false,
+        polyline: 'AUTO-AB',
+      });
+      expect(propuestaAuto.dias[0].paradas[2].traslado).toMatchObject({
+        m: 5_000,
+        min: 6,
+        costoMxn: 25,
+        estimado: false,
+        polyline: 'AUTO-BC',
+      });
+      expect(propuestaCaminando.dias[0].paradas[1].traslado).toMatchObject({
+        m: 10_000,
+        min: 69,
+        costoMxn: 0,
+        estimado: false,
+      });
+
+      expect(propuestaAuto.costoTotalMxn).toBe(75);
+      expect(propuestaAuto.desglose.traslados).toBe(75);
+      expect(propuestaCaminando.costoTotalMxn).toBe(0);
+      expect(propuestaCaminando.desglose.traslados).toBe(0);
+      expect(propuestaCaminando.duracionTotalMin).toBeGreaterThan(
+        propuestaAuto.duracionTotalMin,
+      );
+      expect(propuestaAuto.duracionTotalMin).toBe(227);
+      expect(propuestaCaminando.duracionTotalMin).toBe(314);
+    });
+
+    it('guarda las columnas nuevas y devuelve la polyline al leer', async () => {
+      const opId = randomUUID();
+      const guardado = await servidor
+        .post('/itinerarios')
+        .set(cabecera(creador))
+        .send({ opId, titulo: 'Ruteo auto', propuesta: propuestaAuto });
+      expect(guardado.status).toBe(201);
+      const itinerario = guardado.body as ItinerarioGuardado;
+      expect(itinerario.distanciaTotalM).toBe(15_000);
+      expect(itinerario.parametros.modoTransporte).toBe('auto');
+      expect(itinerario.dias[0].paradas[1].traslado?.polyline).toBe('AUTO-AB');
+
+      const leido = await servidor
+        .get(`/itinerarios/${itinerario.id}`)
+        .set(cabecera(creador));
+      expect(leido.status).toBe(200);
+      expect(
+        (leido.body as ItinerarioGuardado).dias[0].paradas[1].traslado
+          ?.polyline,
+      ).toBe('AUTO-AB');
+
+      const columnas = await dataSource.query<
+        Array<{
+          modo_transporte: string;
+          distancia_total_m: number;
+          num_dias: number;
+          origen: string;
+          generado_por: string;
+          hora_inicio: string;
+        }>
+      >(
+        `
+          SELECT
+            modo_transporte, distancia_total_m, num_dias, origen,
+            generado_por, hora_inicio::text AS hora_inicio
+          FROM itinerario
+          WHERE id = $1::uuid
+        `,
+        [itinerario.id],
+      );
+      expect(columnas[0]).toMatchObject({
+        modo_transporte: 'auto',
+        distancia_total_m: 15_000,
+        num_dias: 1,
+        origen: 'generador',
+        generado_por: 'servidor',
+        hora_inicio: '09:00:00',
+      });
+
+      const paradas = await dataSource.query<
+        Array<{
+          traslado_m: number | null;
+          traslado_polyline: string | null;
+          salida: string;
+        }>
+      >(
+        `
+          SELECT traslado_m, traslado_polyline, salida::text AS salida
+          FROM itinerario_parada
+          WHERE itinerario_id = $1::uuid
+          ORDER BY orden
+        `,
+        [itinerario.id],
+      );
+      expect(paradas.map((parada) => parada.traslado_m)).toEqual([
+        null,
+        10_000,
+        5_000,
+      ]);
+      expect(paradas[1].traslado_polyline).toBe('AUTO-AB');
+      expect(paradas[1].salida).toBe('11:22:00');
+    });
+
+    it('no llama a Valhalla al generar', async () => {
+      const matriz = jest
+        .spyOn(ValhallaClient.prototype, 'matriz')
+        .mockRejectedValue(new Error('Valhalla no debe usarse en la petición'));
+      const ruta = jest
+        .spyOn(ValhallaClient.prototype, 'ruta')
+        .mockRejectedValue(new Error('Valhalla no debe usarse en la petición'));
+      try {
+        const respuesta = await generar('auto');
+        expect(respuesta.status).toBe(200);
+        expect(matriz).not.toHaveBeenCalled();
+        expect(ruta).not.toHaveBeenCalled();
+      } finally {
+        matriz.mockRestore();
+        ruta.mockRestore();
+      }
+    });
+
+    it('genera con 300 POIs y matriz precargada con p95 menor a 3 s', async () => {
+      const tiempos: number[] = [];
+      for (let intento = 0; intento < 5; intento += 1) {
+        const inicio = Date.now();
+        const respuesta = await servidor
+          .post('/itinerarios/generar')
+          .set(cabecera(creador))
+          .send({
+            municipioId: munPerformanceRuteo,
+            fecha: fechaDomingo,
+            duracionHoras: 8,
+            presupuestoMxn: 100_000,
+            intereses: [],
+            modoTransporte: 'auto',
+          });
+        tiempos.push(Date.now() - inicio);
+        expect(respuesta.status).toBe(200);
+        expect(
+          (respuesta.body as ItinerarioPropuesta).dias.length,
+        ).toBeGreaterThan(0);
+      }
+      const ordenados = [...tiempos].sort((a, b) => a - b);
+      const p95 = ordenados[Math.ceil(ordenados.length * 0.95) - 1];
+      expect(p95).toBeLessThan(3000);
     });
   });
 
@@ -981,6 +1365,11 @@ describe('BACK-04 — rutas e itinerarios', () => {
         pR2,
       ]);
       expect(itinerario.dentroDePresupuesto).toBe(true);
+      expect(itinerario.parametros.modoTransporte).toBe('auto');
+      expect(itinerario.distanciaTotalM).toBeGreaterThan(0);
+      expect(
+        itinerario.dias[0].paradas[1].traslado?.estimado,
+      ).toBe(true);
 
       expect(
         await contar('SELECT usos AS total FROM ruta WHERE id = $1', [
@@ -1036,6 +1425,16 @@ describe('BACK-04 — rutas e itinerarios', () => {
       expect(
         usadas.filter((evento) => evento.rutaId === rutaPublicada.id),
       ).toHaveLength(2);
+    });
+
+    it('incluye el trazo por parada en GET /rutas/:id', async () => {
+      const respuesta = await servidor
+        .get(`/rutas/${rutaPublicada.id}`)
+        .set(cabecera(creador));
+      expect(respuesta.status).toBe(200);
+      const ruta = respuesta.body as Ruta;
+      expect(ruta.paradas[0].polyline).toBeNull();
+      expect(ruta.paradas[1].polyline).toBe('RUTA-12');
     });
 
     it('no copia rutas en borrador', async () => {

@@ -17,6 +17,8 @@ import type {
   ConfigItinerario,
   EntradaGenerador,
   ItinerarioPropuestaNucleo,
+  ModoTramo,
+  ObtenerTramo,
   PoiCandidato,
   PreferenciasItinerario,
 } from './tipos';
@@ -29,6 +31,9 @@ interface ParadaPlanificada {
   /** `null` en la primera parada de cada día. */
   trasladoMetros: number | null;
   trasladoMinExacto: number;
+  /** `true` si el tramo usó el respaldo haversine (no la matriz real). */
+  trasladoEstimado: boolean;
+  trasladoPolyline?: string | null;
 }
 
 interface DiaPlanificado {
@@ -40,7 +45,15 @@ interface DiaPlanificado {
 interface Totales {
   costoCentavos: number;
   duracionMin: number;
+  distanciaM: number;
   desgloseCentavos: Required<DesgloseCostos>;
+}
+
+interface TramoCalculado {
+  metros: number;
+  minutos: number;
+  estimado: boolean;
+  polyline?: string | null;
 }
 
 function aCentavos(pesos: number): number {
@@ -55,38 +68,109 @@ function redondearDos(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 
-function velocidadTrasladoKmh(
-  medioTransporte: PreferenciasItinerario['medioTransporte'],
-  config: ConfigItinerario,
-): number {
-  switch (medioTransporte) {
+/**
+ * Resuelve el modo efectivo. `modoTransporte` gana sobre el legacy
+ * `medioTransporte`; `a_pie` se conserva como `caminando` y `publico` sigue
+ * usando el respaldo (sin matriz) para no romper clientes anteriores.
+ */
+function modoEfectivo(prefs: PreferenciasItinerario): ModoTramo {
+  if (prefs.modoTransporte !== undefined) {
+    return prefs.modoTransporte;
+  }
+  switch (prefs.medioTransporte) {
+    case 'a_pie':
+      return 'caminando';
+    case 'publico':
+      return 'publico';
+    case 'auto':
+    default:
+      return 'auto';
+  }
+}
+
+function velocidadTrasladoKmh(modo: ModoTramo, config: ConfigItinerario): number {
+  switch (modo) {
+    case 'caminando':
+      return 4.5;
+    case 'bicicleta':
+      return 15;
     case 'publico':
       return 20;
-    case 'a_pie':
-      return 4.5;
     case 'auto':
     default:
       return config.velocidadKmh;
   }
 }
 
-function duracionViajeMin(
-  metros: number,
-  medioTransporte: PreferenciasItinerario['medioTransporte'],
+/**
+ * Factor de línea recta del respaldo. `factorRuta` (legacy) gana cuando está
+ * presente; si no, se usa `factorSinuosidad` de Ola 3.
+ */
+function factorSinuosidad(config: ConfigItinerario): number {
+  return config.factorRuta ?? config.factorSinuosidad ?? 1.3;
+}
+
+function factorDuracion(config: ConfigItinerario): number {
+  return config.factorDuracionRuteo ?? 1;
+}
+
+function bufferParada(config: ConfigItinerario): number {
+  return Math.max(0, config.bufferParadaMin ?? 0);
+}
+
+/**
+ * Tramo entre dos candidatos: usa `traslado` real si existe y, si no, el
+ * respaldo de la spec (haversine × factorSinuosidad ÷ velocidad). La holgura
+ * `factorDuracionRuteo` se aplica a ambos para no mezclar criterios.
+ */
+function calcularTramo(
+  desde: PoiCandidato,
+  hasta: PoiCandidato,
+  modo: ModoTramo,
   config: ConfigItinerario,
-): number {
-  return ((metros / 1000) / velocidadTrasladoKmh(medioTransporte, config)) * 60;
+  obtenerTramo?: ObtenerTramo,
+): TramoCalculado {
+  if (modo !== 'publico' && obtenerTramo) {
+    const real = obtenerTramo(desde.id, hasta.id, modo);
+    if (
+      real &&
+      Number.isFinite(real.distanciaM) &&
+      real.distanciaM >= 0 &&
+      Number.isFinite(real.duracionS) &&
+      real.duracionS >= 0
+    ) {
+      return {
+        metros: real.distanciaM,
+        minutos: (real.duracionS / 60) * factorDuracion(config),
+        estimado: false,
+        polyline: real.polyline ?? null,
+      };
+    }
+  }
+
+  const metros =
+    haversineKm(
+      { lat: desde.lat, lng: desde.lng },
+      { lat: hasta.lat, lng: hasta.lng },
+    ) *
+    1000 *
+    factorSinuosidad(config);
+  const minutos =
+    ((metros / 1000) / velocidadTrasladoKmh(modo, config)) *
+    60 *
+    factorDuracion(config);
+  return { metros, minutos, estimado: true };
 }
 
 function costoViajeCentavos(
   metros: number,
-  medioTransporte: PreferenciasItinerario['medioTransporte'],
+  modo: ModoTramo,
   config: ConfigItinerario,
 ): number {
-  if (medioTransporte === 'publico') {
+  if (modo === 'publico') {
     return 1200;
   }
-  if (medioTransporte === 'a_pie') {
+  if (modo === 'caminando' || modo === 'bicicleta') {
     return 0;
   }
   return Math.round((metros / 1000) * config.tarifaKm * 100);
@@ -102,12 +186,15 @@ function construirDia(
   fecha: string,
   prefs: PreferenciasItinerario,
   config: ConfigItinerario,
+  obtenerTramo?: ObtenerTramo,
 ): ParadaPlanificada[] {
   const disponibles = [...seleccionados];
   if (disponibles.length === 0) {
     return [];
   }
 
+  const modo = modoEfectivo(prefs);
+  const buffer = bufferParada(config);
   const inicio = minutosDeHora(prefs.horaInicio) ?? 9 * 60;
   const ordenados = [...disponibles].sort((a, b) =>
     compararPorPuntuacion(
@@ -129,36 +216,31 @@ function construirDia(
 
   const paradas: ParadaPlanificada[] = [];
   let actual = primera;
-  let finActual = inicio + primera.duracionVisitaMin;
+  let finActual = inicio + primera.duracionVisitaMin + buffer;
   paradas.push({
     candidato: primera,
     puntuacion: puntuaciones.get(primera.id) ?? 0,
     llegadaMin: inicio,
     trasladoMetros: null,
     trasladoMinExacto: 0,
+    trasladoEstimado: false,
   });
   disponibles.splice(disponibles.indexOf(primera), 1);
 
   while (disponibles.length > 0) {
     const opciones = disponibles
       .map((candidato) => {
-        const metros =
-          haversineKm(
-            { lat: actual.lat, lng: actual.lng },
-            { lat: candidato.lat, lng: candidato.lng },
-          ) *
-          1000 *
-          config.factorRuta;
-        const minutos = duracionViajeMin(
-          metros,
-          prefs.medioTransporte,
+        const tramo = calcularTramo(
+          actual,
+          candidato,
+          modo,
           config,
+          obtenerTramo,
         );
-        const llegada = finActual + minutos;
+        const llegada = finActual + tramo.minutos;
         return {
           candidato,
-          metros,
-          minutos,
+          tramo,
           llegada,
           cabe: cabeVisita(
             candidato.horario,
@@ -175,8 +257,8 @@ function construirDia(
     }
 
     opciones.sort((a, b) => {
-      if (a.metros !== b.metros) {
-        return a.metros - b.metros;
+      if (a.tramo.metros !== b.tramo.metros) {
+        return a.tramo.metros - b.tramo.metros;
       }
       return compararPorPuntuacion(
         { id: a.candidato.id, puntuacion: puntuaciones.get(a.candidato.id) ?? 0 },
@@ -189,12 +271,14 @@ function construirDia(
       candidato: elegida.candidato,
       puntuacion: puntuaciones.get(elegida.candidato.id) ?? 0,
       llegadaMin: elegida.llegada,
-      trasladoMetros: elegida.metros,
-      trasladoMinExacto: elegida.minutos,
+      trasladoMetros: elegida.tramo.metros,
+      trasladoMinExacto: elegida.tramo.minutos,
+      trasladoEstimado: elegida.tramo.estimado,
+      trasladoPolyline: elegida.tramo.polyline,
     });
     disponibles.splice(disponibles.indexOf(elegida.candidato), 1);
     actual = elegida.candidato;
-    finActual = elegida.llegada + elegida.candidato.duracionVisitaMin;
+    finActual = elegida.llegada + elegida.candidato.duracionVisitaMin + buffer;
   }
 
   return paradas;
@@ -207,7 +291,10 @@ function construirDiaSecuencia(
   prefs: PreferenciasItinerario,
   config: ConfigItinerario,
   limiteDuracionMin: number,
+  obtenerTramo?: ObtenerTramo,
 ): ParadaPlanificada[] {
+  const modo = modoEfectivo(prefs);
+  const buffer = bufferParada(config);
   const inicio = minutosDeHora(prefs.horaInicio) ?? 9 * 60;
   const resultado: ParadaPlanificada[] = [];
   let anterior: ParadaPlanificada | null = null;
@@ -219,26 +306,20 @@ function construirDiaSecuencia(
       continue;
     }
 
-    let metros: number | null = null;
-    let minutos = 0;
+    let tramo: TramoCalculado | null = null;
     if (anterior) {
-      metros =
-        haversineKm(
-          { lat: anterior.candidato.lat, lng: anterior.candidato.lng },
-          { lat: parada.candidato.lat, lng: parada.candidato.lng },
-        ) *
-        1000 *
-        config.factorRuta;
-      minutos = duracionViajeMin(
-        metros,
-        prefs.medioTransporte,
+      tramo = calcularTramo(
+        anterior.candidato,
+        parada.candidato,
+        modo,
         config,
+        obtenerTramo,
       );
     }
 
+    const minutos = tramo?.minutos ?? 0;
     const llegada = finAnterior + minutos;
-    const duracionParada =
-      parada.candidato.duracionVisitaMin + minutos;
+    const duracionParada = parada.candidato.duracionVisitaMin + minutos + buffer;
     if (duracionAcumulada + duracionParada > limiteDuracionMin) {
       continue;
     }
@@ -256,12 +337,14 @@ function construirDiaSecuencia(
     const nueva: ParadaPlanificada = {
       ...parada,
       llegadaMin: llegada,
-      trasladoMetros: metros,
+      trasladoMetros: tramo?.metros ?? null,
       trasladoMinExacto: minutos,
+      trasladoEstimado: tramo?.estimado ?? false,
+      trasladoPolyline: tramo?.polyline,
     };
     resultado.push(nueva);
     anterior = nueva;
-    finAnterior = llegada + parada.candidato.duracionVisitaMin;
+    finAnterior = llegada + parada.candidato.duracionVisitaMin + buffer;
     duracionAcumulada += duracionParada;
   }
 
@@ -271,7 +354,7 @@ function construirDiaSecuencia(
 function calcularTotales(
   paradas: readonly ParadaPlanificada[],
   config: ConfigItinerario,
-  medioTransporte: PreferenciasItinerario['medioTransporte'],
+  modo: ModoTramo,
 ): Totales {
   const desgloseCentavos: Required<DesgloseCostos> = {
     accesos: 0,
@@ -281,9 +364,11 @@ function calcularTotales(
     traslados: 0,
   };
 
+  const buffer = bufferParada(config);
   let costoCentavos = 0;
   let duracion = 0;
   let kilometrosTraslado = 0;
+  let distanciaM = 0;
   let cantidadTramos = 0;
 
   for (const parada of paradas) {
@@ -310,7 +395,7 @@ function calcularTotales(
 
     // La pernocta no consume el presupuesto de duración de actividades.
     if (parada.candidato.tipoGasto !== 'hospedaje') {
-      duracion += parada.candidato.duracionVisitaMin;
+      duracion += parada.candidato.duracionVisitaMin + buffer;
       if (parada.trasladoMetros !== null) {
         duracion += parada.trasladoMinExacto;
       }
@@ -318,14 +403,15 @@ function calcularTotales(
 
     if (parada.trasladoMetros !== null) {
       kilometrosTraslado += parada.trasladoMetros / 1000;
+      distanciaM += parada.trasladoMetros;
       cantidadTramos += 1;
     }
   }
 
   const trasladosCentavos =
-    medioTransporte === 'publico'
+    modo === 'publico'
       ? cantidadTramos * 1200
-      : medioTransporte === 'a_pie'
+      : modo === 'caminando' || modo === 'bicicleta'
         ? 0
         : Math.round(kilometrosTraslado * config.tarifaKm * 100);
   desgloseCentavos.traslados = trasladosCentavos;
@@ -334,6 +420,7 @@ function calcularTotales(
   return {
     costoCentavos,
     duracionMin: Math.round(duracion),
+    distanciaM: Math.round(distanciaM),
     desgloseCentavos,
   };
 }
@@ -342,7 +429,7 @@ function aParadaContrato(
   parada: ParadaPlanificada,
   indice: number,
   config: ConfigItinerario,
-  medioTransporte: PreferenciasItinerario['medioTransporte'],
+  modo: ModoTramo,
 ): Parada {
   const metros = parada.trasladoMetros;
   return {
@@ -360,8 +447,13 @@ function aParadaContrato(
             km: redondearDos(metros / 1000),
             min: Math.round(parada.trasladoMinExacto),
             costoMxn: aPesos(
-              costoViajeCentavos(metros, medioTransporte, config),
+              costoViajeCentavos(metros, modo, config),
             ),
+            m: Math.round(metros),
+            estimado: parada.trasladoEstimado,
+            ...(parada.trasladoPolyline
+              ? { polyline: parada.trasladoPolyline }
+              : {}),
           },
   };
 }
@@ -416,6 +508,7 @@ function coincideAmbiente(
 function parametrosDeSalida(
   prefs: PreferenciasItinerario,
 ): ItinerarioPropuestaNucleo['parametros'] {
+  const modo = modoEfectivo(prefs);
   return {
     municipioId: prefs.municipioId,
     fecha: prefs.fecha,
@@ -426,6 +519,8 @@ function parametrosDeSalida(
     permitirDividirDias: prefs.permitirDividirDias,
     horaInicio: prefs.horaInicio,
     ...(prefs.ambiente === undefined ? {} : { ambiente: prefs.ambiente }),
+    // `publico` no es un modo de Ola 3: se conserva solo como legacy.
+    ...(modo === 'publico' ? {} : { modoTransporte: modo }),
     ...(prefs.medioTransporte === undefined
       ? {}
       : { medioTransporte: prefs.medioTransporte }),
@@ -441,6 +536,7 @@ function resultadoVacio(
     dias: [],
     costoTotalMxn: 0,
     duracionTotalMin: 0,
+    distanciaTotalM: 0,
     desglose: {
       accesos: 0,
       comida: 0,
@@ -464,7 +560,8 @@ function resultadoVacio(
 export function generarItinerario(
   entrada: EntradaGenerador,
 ): ItinerarioPropuestaNucleo {
-  const { prefs, config } = entrada;
+  const { prefs, config, obtenerTramo } = entrada;
+  const modo = modoEfectivo(prefs);
   const candidatos = entrada.candidatos.filter(
     (candidato) =>
       Number.isFinite(candidato.lat) &&
@@ -528,15 +625,12 @@ export function generarItinerario(
       prefs.fecha,
       prefs,
       config,
+      obtenerTramo,
     );
 
   let paradas = construir(seleccion);
   seleccion = new Set(paradas.map((parada) => parada.candidato.id));
-  let totales = calcularTotales(
-    paradas,
-    config,
-    prefs.medioTransporte,
-  );
+  let totales = calcularTotales(paradas, config, modo);
   const limitePresupuesto = aCentavos(prefs.presupuestoMxn);
   let presupuestoLimitado = totales.costoCentavos > limitePresupuesto;
   const advertencias: AdvertenciaItinerario[] = [];
@@ -599,11 +693,7 @@ export function generarItinerario(
       prueba.delete(peor.candidato.id);
       prueba.add(sustituta.id);
       const paradasPrueba = construir(prueba);
-      const totalesPrueba = calcularTotales(
-        paradasPrueba,
-        config,
-        prefs.medioTransporte,
-      );
+      const totalesPrueba = calcularTotales(paradasPrueba, config, modo);
       if (totalesPrueba.costoCentavos < totales.costoCentavos) {
         seleccion = new Set(
           paradasPrueba.map((parada) => parada.candidato.id),
@@ -622,11 +712,7 @@ export function generarItinerario(
     const sinPeor = new Set(seleccion);
     sinPeor.delete(peor.candidato.id);
     const paradasSinPeor = construir(sinPeor);
-    const totalesSinPeor = calcularTotales(
-      paradasSinPeor,
-      config,
-      prefs.medioTransporte,
-    );
+    const totalesSinPeor = calcularTotales(paradasSinPeor, config, modo);
     if (paradasSinPeor.length === paradas.length) {
       break;
     }
@@ -657,7 +743,7 @@ export function generarItinerario(
   const paradasConPresupuesto = paradas;
   const limitarUnDia = (): ParadaPlanificada[] => {
     let resultado = [...paradasConPresupuesto];
-    let total = calcularTotales(resultado, config, prefs.medioTransporte);
+    let total = calcularTotales(resultado, config, modo);
     let intentosDuracion = 0;
     while (
       total.duracionMin > prefs.duracionMin &&
@@ -674,17 +760,13 @@ export function generarItinerario(
       );
       ids.delete(peor.candidato.id);
       resultado = construir(ids);
-      total = calcularTotales(resultado, config, prefs.medioTransporte);
+      total = calcularTotales(resultado, config, modo);
     }
     return resultado;
   };
 
   const paradasUnDia = limitarUnDia();
-  const totalesUnDia = calcularTotales(
-    paradasUnDia,
-    config,
-    prefs.medioTransporte,
-  );
+  const totalesUnDia = calcularTotales(paradasUnDia, config, modo);
   paradas = paradasUnDia;
   totales = totalesUnDia;
   dias = [{ dia: 1, fecha: prefs.fecha, paradas }];
@@ -693,19 +775,17 @@ export function generarItinerario(
   const maxDia2 = Math.ceil(prefs.duracionMin / 2);
   if (
     prefs.permitirDividirDias &&
-    calcularTotales(
-      paradasConPresupuesto,
-      config,
-      prefs.medioTransporte,
-    ).duracionMin > maxDia1
+    calcularTotales(paradasConPresupuesto, config, modo).duracionMin > maxDia1
   ) {
     let prefijoDia1: ParadaPlanificada[] = [];
     let restantes: ParadaPlanificada[] = [];
+    const buffer = bufferParada(config);
     let acumuladoDia1 = 0;
     for (let indice = 0; indice < paradasConPresupuesto.length; indice += 1) {
       const parada = paradasConPresupuesto[indice];
       const aporte =
         parada.candidato.duracionVisitaMin +
+        buffer +
         (indice === 0 ? 0 : parada.trasladoMinExacto);
       if (acumuladoDia1 + aporte > maxDia1) {
         restantes = paradasConPresupuesto.slice(indice);
@@ -723,6 +803,7 @@ export function generarItinerario(
         prefs,
         config,
         maxDia1,
+        obtenerTramo,
       );
       const dia2 = construirDiaSecuencia(
         restantes,
@@ -730,13 +811,10 @@ export function generarItinerario(
         prefs,
         config,
         maxDia2,
+        obtenerTramo,
       );
       const paradasDosDias = [...prefijoDia1, ...dia2];
-      const totalesDosDias = calcularTotales(
-        paradasDosDias,
-        config,
-        prefs.medioTransporte,
-      );
+      const totalesDosDias = calcularTotales(paradasDosDias, config, modo);
       if (
         prefijoDia1.length > 0 &&
         dia2.length > 0 &&
@@ -802,21 +880,18 @@ export function generarItinerario(
     const ultima = dias[0].paradas[dias[0].paradas.length - 1];
     if (ultima) {
       const finUltima =
-        ultima.llegadaMin + ultima.candidato.duracionVisitaMin;
+        ultima.llegadaMin +
+        ultima.candidato.duracionVisitaMin +
+        bufferParada(config);
       for (const opcion of hospedajes) {
-        const metros =
-          haversineKm(
-            { lat: ultima.candidato.lat, lng: ultima.candidato.lng },
-            { lat: opcion.candidato.lat, lng: opcion.candidato.lng },
-          ) *
-          1000 *
-          config.factorRuta;
-        const minutos = duracionViajeMin(
-          metros,
-          prefs.medioTransporte,
+        const tramo = calcularTramo(
+          ultima.candidato,
+          opcion.candidato,
+          modo,
           config,
+          obtenerTramo,
         );
-        const llegada = finUltima + minutos;
+        const llegada = finUltima + tramo.minutos;
         if (
           !cabeVisita(
             opcion.candidato.horario,
@@ -832,8 +907,10 @@ export function generarItinerario(
           candidato: opcion.candidato,
           puntuacion: opcion.puntuacion,
           llegadaMin: llegada,
-          trasladoMetros: metros,
-          trasladoMinExacto: minutos,
+          trasladoMetros: tramo.metros,
+          trasladoMinExacto: tramo.minutos,
+          trasladoEstimado: tramo.estimado,
+          trasladoPolyline: tramo.polyline,
         };
         const paradasConHospedaje = [...dias[0].paradas, paradaHospedaje];
         const todasLasParadasConHospedaje = [
@@ -843,7 +920,7 @@ export function generarItinerario(
         const totalesConHospedaje = calcularTotales(
           todasLasParadasConHospedaje,
           config,
-          prefs.medioTransporte,
+          modo,
         );
         if (totalesConHospedaje.costoCentavos > limitePresupuesto) {
           hospedajeOmitidoPorPresupuesto = true;
@@ -855,11 +932,7 @@ export function generarItinerario(
           ...dias.slice(1),
         ];
         paradas = todasLasParadasConHospedaje;
-        totales = calcularTotales(
-          paradas,
-          config,
-          prefs.medioTransporte,
-        );
+        totales = calcularTotales(paradas, config, modo);
         hospedajeAgregado = true;
         break;
       }
@@ -913,16 +986,12 @@ export function generarItinerario(
       dia: dia.dia,
       fecha: dia.fecha,
       paradas: dia.paradas.map((parada, indice) =>
-        aParadaContrato(
-          parada,
-          indice,
-          config,
-          prefs.medioTransporte,
-        ),
+        aParadaContrato(parada, indice, config, modo),
       ),
     })),
     costoTotalMxn: aPesos(totales.costoCentavos),
     duracionTotalMin: totales.duracionMin,
+    distanciaTotalM: totales.distanciaM,
     desglose,
     dentroDePresupuesto: true,
     advertencias,

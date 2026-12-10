@@ -142,6 +142,12 @@ Reglas:
 }
 ```
 
+- `modoTransporte` (Ola 3) acepta `auto`, `caminando` o `bicicleta`. `medioTransporte` sigue aceptándose como legacy (`a_pie` → `caminando`, `publico` conserva el respaldo sin matriz); si llegan ambos, gana `modoTransporte`.
+- La respuesta agrega `modoTransporte`, `distanciaTotalM` y, por parada, `traslado.m`/`traslado.estimado`/`traslado.polyline`, sin quitar `km`, `min` ni `costoMxn`.
+- Los tiempos salen de `traslado` cuando existe la fila del perfil; si falta, el par se marca `estimado: true` y usa haversine × `factor_sinuosidad` ÷ velocidad. El generador no llama a Valhalla.
+- `GET /itinerarios/:id` devuelve la polyline guardada; `GET /rutas/:id` incluye `polyline` por parada (perfil `auto`) o `null`.
+- La duración incluye `buffer_parada_min` por parada y la holgura `factor_duracion_ruteo`; el costo de traslado solo se cobra en `auto` (km × `tarifa_km_mxn`).
+
 **Guardar itinerario** incluye `opId`, la propuesta completa y totales.
 
 **Sync**

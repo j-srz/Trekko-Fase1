@@ -3,6 +3,7 @@ import type {
   Coordenada,
   ErrorTraslado,
   FilaMatriz,
+  FilaTramo,
   ParTraslado,
   PerfilTraslado,
   ResultadoMatriz,
@@ -92,6 +93,42 @@ export class TrasladosService {
     perfil: PerfilTraslado,
   ): Promise<FilaMatriz | null> {
     return this.repositorio.obtener(origenId, destinoId, perfil);
+  }
+
+  /** Parámetros editables del generador (`config_generador`). */
+  async obtenerConfiguracion(): Promise<Record<string, number>> {
+    return this.repositorio.obtenerConfiguracion();
+  }
+
+  /**
+   * Matriz del perfil para los candidatos de una generación. Una sola consulta
+   * indexada; el generador recibe un `Map` y nunca consulta par por par.
+   */
+  async obtenerMatriz(
+    ids: readonly string[],
+    perfil: PerfilTraslado,
+  ): Promise<Map<string, FilaTramo>> {
+    const filas = await this.repositorio.listarMatriz(ids, perfil);
+    return new Map(
+      filas.map((fila) => [
+        claveTramo(fila.origenId, fila.destinoId),
+        fila,
+      ]),
+    );
+  }
+
+  /** Trazos de pares concretos; vacío si el worker aún no los calculó. */
+  async obtenerTramosDePares(
+    pares: readonly { origenId: string; destinoId: string }[],
+    perfil: PerfilTraslado,
+  ): Promise<Map<string, FilaTramo>> {
+    const filas = await this.repositorio.listarTramosDePares(pares, perfil);
+    return new Map(
+      filas.map((fila) => [
+        claveTramo(fila.origenId, fila.destinoId),
+        fila,
+      ]),
+    );
   }
 
   /**
@@ -437,4 +474,9 @@ function mensajeDeError(error: unknown): string {
     return error.message;
   }
   return String(error);
+}
+
+/** Clave de un par dirigido para los mapas que consume el generador. */
+export function claveTramo(origenId: string, destinoId: string): string {
+  return `${origenId}:${destinoId}`;
 }

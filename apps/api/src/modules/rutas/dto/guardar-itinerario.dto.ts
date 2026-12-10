@@ -67,10 +67,15 @@ export class ParametrosItinerarioDto {
   @IsIn(['combinado', 'aire_libre', 'bajo_techo'])
   ambiente?: 'combinado' | 'aire_libre' | 'bajo_techo';
 
-  @ApiPropertyOptional({ enum: ['auto', 'publico', 'a_pie'] })
+  @ApiPropertyOptional({ enum: ['auto', 'publico', 'a_pie'], deprecated: true })
   @IsOptional()
   @IsIn(['auto', 'publico', 'a_pie'])
   medioTransporte?: 'auto' | 'publico' | 'a_pie';
+
+  @ApiPropertyOptional({ enum: ['auto', 'caminando', 'bicicleta'] })
+  @IsOptional()
+  @IsIn(['auto', 'caminando', 'bicicleta'])
+  modoTransporte?: 'auto' | 'caminando' | 'bicicleta';
 }
 
 export class TrasladoParadaDto {
@@ -88,6 +93,22 @@ export class TrasladoParadaDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   costoMxn!: number;
+
+  @ApiPropertyOptional({ example: 3400, description: 'Distancia en metros.' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  m?: number;
+
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  estimado?: boolean;
+
+  @ApiPropertyOptional({ description: 'Trazo codificado del par.' })
+  @IsOptional()
+  @IsString()
+  polyline?: string;
 }
 
 export class ParadaItinerarioDto {
@@ -245,6 +266,12 @@ export class ItinerarioPropuestaDto {
   @IsInt()
   @Min(0)
   duracionTotalMin!: number;
+
+  @ApiPropertyOptional({ example: 36000, description: 'Metros de traslado.' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  distanciaTotalM?: number;
 
   @ApiProperty({ type: DesgloseCostosDto })
   @ValidateNested()

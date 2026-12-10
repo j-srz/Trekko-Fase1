@@ -65,7 +65,19 @@ export class GenerarItinerarioDto {
   @IsIn(['combinado', 'aire_libre', 'bajo_techo'])
   ambiente?: 'combinado' | 'aire_libre' | 'bajo_techo';
 
-  @ApiPropertyOptional({ enum: ['auto', 'publico', 'a_pie'] })
+  @ApiPropertyOptional({
+    enum: ['auto', 'caminando', 'bicicleta'],
+    description: 'Modo de Ola 3; gana sobre medioTransporte si llegan ambos.',
+  })
+  @IsOptional()
+  @IsIn(['auto', 'caminando', 'bicicleta'])
+  modoTransporte?: 'auto' | 'caminando' | 'bicicleta';
+
+  @ApiPropertyOptional({
+    enum: ['auto', 'publico', 'a_pie'],
+    deprecated: true,
+    description: 'Legacy; a_pie se mapea a caminando.',
+  })
   @IsOptional()
   @IsIn(['auto', 'publico', 'a_pie'])
   medioTransporte?: 'auto' | 'publico' | 'a_pie';

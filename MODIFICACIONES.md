@@ -2054,3 +2054,34 @@
 - Programar el worker (job/CLI) en el entorno que corresponda; hoy solo existe la CLI.
 - Recalcular la matriz cuando cambie `VALHALLA_VERSION_RED` (el upsert lo hace al ejecutar la CLI).
 - Los trazos de las rutas de `trekko_dev` no se calcularon en este bloque (solo la matriz); el generador de B3 puede lanzar `--polylines`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B3 (núcleo/API): generador con traslados reales y modo de transporte.**
+
+## Qué se agregó o cambió
+- **Contratos** (`packages/contracts`): `ModoTransporteItinerario` y `modoTransporte` opcional en `ParametrosItinerario`; `TrasladoParada` agrega `m`, `estimado` y `polyline` (conserva `km/min/costoMxn`); `ItinerarioPropuesta` agrega `distanciaTotalM`; `RutaParada` agrega `polyline`.
+- **Núcleo** (`packages/itinerario-core`): `EntradaGenerador.obtenerTramo` puro; `ConfigItinerario` con `factorSinuosidad`, `factorDuracionRuteo`, `bufferParadaMin` y `factorRuta` legacy; costos/velocidades por modo; buffer por parada; `estimado` en el respaldo; `distanciaTotalM`. Fixture regenerado y pruebas nuevas (`ruteo-traslados.spec.ts`, `fixture-paridad.spec.ts`). `tsconfig` habilita `resolveJsonModule` para leer el fixture sin APIs de Node (regla de pureza).
+- **API traslados (solo lectura)**: `TrasladoRepository.obtenerConfiguracion/listarMatriz/listarTramosDePares` y métodos equivalentes en `TrasladosService`; `TrasladosModule` sigue exportando solo el servicio (ahora también `claveTramo` y `FilaTramo`).
+- **API rutas/itinerarios**: `GenerarItinerarioDto` acepta `modoTransporte`; `ItinerarioGenerator` lee `config_generador`, arma la matriz del perfil y la pasa al núcleo; `ItinerariosService` persiste las columnas nuevas y devuelve la polyline; `RutasService.obtener` adjunta el trazo por parada; `RutasModule` importa `TrasladosModule`.
+- **Migración nueva** `1796890000000-ItinerariosRuteo.ts` (aditiva, con backfill y `down` simétrico).
+- **Pruebas**: se amplió `test/rutas.e2e-spec.ts` (auto vs caminando, polyline guardada/leída, trazo en `GET /rutas/:id`, spy de Valhalla y p95 con 300 POIs + matriz).
+- **Documentación**: `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md` (OLA3B3-01…08).
+
+## Motivo
+Implementar el bloque OLA-3-B3 del alcance núcleo/API: el generador debe leer `traslado`, respetar el modo elegido, estimar solo cuando falte la fila y no llamar a Valhalla en la petición. El móvil queda para su propio bloque.
+
+## Archivos afectados
+- `packages/contracts/src/tipos/itinerarios.ts`, `packages/contracts/src/tipos/rutas.ts`
+- `packages/itinerario-core/src/{config,generar-itinerario,index,tipos}.ts`, `tsconfig.json`, `__fixtures__/itinerario-servidor.json`, `__tests__/ruteo-traslados.spec.ts`, `__tests__/fixture-paridad.spec.ts`
+- `apps/api/src/database/migrations/1796890000000-ItinerariosRuteo.ts`
+- `apps/api/src/modules/traslados/{index,tipos}.ts`, `repositories/traslado.repository.ts`, `services/traslados.service.ts`
+- `apps/api/src/modules/rutas/rutas.module.ts`, `dto/{generar-itinerario,guardar-itinerario,ruta}.dto.ts`, `entities/{itinerario,itinerario-parada}.entity.ts`, `repositories/itinerario.repository.ts`, `services/{itinerario-generator,itinerarios,rutas}.service.ts`
+- `apps/api/test/rutas.e2e-spec.ts`
+- `docs/sistema/04_API_REST.md`, `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Notas
+- No se tocó el worker de traslados ni la migración de B2. No se ejecutó `seed:dev`.
+- `trekko_dev` se migró forward con respaldo en `%TEMP%\trekko_dev_pre_ola3b3.dump`; conteos intactos (8 usuarios, 10 POIs, 10 fichas, 2 rutas, 29 media, 270 traslados).
+- La prueba de paridad móvil (`apps/mobile/.../generador-local.test.ts`) queda para el subagente móvil: el fixture cambió de cifras por diseño.
