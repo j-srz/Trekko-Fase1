@@ -154,6 +154,61 @@ describe('BACK-03 — catálogo y POIs', () => {
     return servidor.get('/pois/cercanos').set('Authorization', autorizacion).query(query);
   }
 
+  /**
+   * Aplica el mismo backfill de OLA-1-B2 a un POI creado después de migrar.
+   * Así la prueba de paridad compara el JSON con las tablas normalizadas sin
+   * depender de datos sembrados.
+   */
+  async function normalizarHorario(poiId: string): Promise<void> {
+    const dias = `(VALUES ('lun',1),('mar',2),('mie',3),('jue',4),('vie',5),('sab',6),('dom',7))`;
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+        SELECT $1::uuid, d.dia, 1, true, false
+        FROM ${dias} AS d(clave, dia), poi p
+        WHERE p.id = $1::uuid
+          AND jsonb_typeof(p.horario -> d.clave) = 'array'
+          AND jsonb_array_length(p.horario -> d.clave) = 0
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+        SELECT $1::uuid, d.dia, 1, false, true
+        FROM ${dias} AS d(clave, dia), poi p
+        WHERE p.id = $1::uuid
+          AND (p.horario -> d.clave) = '[["00:00","24:00"]]'::jsonb
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra)
+        SELECT
+          $1::uuid, d.dia, r.orden::smallint, false, false,
+          (r.rango ->> 0)::time, (r.rango ->> 1)::time
+        FROM ${dias} AS d(clave, dia), poi p,
+             LATERAL jsonb_array_elements(p.horario -> d.clave) WITH ORDINALITY AS r(rango, orden)
+        WHERE p.id = $1::uuid
+          AND jsonb_typeof(p.horario -> d.clave) = 'array'
+          AND jsonb_array_length(p.horario -> d.clave) > 0
+          AND (p.horario -> d.clave) <> '[["00:00","24:00"]]'::jsonb
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO media (poi_id, url, orden, es_portada)
+        SELECT p.id, f.url, (f.orden - 1)::smallint, f.orden = 1
+        FROM poi p, LATERAL unnest(p.fotos) WITH ORDINALITY AS f(url, orden)
+        WHERE p.id = $1::uuid
+          AND btrim(f.url) <> ''
+      `,
+      [poiId],
+    );
+  }
+
   beforeAll(async () => {
     app = await crearAppPruebas();
     dataSource = app.get(DataSource);
@@ -688,6 +743,43 @@ describe('BACK-03 — catálogo y POIs', () => {
         .set('Authorization', autorizacion)
         .query({ categoria: 'otra-inventada' });
       expect(malaCategoria.status).toBe(400);
+    });
+
+    it('OLA-1-B2: paridad entre poi.horario y poi_horario en una muestra', async () => {
+      await normalizarHorario(poiAlfa);
+      await normalizarHorario(poiCerrado);
+
+      const abierto24 = await dataSource.query<
+        Array<{ dia_semana: number; cerrado: boolean; abierto_24h: boolean }>
+      >(
+        'SELECT dia_semana, cerrado, abierto_24h FROM poi_horario WHERE poi_id = $1 ORDER BY dia_semana',
+        [poiAlfa],
+      );
+      expect(abierto24).toHaveLength(7);
+      expect(abierto24.every((fila) => fila.abierto_24h && !fila.cerrado)).toBe(true);
+
+      const lunes = await dataSource.query<
+        Array<{ dia_semana: number; cerrado: boolean; abre: string; cierra: string }>
+      >(
+        'SELECT dia_semana, cerrado, abre::text, cierra::text FROM poi_horario WHERE poi_id = $1 ORDER BY dia_semana',
+        [poiCerrado],
+      );
+      expect(lunes).toHaveLength(7);
+      expect(lunes.find((fila) => fila.dia_semana === 1)).toMatchObject({
+        cerrado: false,
+        abre: '09:00:00',
+        cierra: '18:00:00',
+      });
+      expect(lunes.filter((fila) => fila.dia_semana !== 1).every((fila) => fila.cerrado)).toBe(
+        true,
+      );
+
+      const media = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM media WHERE poi_id = ANY($1::uuid[])',
+        [[poiAlfa, poiCerrado]],
+      );
+      // Alfa tiene una foto y Cerrado ninguna (fixture de esta suite).
+      expect(media[0]?.total).toBe(1);
     });
   });
 
