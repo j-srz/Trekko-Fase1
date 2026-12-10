@@ -181,3 +181,51 @@ Usar el formato de `README.md` §6. Adjuntar:
 - Enlace al PR y a la ejecución de CI.
 - Enlace/ID del build EAS.
 - Conteos de pruebas.
+
+---
+
+## 10. Estado de ejecución local (2026-12-09)
+
+### Hecho
+
+- [x] Respaldo del worktree en `%TEMP%\opencode\ola0-backup`.
+- [x] Rama `step/OLA-0` creada.
+- [x] Commits de consolidación:
+  1. `chore(deps)` — admin + override `cross-spawn`.
+  2. `feat(itinerarios)` — GEN-01.
+  3. `feat(catalogo)` — UI-02.
+  4. `feat(admin)` — WEB-01 parcial.
+  5. `docs(ola-0)` — documentación, guías y evidencia.
+  6. `docs(ola-0)` — estado de entrega.
+- [x] `main` actualizado con merge `--no-ff`.
+- [x] Verificación completa en verde:
+  API typecheck/lint/arch/test/build; móvil typecheck/lint/test; admin typecheck/lint/test/build.
+- [x] `AGENTS.md`, `docs/PROGRESO.md` y el índice de guías actualizados.
+
+### Pendiente (requiere humano)
+
+- [ ] Crear remoto y subir:
+
+```powershell
+git remote add origin <url-del-repositorio>
+git push -u origin main
+git push origin step/OLA-0
+```
+
+- [ ] Ejecutar CI y revisar los 4 jobs (`api`, `mobile`, `admin`, `docker`).
+- [ ] Configurar EAS:
+
+```powershell
+eas login
+eas build --profile preview --platform android
+```
+
+- [ ] Instalar el APK y validar login + arranque.
+- [ ] Aprobar la ola y actualizar el estado a 🟩.
+
+### Notas
+
+- No hay remoto configurado (`git remote -v` vacío).
+- La CI nunca se ha ejecutado.
+- No hay cuenta EAS ni build en tiendas.
+- `main` local está limpio y contiene 24 commits nuevos respecto de `4c0dfe6`.
