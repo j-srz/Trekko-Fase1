@@ -9,11 +9,14 @@ import {
   PATRON_TELEFONO_E164,
   type ContactoPoi,
   type Horario,
+  type RespuestaPaginada,
 } from '@trekko/contracts';
+import { respuestaPaginada } from '../../../common/dto/paginacion.dto';
 import { ActualizarPoiAdminDto } from '../dto/actualizar-poi-admin.dto';
 import { CrearPoiAdminDto } from '../dto/crear-poi-admin.dto';
 import { validarHorario } from '../dto/horario.dto';
 import { PoiAdminDto } from '../dto/poi-admin.dto';
+import type { AdminPoiQueryDto } from '../dto/admin-poi.query.dto';
 import { CategoriaRepository } from '../repositories/categoria.repository';
 import { MunicipioRepository } from '../repositories/municipio.repository';
 import type {
@@ -86,6 +89,24 @@ export class AdminCatalogoService {
     private readonly municipios: MunicipioRepository,
     @Inject(CONFIG_POI_BBOX) private readonly bbox: PoiBbox,
   ) {}
+
+  async listarAdmin(
+    filtros: AdminPoiQueryDto,
+  ): Promise<RespuestaPaginada<PoiAdminDto>> {
+    const { filas, total } = await this.pois.listarAdmin({
+      page: filtros.page,
+      limit: filtros.limit,
+      activo:
+        filtros.activo === undefined
+          ? undefined
+          : filtros.activo === 'true',
+      q: filtros.q,
+    });
+    return respuestaPaginada(
+      filas.map(PoiAdminDto.desde),
+      { page: filtros.page, limit: filtros.limit, total },
+    );
+  }
 
   /** POST /admin/pois */
   async crear(
@@ -378,6 +399,9 @@ export class AdminCatalogoService {
     }
     if (dto.direccion !== undefined) {
       cambios.direccion = dto.direccion;
+    }
+    if (dto.activo !== undefined) {
+      cambios.activo = dto.activo;
     }
 
     return cambios;

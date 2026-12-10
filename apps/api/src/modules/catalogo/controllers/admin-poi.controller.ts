@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -21,6 +23,8 @@ import { Rol } from '@trekko/contracts';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UsuarioActual } from '../../../common/decorators/usuario-actual.decorator';
 import { ActualizarPoiAdminDto } from '../dto/actualizar-poi-admin.dto';
+import { AdminPoiPaginaDto } from '../dto/admin-poi-pagina.dto';
+import { AdminPoiQueryDto } from '../dto/admin-poi.query.dto';
 import { CrearPoiAdminDto } from '../dto/crear-poi-admin.dto';
 import { PoiAdminDto } from '../dto/poi-admin.dto';
 import { AdminCatalogoService } from '../services/admin-catalogo.service';
@@ -31,6 +35,16 @@ import { AdminCatalogoService } from '../services/admin-catalogo.service';
 @Controller('admin/pois')
 export class AdminPoiController {
   constructor(private readonly adminCatalogo: AdminCatalogoService) {}
+
+  @Get()
+  @Roles(Rol.Admin)
+  @ApiOperation({ summary: 'Lista POIs para el panel administrativo' })
+  @ApiOkResponse({ type: AdminPoiPaginaDto })
+  @ApiForbiddenResponse({ description: 'SIN_PERMISO' })
+  @ApiUnauthorizedResponse({ description: 'NO_AUTENTICADO' })
+  listar(@Query() filtros: AdminPoiQueryDto) {
+    return this.adminCatalogo.listarAdmin(filtros);
+  }
 
   @Post()
   @Roles(Rol.Admin)
