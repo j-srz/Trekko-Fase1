@@ -1675,3 +1675,34 @@
 - `apps/api/src/modules/anfitriones/anfitriones.module.ts`, `apps/api/src/modules/anfitriones/index.ts`
 - `apps/api/test/anfitriones.e2e-spec.ts`
 - `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B2 (`ficha` + `lugar`).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796880177477-FichaYLugar.ts` (no se editó ninguna aplicada), con enfoque **aditivo**: no renombra `poi` ni repunta FKs existentes.
+  - `ficha` (supertipo): `id`, `tipo` (`lugar`/`evento`/`actividad`/`servicio`), `slug` único nullable, nombre/descripciones, `categoria_id`/`destino_id` nullable, precios y `unidad_precio`, `costo_estimado` generado, duración min/max, `puntuacion_base`, contacto (teléfono/WhatsApp/sitio/Instagram), calificación/ponderada/`num_resenas`, `estado`, `es_ejemplo`, `eliminado_en`, timestamps y `ficha_id_tipo_uk`.
+  - Backfill: una `ficha` `tipo = 'lugar'` por cada `poi` con el **mismo UUID**; mapea nombre, descripción, categoría, destino, `precio_min = precio_max = costo_promedio`, duración mínima, contacto de Ola 1 + `instagram` del JSON, calificación/puntuación/reseñas, `estado` según `activo`, `es_ejemplo` y timestamps.
+  - `poi`: `ficha_id` (`UNIQUE`, FK `ON DELETE CASCADE`, backfill `= id`, luego `NOT NULL`), `lugar_padre_id` (FK a `poi`, `ON DELETE SET NULL`, CHECK contra auto-referencia), dirección estructurada nullable (`calle`, `num_exterior`, `num_interior`, `colonia`, `zona`, `localidad`, `codigo_postal`, `referencias`; backfill NULL), `horario_confirmado` y `horario_nota`. Se conserva `direccion`.
+  - `media`: FK `ficha_id` sobre la columna de Ola 1 + backfill `ficha_id = poi_id`; se conserva `poi_id` y el CHECK de origen.
+  - `ruta_poi` e `itinerario_parada`: `ficha_id` nullable con backfill; se conservan `poi_id` y el nombre `ruta_poi`.
+  - Vista `v_poi_api`: forma antigua de `poi`, de solo lectura y temporal (se retira en B5/Ola 4).
+  - Triggers `trg_poi_ficha_upsert` (BEFORE INSERT/UPDATE OF columnas mapeadas) y `trg_poi_ficha_delete` (AFTER DELETE) con la función `sincronizar_ficha_desde_lugar()`, más `set_ficha_actualizado_en()`/ `trg_ficha_updated`.
+- Pruebas e2e: `apps/api/test/db-esquema-f1.e2e-spec.ts` (integridad, backfill, vista, trigger y `down → up` determinista con la clase de migración) y `apps/api/test/catalogo.e2e-spec.ts` (alta/edición legacy → ficha y vista).
+- No se tocaron repositorios, DTOs, contratos, seeds ni el resto de las suites.
+
+## Motivo
+- Ejecutar solo OLA-2-B2 sin romper la API actual. El rename/repoint destructivo de la guía §5 queda para B5/Ola 4, cuando el API nuevo esté listo.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró**. Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` no existe ahí.
+- `trekko_test`: migración aplicada; `up → down → up` reproducido con la clase de migración y por el ciclo completo de `db-base`.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796880177477-FichaYLugar.ts` (nuevo)
+- `apps/api/test/db-esquema-f1.e2e-spec.ts`
+- `apps/api/test/catalogo.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`

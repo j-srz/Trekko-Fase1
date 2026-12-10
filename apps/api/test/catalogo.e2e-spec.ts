@@ -997,6 +997,86 @@ describe('BACK-03 — catálogo y POIs', () => {
     });
   });
 
+  describe('OLA-2-B2 — ficha y lugar', () => {
+    it('mantiene la ficha sincronizada en alta y edición, y la vista conserva la forma antigua', async () => {
+      const poiId = await insertarPoi({
+        etiqueta: 'FichaB2',
+        categoriaId,
+        dLat: 0.006,
+        dLng: 0.006,
+        costo: 75,
+        horario: TODO_EL_DIA,
+        activo: false,
+      });
+
+      const fichas = await dataSource.query<Array<Record<string, unknown>>>(
+        `
+          SELECT
+            id, tipo, nombre, categoria_id, destino_id,
+            precio_min::text AS precio_min,
+            precio_max::text AS precio_max,
+            costo_estimado::text AS costo_estimado,
+            duracion_visita_min, estado, es_ejemplo
+          FROM ficha
+          WHERE id = $1::uuid
+        `,
+        [poiId],
+      );
+
+      expect(fichas).toHaveLength(1);
+      expect(fichas[0]).toMatchObject({
+        id: poiId,
+        tipo: 'lugar',
+        nombre: `${prefijo} FichaB2`,
+        categoria_id: categoriaId,
+        precio_min: '75.00',
+        precio_max: '75.00',
+        costo_estimado: '75.00',
+        duracion_visita_min: 90,
+        estado: 'oculto',
+        es_ejemplo: false,
+      });
+      expect(fichas[0]?.destino_id).toBeGreaterThan(0);
+
+      await dataSource.query(
+        `UPDATE poi SET nombre = $2, activo = true WHERE id = $1::uuid`,
+        [poiId, `${prefijo} FichaB2 editado`],
+      );
+
+      const sincronizada = await dataSource.query<
+        Array<{ nombre: string; estado: string }>
+      >('SELECT nombre, estado FROM ficha WHERE id = $1::uuid', [poiId]);
+      expect(sincronizada).toEqual([
+        { nombre: `${prefijo} FichaB2 editado`, estado: 'publicado' },
+      ]);
+
+      const vista = await dataSource.query<Array<Record<string, unknown>>>(
+        `
+          SELECT id, nombre, activo, categoria_id, municipio_id
+          FROM v_poi_api
+          WHERE id = $1::uuid
+        `,
+        [poiId],
+      );
+      expect(vista).toEqual([
+        {
+          id: poiId,
+          nombre: `${prefijo} FichaB2 editado`,
+          activo: true,
+          categoria_id: categoriaId,
+          municipio_id: municipioId,
+        },
+      ]);
+
+      await dataSource.query('DELETE FROM poi WHERE id = $1::uuid', [poiId]);
+      const restantes = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM ficha WHERE id = $1::uuid',
+        [poiId],
+      );
+      expect(restantes[0]?.total).toBe(0);
+    });
+  });
+
   describe('Rendimiento e índice geográfico (RNF-01)', () => {
     it('5 000 POIs: p95 < 1 s y EXPLAIN usa idx_poi_ubicacion_geog', async () => {
       await dataSource.query(
