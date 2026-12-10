@@ -18,7 +18,7 @@
     "seed:catalogos": "tsx src/database/seeds/catalogos.ts",
     "seed:demo": "tsx src/database/seeds/demo.ts",
     "cli:import-pois": "tsx src/cli/import-pois.command.ts",
-    "test": "tsc -p ../../packages/contracts/tsconfig.json && tsc -p ../../packages/itinerario-core/tsconfig.json && jest --runInBand && jest --runInBand --config ../../packages/itinerario-core/jest.config.js",
+    "cli:traslados": "tsx src/cli/traslados.command.ts",    "test": "tsc -p ../../packages/contracts/tsconfig.json && tsc -p ../../packages/itinerario-core/tsconfig.json && jest --runInBand && jest --runInBand --config ../../packages/itinerario-core/jest.config.js",
     "test:db": "jest --runInBand test/db-base.e2e-spec.ts"
   },
   "dependencies": {

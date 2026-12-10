@@ -1,4 +1,4 @@
-﻿# MODIFICACIONES — Bitácora de cambios y decisiones del agente
+# MODIFICACIONES — Bitácora de cambios y decisiones del agente
 
 > Regla: toda decisión, archivo o ajuste **no definido explícitamente** en `docs/specs/` se registra aquí antes o durante su implementación.
 > Este archivo es acumulativo: no se borran entradas anteriores.
@@ -1651,18 +1651,18 @@
 ## Fecha y Paso/Spec
 **2026-12-09 - Ola 2 / OLA-2-B1 (prestador y contacto heredado).**
 
-## Qu� se agreg� o cambi�
-- Migraci�n nueva `1796878184507-PrestadorContacto.ts` (no se edit� ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill expl�cito a `NULL`; trigger propio para `actualizado_en`.
-- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualizaci�n; valida la cuenta vinculada y otorga `anfitrion` si falta), funci�n pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
+## Qué se agregó o cambió
+- Migración nueva `1796878184507-PrestadorContacto.ts` (no se editó ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill explícito a `NULL`; trigger propio para `actualizado_en`.
+- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualización; valida la cuenta vinculada y otorga `anfitrion` si falta), función pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
 - `Negocio`/`NegocioRepository` aceptan `prestador_id`/`prestadorId` de forma interna; los DTO y contratos existentes de A-01/E-21 no cambian.
-- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin tel�fono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migraci�n.
+- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin teléfono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migración.
 
 ## Motivo
-- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de cat�logo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
+- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de catálogo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
 
 ## Estado de las bases
-- `trekko_dev`: migraci�n aplicada **solo hacia adelante**. No se ejecut� `down` ni se tocaron datos del piloto. Conteos antes y despu�s: 6 perfiles, 5 municipios, 5 destinos, 6 categor�as, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
-- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migraci�n aplicada.
+- `trekko_dev`: migración aplicada **solo hacia adelante**. No se ejecutó `down` ni se tocaron datos del piloto. Conteos antes y después: 6 perfiles, 5 municipios, 5 destinos, 6 categorías, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
+- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migración aplicada.
 
 ## Archivos afectados
 - `apps/api/src/database/migrations/1796878184507-PrestadorContacto.ts` (nuevo)
@@ -2005,3 +2005,52 @@
 - Aprovisionar los tiles en el VPS antes del despliegue; no viajan en la imagen.
 - Al actualizar el extracto, subir `version_red` y recalcular traslados.
 - No se construyeron las bases opcionales `admin.sqlite`/`tz_world.sqlite`; no son necesarias para `route`/`matrix`.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-10 — OLA-3-B2 (`config_generador`, `traslado`, worker y trigger).**
+
+## Qué se agregó o cambió
+- **Migración** `apps/api/src/database/migrations/1796883000000-TrasladosYGenerador.ts`:
+  - `config_generador (clave PK, valor numeric, descripcion, actualizado_en)` con trigger de actualización y las 8 filas de la spec: `tarifa_km_mxn=5.00`, `factor_duracion_ruteo=1.15`, `buffer_parada_min=10`, `hora_inicio_default_min=540`, `comida_ventana_ini_min=780`, `comida_ventana_fin_min=900`, `velocidad_estimada_kmh=40`, `factor_sinuosidad=1.35`.
+  - `traslado` con FK `origen_id`/`destino_id → poi(ficha_id)` (`ON DELETE CASCADE`), PK `(origen_id, destino_id, perfil)`, CHECK de origen≠destino y de perfiles, `distancia_m`/`duracion_s`, `ruta geometry(LineString,4326)`, `polyline`, `proveedor`, `version_red`, `obsoleto`, `calculado_en`, índices de obsoletos y de trazos pendientes.
+  - Vista `v_traslados_faltantes` (pares dirigidos × 3 perfiles sin fila vigente), documentada con el orden de magnitud (~269 100 pares con 300 POIs) y la paginación del worker.
+  - Trigger `poi_geo_cambio` (`AFTER UPDATE OF ubicacion, punto_ruteo` con guarda `IS DISTINCT FROM`) que marca `obsoleto=true` en los traslados del lugar.
+  - Funciones `traslado_costo(integer, text)` (auto km × tarifa; caminar/bici 0) y `traslado_estimado_min(uuid, uuid)` (haversine × 1.35 ÷ 40 km/h, `punto_ruteo` si existe).
+  - `down` en orden inverso; no toca `poi` ni `ficha`.
+- **Módulo** `apps/api/src/modules/traslados/**` (nuevo): tipos/perfiles y `costing`, repositorio SQL (cobertura, faltantes, puntos de ruteo, upsert idempotente, pares usados, guardar trazo, lectura puntual), cliente Valhalla (`sources_to_targets` y `route`, timeout, errores tipados), decodificador/codificador de polyline precisión 6 + WKT LineString, agrupador de lotes y `TrasladosService` (worker de matriz con reintento por origen y complemento con `/route`; worker de trazos solo para pares consecutivos usados), más `TrasladosModule`/`index.ts`.
+- **CLI** `apps/api/src/cli/traslados.command.ts` y script `cli:traslados` en `apps/api/package.json`: `--perfil=auto|caminando|bicicleta|todos`, `--limite=N`, `--polylines`; imprime cobertura y errores y sale con código 1 si la cobertura queda incompleta.
+- **Config** `VALHALLA_URL` (default `http://127.0.0.1:8002`) y `VALHALLA_VERSION_RED` (default `osm-2026-12-10`) en `env.schema.ts`, `configuration.ts` y `.env.example`.
+- **Pruebas** `apps/api/test/traslados.e2e-spec.ts` (config, PK/CHECK, trigger, costo, respaldo, worker idempotente/reanudable, trazos usados, down/up) y unitarias en `src/modules/traslados/__tests__/` (polyline, cliente Valhalla con `fetch` simulado, agrupación y lógica del worker).
+- **Ajuste de reversibilidad** en `test/anfitriones.e2e-spec.ts` y `test/db-esquema-f1.e2e-spec.ts`: se revierte la migración de Ola 3 antes del `down` aislado de B1/B2 y se reaplica después (registrado como OLA3B2-12). No se cambiaron aserciones.
+- **Documentación**: decisiones OLA3B2-01…13 en `docs/DECISIONES.md`.
+
+## Motivo
+- Implementar el bloque B2 de la Ola 3: matriz real de traslados por perfil sin llamar a Valhalla en la petición, configuración editable del generador, invalidación por cambio geográfico y trazos solo para los pares usados.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796883000000-TrasladosYGenerador.ts` (nuevo)
+- `apps/api/src/modules/traslados/**` (nuevo)
+- `apps/api/src/cli/traslados.command.ts` (nuevo) y `apps/api/package.json` (script)
+- `apps/api/src/config/env.schema.ts`, `apps/api/src/config/configuration.ts`, `apps/api/.env.example`
+- `apps/api/test/traslados.e2e-spec.ts` (nuevo)
+- `apps/api/test/anfitriones.e2e-spec.ts`, `apps/api/test/db-esquema-f1.e2e-spec.ts` (solo reversibilidad)
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+## Verificación
+- `typecheck`, `lint`, `lint:arch`, `build`: verdes.
+- `pnpm --filter api test`: **37 suites / 355 pruebas** + núcleo **3 suites / 19 pruebas** (antes 32/326 + 3/19).
+- `db-base` y `db-esquema-f1`: `up → down → up` limpio con la migración nueva incluida.
+- Evidencia con Valhalla 3.9.3 real en `trekko_test` (10 POIs reales temporales de `docs/datos/piloto/pois.csv`): 90/90 pares por perfil (270/270, 100 %) tras el complemento con `/route` para 15 celdas de bicicleta que la matriz devolvió nulas. Reejecutar no escribió nada. Trazos: 2 pares usados de una ruta temporal, `LineString` 4326 de 639 y 1598 puntos (22.04 km y 117.21 km), 0 pendientes; segunda corrida 0/0. Los datos temporales de `trekko_test` se eliminaron al terminar.
+- `trekko_dev` migrada forward con respaldo `%TEMP%\trekko_dev_pre_ola3.dump`: 270 traslados vigentes (90 por perfil, 0 obsoletos, 0 sin distancia). Usuarios 8, POIs 10, fichas 10, rutas 2 y media 29 intactos. Sin `seed:dev`/`seed:demo`.
+
+## Estado de las bases
+- `trekko_dev`: migración `TrasladosYGenerador1796883000000` aplicada (solo forward) y matriz completa para sus 10 POIs. No se revirtió nada.
+- `trekko_test`: esquema actualizado; sin datos de evidencia (se borraron POIs, ruta, usuario, destino, municipio y categoría temporales).
+
+## Pendientes
+- B3: registrar `TrasladosModule` en `AppModule` (fuera del alcance de B2) y leer `traslado` desde el generador.
+- Programar el worker (job/CLI) en el entorno que corresponda; hoy solo existe la CLI.
+- Recalcular la matriz cuando cambie `VALHALLA_VERSION_RED` (el upsert lo hace al ejecutar la CLI).
+- Los trazos de las rutas de `trekko_dev` no se calcularon en este bloque (solo la matriz); el generador de B3 puede lanzar `--polylines`.

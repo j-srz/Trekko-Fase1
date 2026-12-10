@@ -528,31 +528,31 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 | QA-H2-RV-01 | Ejecutar la revalidaci√≥n en `step/SEC-01` y documentar la desviaci√≥n, sin cambiar de rama ni alterar los cambios locales. | Aprobado por el humano despu√©s de que Git rechazara el cambio a `step/QA-01` para proteger modificaciones preexistentes. El intento de cambio fue abortado sin alterar el worktree. |
 | QA-H2-RV-02 | Conservar el reporte inicial y crear un reporte separado de seguimiento. | El reporte inicial registra el estado anterior a SEC-01; no se reescriben los hallazgos hist√≥ricos. H2 sigue NO APROBADO por criterios operativos y manuales pendientes. |
 
-## OLA-1 ó Verdad y contacto (2026-12-09)
+## OLA-1 ‚Äî Verdad y contacto (2026-12-09)
 
-| ID | DecisiÛn | Motivo / estado |
+| ID | Decisi√≥n | Motivo / estado |
 |---|---|---|
-| OLA1-01 | Los 10 POIs del piloto se conservan con `es_ejemplo = false`; solo `seed:demo` marca `true`. | La guÌa suponÌa una base vacÌa, pero el humano cargÛ un piloto real con fuente documentada (`docs/datos/piloto/pois.csv`). Marcarlo como ejemplo habrÌa mentido en la direcciÛn opuesta. |
-| OLA1-02 | `poi.destino_id` es `NOT NULL`; un trigger completa el destino desde `municipio` y crea el destino si el municipio es nuevo (pruebas/CLI). | Evita tocar todos los inserts histÛricos de pruebas y garantiza que ning˙n POI quede sin destino. |
-| OLA1-03 | `calificacion_promedio` deja de ser `NOT NULL DEFAULT 0`; el `down` no restaura promedios inventados. | El reset de reputaciÛn es intencional: sin reseÒas no hay promedio. |
-| OLA1-04 | El contacto se resuelve `columnas de poi ? poi.contacto (JSON) ? negocio.contacto`; `PoiDetalle.contactoOrigen` indica `"lugar"` o `"negocio"`. | La ficha debe decir de dÛnde viene el n˙mero; el JSON se conserva una versiÛn por compatibilidad. |
-| OLA1-05 | El esquema mÛvil v3 agrega `contacto_origen` adem·s de `es_ejemplo` y `destino_id`. | Sin esa columna la app no puede indicar el origen del contacto offline. |
-| OLA1-06 | `seed:dev` = perfiles + cat·logos; `seed:demo` = cat·logo sintÈtico con `es_ejemplo = true`; `seed:perfiles` y `seed:catalogos` son independientes. | Cumple la separaciÛn pedida y evita repoblar datos sintÈticos sin querer. |
-| OLA1-07 | Los datos de demostraciÛn ya no generan reseÒas ni fotos de Picsum; las fotos quedan vacÌas. | Evita reputaciÛn inventada y URLs de terceros; la UI muestra ìSin fotos a˙nî. |
-| OLA1-08 | El importador acepta `municipio_clave`, `destino_slug` o `clave_inegi` en la tercera columna. | Permite capturar con el cat·logo nuevo sin romper los CSV existentes. |
-| OLA1-09 | El admin expone `esEjemplo`/`destinoId` y filtra por ambos; la tabla muestra ìEjemploî o ìRealî. | Hace visible la honestidad del dato en el panel interno. |
+| OLA1-01 | Los 10 POIs del piloto se conservan con `es_ejemplo = false`; solo `seed:demo` marca `true`. | La gu√≠a supon√≠a una base vac√≠a, pero el humano carg√≥ un piloto real con fuente documentada (`docs/datos/piloto/pois.csv`). Marcarlo como ejemplo habr√≠a mentido en la direcci√≥n opuesta. |
+| OLA1-02 | `poi.destino_id` es `NOT NULL`; un trigger completa el destino desde `municipio` y crea el destino si el municipio es nuevo (pruebas/CLI). | Evita tocar todos los inserts hist√≥ricos de pruebas y garantiza que ning√∫n POI quede sin destino. |
+| OLA1-03 | `calificacion_promedio` deja de ser `NOT NULL DEFAULT 0`; el `down` no restaura promedios inventados. | El reset de reputaci√≥n es intencional: sin rese√±as no hay promedio. |
+| OLA1-04 | El contacto se resuelve `columnas de poi ? poi.contacto (JSON) ? negocio.contacto`; `PoiDetalle.contactoOrigen` indica `"lugar"` o `"negocio"`. | La ficha debe decir de d√≥nde viene el n√∫mero; el JSON se conserva una versi√≥n por compatibilidad. |
+| OLA1-05 | El esquema m√≥vil v3 agrega `contacto_origen` adem√°s de `es_ejemplo` y `destino_id`. | Sin esa columna la app no puede indicar el origen del contacto offline. |
+| OLA1-06 | `seed:dev` = perfiles + cat√°logos; `seed:demo` = cat√°logo sint√©tico con `es_ejemplo = true`; `seed:perfiles` y `seed:catalogos` son independientes. | Cumple la separaci√≥n pedida y evita repoblar datos sint√©ticos sin querer. |
+| OLA1-07 | Los datos de demostraci√≥n ya no generan rese√±as ni fotos de Picsum; las fotos quedan vac√≠as. | Evita reputaci√≥n inventada y URLs de terceros; la UI muestra ‚ÄúSin fotos a√∫n‚Äù. |
+| OLA1-08 | El importador acepta `municipio_clave`, `destino_slug` o `clave_inegi` en la tercera columna. | Permite capturar con el cat√°logo nuevo sin romper los CSV existentes. |
+| OLA1-09 | El admin expone `esEjemplo`/`destinoId` y filtra por ambos; la tabla muestra ‚ÄúEjemplo‚Äù o ‚ÄúReal‚Äù. | Hace visible la honestidad del dato en el panel interno. |
 
 ## OLA-2-B1 - Prestador y contacto heredado (2026-12-09)
 
-| ID | DecisiÛn | Motivo / estado |
+| ID | Decisi√≥n | Motivo / estado |
 |---|---|---|
-| OLA2B1-01 | `prestador` es una entidad propia que puede existir sin `negocio`; `negocio.prestador_id` es nullable con `ON DELETE SET NULL`. | Separa persona/empresa (guÌa, tour) del establecimiento y evita borrar negocios al eliminar un prestador. |
-| OLA2B1-02 | `prestador.usuario_id` es nullable y usa `ON DELETE SET NULL`; al vincular una cuenta se le otorga `anfitrion` si falta. | En Fase 1 no existe un rol `prestador` en `rol_usuario`; se reutiliza el rol de anfitriÛn ya previsto para el portal, igual que en A-01. |
-| OLA2B1-03 | La precedencia de contacto es por **nivel**: `ficha -> negocio -> prestador`. El primer nivel con al menos un dato usable aporta el bloque completo; no se mezclan campos entre niveles. | Conserva el comportamiento y el valor ˙nico `contactoOrigen` de OLA-1-04. El tramo `ficha` queda como punto de extensiÛn documentado hasta B2; en B1 solo opera `negocio -> poi`. |
-| OLA2B1-04 | La resoluciÛn de contacto se expone como funciÛn pura `resolverContactoHeredado` en `anfitriones` (services/contacto-heredado.ts) y se exporta por `modules/anfitriones/index.ts`. | Permite probar la precedencia sin tocar la forma actual de la API de cat·logo; B2/B5 pueden reutilizarla o moverla a un mÛdulo com˙n si aparece un ciclo. |
+| OLA2B1-01 | `prestador` es una entidad propia que puede existir sin `negocio`; `negocio.prestador_id` es nullable con `ON DELETE SET NULL`. | Separa persona/empresa (gu√≠a, tour) del establecimiento y evita borrar negocios al eliminar un prestador. |
+| OLA2B1-02 | `prestador.usuario_id` es nullable y usa `ON DELETE SET NULL`; al vincular una cuenta se le otorga `anfitrion` si falta. | En Fase 1 no existe un rol `prestador` en `rol_usuario`; se reutiliza el rol de anfitri√≥n ya previsto para el portal, igual que en A-01. |
+| OLA2B1-03 | La precedencia de contacto es por **nivel**: `ficha -> negocio -> prestador`. El primer nivel con al menos un dato usable aporta el bloque completo; no se mezclan campos entre niveles. | Conserva el comportamiento y el valor √∫nico `contactoOrigen` de OLA-1-04. El tramo `ficha` queda como punto de extensi√≥n documentado hasta B2; en B1 solo opera `negocio -> poi`. |
+| OLA2B1-04 | La resoluci√≥n de contacto se expone como funci√≥n pura `resolverContactoHeredado` en `anfitriones` (services/contacto-heredado.ts) y se exporta por `modules/anfitriones/index.ts`. | Permite probar la precedencia sin tocar la forma actual de la API de cat√°logo; B2/B5 pueden reutilizarla o moverla a un m√≥dulo com√∫n si aparece un ciclo. |
 | OLA2B1-05 | B1 no agrega endpoints ni campos de contrato: `POST /prestadores`, `GET/PATCH /prestadores/mio` y `GET /prestadores/:id` quedan para B5. `NegocioRepository` acepta `prestadorId` internamente, pero los DTO de A-01/E-21 no cambian. | Evita inventar rutas fuera del bloque y mantiene compatibles los contratos existentes. |
-| OLA2B1-06 | `negocio.prestador_id` se rellena con `NULL` de forma explÌcita en el `up`; ning˙n negocio existente se asigna autom·ticamente a un prestador. | Hace reproducible el estado de la base sin depender de que estÈ vacÌa. |
-| OLA2B1-07 | `prestador.actualizado_en` usa el trigger propio `set_prestador_actualizado_en` en lugar de `set_updated_at()`. | La funciÛn de la migraciÛn Base escribe `NEW.updated_at`, pero la columna del modelo v2 se llama `actualizado_en`. |
+| OLA2B1-06 | `negocio.prestador_id` se rellena con `NULL` de forma expl√≠cita en el `up`; ning√∫n negocio existente se asigna autom√°ticamente a un prestador. | Hace reproducible el estado de la base sin depender de que est√© vac√≠a. |
+| OLA2B1-07 | `prestador.actualizado_en` usa el trigger propio `set_prestador_actualizado_en` en lugar de `set_updated_at()`. | La funci√≥n de la migraci√≥n Base escribe `NEW.updated_at`, pero la columna del modelo v2 se llama `actualizado_en`. |
 
 ## OLA-2-B2 ‚Äî `ficha` y `lugar` (2026-12-09)
 
@@ -691,3 +691,21 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 **Pendiente derivado (B2):** el worker debe tomar la URL de Valhalla de
 configuraci√≥n (`VALHALLA_URL` o equivalente): `http://127.0.0.1:8002` en
 desarrollo y `http://valhalla:8002` en producci√≥n/red interna.
+
+## OLA-3-B2 ‚Äî Base, worker de traslados y configuraci√≥n del generador (2026-12-10)
+
+| ID | Decisi√≥n | Motivo |
+|---|---|---|
+| OLA3B2-01 | `traslado.origen_id`/`destino_id` referencian **`poi(ficha_id)`** (UNIQUE `uq_poi_ficha`), no `poi.id` ni `ficha.id` directo, con `ON DELETE CASCADE`. PK `(origen_id, destino_id, perfil)`, `CHECK origen <> destino` y `CHECK perfil IN ('auto','caminando','bicicleta')`. | Es la columna que dej√≥ la migraci√≥n aditiva de Ola 2 (decisi√≥n del traspaso). La FK a `poi` mantiene la cascada cuando se borra el lugar y no depende del rename destructivo de Ola 4. |
+| OLA3B2-02 | `distancia_m`/`duracion_s` quedan **nullable** hasta que la matriz las llena; ‚Äúvigente‚Äù significa `obsoleto=false` y la cobertura cuenta adem√°s `distancia_m IS NOT NULL`. | Permite que exista una fila de trazo sin medici√≥n (no ocurre hoy) sin inventar ceros que falsear√≠an el costo. La vista de faltantes solo excluye `obsoleto=true`, como pide la gu√≠a. |
+| OLA3B2-03 | La matriz se pide en bloques de hasta **50 pares** agrupados en <=50 or√≠genes √ó <=50 destinos (2500 celdas), respetando `max_matrix_location_pairs`. | Es la cota documentada por B1; el agrupamiento es determinista para que el worker reanude por el mismo orden de la vista. |
+| OLA3B2-04 | `VALHALLA_URL` (default `http://127.0.0.1:8002`) y `VALHALLA_VERSION_RED` (default `osm-2026-12-10`) viven en `env.schema`/`configuration`; el cliente usa timeout de 30 s. | Cierra el pendiente de B1 (URL por configuraci√≥n: loopback en dev, `http://valhalla:8002` en prod) sin hardcodear el alias. |
+| OLA3B2-05 | Si Valhalla devuelve una celda nula en la matriz, el worker reintenta **origen por origen** y, si sigue faltando, completa el par con `/route` (solo distancia/duraci√≥n; no guarda trazo). | Se observ√≥ que `sources_to_targets` devuelve `time/distance = null` para algunos pares de bicicleta seg√∫n el conjunto de la petici√≥n, aunque `/route` s√≠ los resuelve. No se inventan valores: se completa con el motor. |
+| OLA3B2-06 | El upsert de matriz es `INSERT ... ON CONFLICT DO UPDATE` y solo reescribe filas **obsoletas** o con **otra `version_red`**; `RETURNING (xmax = 0)` distingue insertados de actualizados. | Idempotencia y reanudaci√≥n: reejecutar no duplica ni recalcula lo vigente; cambiar el extracto invalida por versi√≥n. |
+| OLA3B2-07 | El worker de trazos solo cubre pares **consecutivos** de `ruta_poi` e `itinerario_parada` (por perfil, `auto` por defecto) que ya tienen traslado vigente y `polyline IS NULL`. | Calcular los ~269 100 pares con 300 POIs no es viable; la gu√≠a limita los trazos a los usados. |
+| OLA3B2-08 | `traslado_costo` y `traslado_estimado_min` leen `config_generador` y usan par√°metros con prefijo `p_` (`p_distancia_m`, `p_perfil`, `p_origen_id`, `p_destino_id`). | `poi.destino_id` existe: un par√°metro sin prefijo har√≠a ambiguo el rengl√≥n en PL/pgSQL. El respaldo usa `COALESCE(punto_ruteo, ubicacion)` y es solo una estimaci√≥n. |
+| OLA3B2-09 | El trigger `poi_geo_cambio` es `AFTER UPDATE OF ubicacion, punto_ruteo` con guarda `IS DISTINCT FROM` antes de marcar `obsoleto=true`. | `UPDATE OF` dispara aunque el valor no cambie; la guarda evita invalidar la matriz por reescrituras del mismo punto. |
+| OLA3B2-10 | La CLI `cli:traslados` construye `DataSource` y servicios a mano (sin Nest), igual que `cli:import-pois`, y sale con c√≥digo 1 si hay errores. Contra `trekko_test` se invoca con `NODE_ENV=test`. | `tsx`/esbuild no emite metadata de decoradores (B0105-11). El c√≥digo de salida permite usar la CLI en CI/job. |
+| OLA3B2-11 | `TrasladosModule` existe y exporta `TrasladosService`, pero **no** se registra en `AppModule` en este bloque. | `app.module.ts` no pertenece a los archivos permitidos de B2; B3 lo importa al integrar el generador. |
+| OLA3B2-12 | Las pruebas aisladas de `down` de `FichaYLugar` y `PrestadorContacto` revierten y reaplican la migraci√≥n de Ola 3 alrededor del `down`. | `traslado` referencia `poi(ficha_id)`, que el `down` de B2 retira; se extiende el patr√≥n ya usado para B3/B4 sin cambiar aserciones. |
+| OLA3B2-13 | `trekko_dev` se migr√≥ **forward** con respaldo previo en `%TEMP%\trekko_dev_pre_ola3.dump`; la evidencia con Valhalla real se hizo en `trekko_test` con 10 POIs reales temporales de `docs/datos/piloto/pois.csv`, eliminados despu√©s. | Cumple ‚Äúnunca `down` en dev‚Äù y deja la evidencia sin datos sint√©ticos permanentes ni `seed:dev`. |
