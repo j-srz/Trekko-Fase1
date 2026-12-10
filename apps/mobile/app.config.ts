@@ -43,6 +43,9 @@ const PLUGINS_HTTP: NonNullable<ExpoConfig['plugins']> = PERMITIR_HTTP
         {
           android: {
             usesCleartextTraffic: true,
+            // El APK de prueba no debe romperse por R8/WorkManager.
+            enableMinifyInReleaseBuilds: false,
+            enableShrinkResourcesInReleaseBuilds: false,
           },
         },
       ],
