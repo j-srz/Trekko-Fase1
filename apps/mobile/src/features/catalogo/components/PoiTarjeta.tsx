@@ -70,6 +70,11 @@ function PoiTarjetaBase({ poi, ahora, onPress, testID }: Props) {
           <Text allowFontScaling numberOfLines={2} style={estilos.nombre}>
             {poi.nombre}
           </Text>
+          {poi.esEjemplo ? (
+            <Text allowFontScaling style={estilos.ejemplo}>
+              {t('catalogo.datosEjemplo')}
+            </Text>
+          ) : null}
           <Text allowFontScaling style={estilos.dato}>
             {formatearCosto(poi.costoPromedio)}
           </Text>
@@ -139,6 +144,11 @@ const estilos = StyleSheet.create({
     fontWeight: '700',
     color: colores.textoPrimario,
     flexShrink: 1,
+  },
+  ejemplo: {
+    ...tipografia.pie,
+    fontWeight: '700',
+    color: colores.terracotaTexto,
   },
   dato: {
     ...tipografia.pie,

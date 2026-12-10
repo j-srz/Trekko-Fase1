@@ -183,6 +183,8 @@ export function crearDelta(parcial: Partial<PoiDelta> = {}): PoiDelta {
     nombre: parcial.nombre ?? `POI ${contadorDelta}`,
     categoria: parcial.categoria ?? { id: 1, slug: 'comida', nombre: 'Comida' },
     municipioId: parcial.municipioId ?? 1,
+    destinoId: parcial.destinoId ?? 1,
+    esEjemplo: parcial.esEjemplo ?? false,
     ubicacion: parcial.ubicacion ?? { lat: 21.88, lng: -102.29 },
     costoPromedio: parcial.costoPromedio ?? 100,
     destacado: parcial.destacado ?? false,

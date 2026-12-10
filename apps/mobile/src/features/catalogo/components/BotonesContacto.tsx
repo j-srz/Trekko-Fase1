@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ContactoPoi, EnlacesPoi } from '@trekko/contracts';
+import type { ContactoPoi, EnlacesPoi, OrigenContactoPoi } from '@trekko/contracts';
 
 import { useAnuncioAccesible } from '@/core/a11y/use-anuncio';
 import { t } from '@/core/i18n/es';
@@ -14,13 +14,14 @@ import { REGION_VIVA, TESTID, VARIANTE } from '../types';
 type Props = {
   enlaces?: EnlacesPoi | null;
   contacto?: ContactoPoi | null;
+  origen?: OrigenContactoPoi | null;
 };
 
 /**
  * Botones de contacto directo (FRONT-04 tarea 5). Se ocultan si falta el dato y
  * avisan con texto si el dispositivo no puede abrir el enlace (nunca solo color).
  */
-export function BotonesContacto({ enlaces, contacto }: Props) {
+export function BotonesContacto({ enlaces, contacto, origen }: Props) {
   const [error, setError] = useState<string | null>(null);
   const finales = enlacesDeContacto(enlaces, contacto);
 
@@ -37,6 +38,13 @@ export function BotonesContacto({ enlaces, contacto }: Props) {
 
   return (
     <View style={estilos.contenedor}>
+      {origen !== null && origen !== undefined ? (
+        <Text allowFontScaling style={estilos.origen}>
+          {origen === 'negocio'
+            ? t('catalogo.contacto.origenNegocio')
+            : t('catalogo.contacto.origenLugar')}
+        </Text>
+      ) : null}
       <View style={estilos.fila}>
         {finales.whatsapp !== undefined ? (
           <Boton
@@ -72,6 +80,10 @@ export function BotonesContacto({ enlaces, contacto }: Props) {
 const estilos = StyleSheet.create({
   contenedor: {
     gap: espacio.sm,
+  },
+  origen: {
+    ...tipografia.pie,
+    color: colores.textoSecundario,
   },
   fila: {
     flexDirection: 'row',

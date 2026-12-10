@@ -17,6 +17,10 @@ export class Poi extends Model {
   @text('categoria_slug') categoriaSlug!: string;
   @text('categoria_nombre') categoriaNombre!: string;
   @field('municipio_id') municipioId!: number;
+  /** OLA-1: true = dato de demostración. */
+  @field('es_ejemplo') esEjemplo!: boolean | null;
+  /** OLA-1: destino turístico al que pertenece. */
+  @field('destino_id') destinoId!: number | null;
   @field('ubicacion_lat') ubicacionLat!: number;
   @field('ubicacion_lng') ubicacionLng!: number;
   @field('costo_promedio') costoPromedio!: number;
@@ -30,6 +34,7 @@ export class Poi extends Model {
   @text('direccion') direccion!: string | null;
   @json('horario_json', identidadJson) horarioJson!: Horario | null;
   @json('contacto_json', identidadJson) contactoJson!: ContactoPoi | null;
+  @text('contacto_origen') contactoOrigen!: 'lugar' | 'negocio' | null;
   @json('fotos_json', identidadJson) fotosJson!: string[] | null;
   @field('duracion_visita_min') duracionVisitaMin!: number | null;
   @field('punto_seguro') puntoSeguro!: boolean | null;

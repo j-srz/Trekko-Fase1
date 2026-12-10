@@ -31,6 +31,8 @@ const COLUMNAS_TARJETA = [
   'municipio_id',
   'costo_promedio',
   'destacado',
+  'es_ejemplo',
+  'destino_id',
   'puntuacion_visible',
   'num_resenas',
   'fotos_json',
@@ -181,6 +183,8 @@ export class PoiLocalRepo {
     p.categoriaSlug = detalle.categoria.slug;
     p.categoriaNombre = detalle.categoria.nombre;
     p.municipioId = detalle.municipioId;
+    p.esEjemplo = detalle.esEjemplo;
+    p.destinoId = detalle.destinoId;
     p.ubicacionLat = detalle.ubicacion.lat;
     p.ubicacionLng = detalle.ubicacion.lng;
     p.costoPromedio = detalle.costoPromedio;
@@ -192,6 +196,7 @@ export class PoiLocalRepo {
     p.direccion = detalle.direccion;
     p.horarioJson = detalle.horario;
     p.contactoJson = detalle.contacto;
+    p.contactoOrigen = detalle.contactoOrigen;
     p.fotosJson = detalle.fotos;
     p.duracionVisitaMin = detalle.duracionVisitaMin;
     p.puntoSeguro = detalle.puntoSeguro;
@@ -216,6 +221,8 @@ export class PoiLocalRepo {
     p.categoriaSlug = resumen.categoria.slug;
     p.categoriaNombre = resumen.categoria.nombre;
     p.municipioId = resumen.municipioId;
+    p.esEjemplo = resumen.esEjemplo;
+    p.destinoId = resumen.destinoId;
     p.ubicacionLat = resumen.ubicacion.lat;
     p.ubicacionLng = resumen.ubicacion.lng;
     p.costoPromedio = resumen.costoPromedio;

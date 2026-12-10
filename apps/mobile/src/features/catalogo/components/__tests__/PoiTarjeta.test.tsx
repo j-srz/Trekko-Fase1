@@ -52,6 +52,13 @@ describe('PoiTarjeta (FRONT-04 tarea 6)', () => {
     expect(screen.getByText('4.5')).toBeOnTheScreen();
   });
 
+  it('marca los datos de ejemplo (OLA-1)', async () => {
+    const ejemplo = crearPoiVista({ ...FONDA, esEjemplo: true });
+    await render(<PoiTarjeta ahora={AHORA} onPress={jest.fn()} poi={ejemplo} />);
+
+    expect(screen.getByText(cadenas.catalogo.datosEjemplo)).toBeOnTheScreen();
+  });
+
   it('anuncia "Horario no disponible" cuando aún no hay horario cacheado', async () => {
     const sinHorario = crearPoiVista({ nombre: 'Kiosco', categoria: { id: 2, slug: 'otro', nombre: 'Otro' } });
     await render(<PoiTarjeta ahora={AHORA} onPress={jest.fn()} poi={sinHorario} />);

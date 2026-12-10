@@ -5,7 +5,7 @@
  * modelo de WatermelonDB y de la respuesta del API. Las constantes existen para
  * no escribir cadenas literales en JSX (`react/jsx-no-literals`, F0101-11).
  */
-import type { ContactoPoi, EnlacesPoi, Horario, NegocioRef } from '@trekko/contracts';
+import type { ContactoPoi, EnlacesPoi, Horario, NegocioRef, OrigenContactoPoi } from '@trekko/contracts';
 
 import { cadenas } from '@/core/i18n/es';
 import type { TipoBanner, VarianteBoton } from '@/shared/ui';
@@ -16,9 +16,11 @@ export interface PoiVista {
   nombre: string;
   categoria: { id: number; slug: string; nombre: string };
   municipioId: number;
+  destinoId: number | null;
   ubicacion: { lat: number; lng: number };
   costoPromedio: number;
   destacado: boolean;
+  esEjemplo: boolean;
   puntuacionVisible: number | null;
   numResenas: number;
   enlaces: EnlacesPoi;
@@ -26,6 +28,7 @@ export interface PoiVista {
   direccion: string | null;
   horario: Horario | null;
   contacto: ContactoPoi | null;
+  contactoOrigen: OrigenContactoPoi | null;
   fotos: string[];
   duracionVisitaMin: number | null;
   puntoSeguro: boolean | null;
@@ -128,6 +131,7 @@ export const ICONOS = {
   cerrado: 'close-circle-outline',
   desconocido: 'help-circle-outline',
   destacado: 'star',
+  ejemplo: 'information-circle-outline',
   estrella: 'star-outline',
   comoLlegar: 'navigate-outline',
   whatsapp: 'logo-whatsapp',

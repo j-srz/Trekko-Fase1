@@ -22,6 +22,8 @@ function resumen(id: string, lat = AGUASCALIENTES.lat, lng = AGUASCALIENTES.lng)
     nombre: `Lugar ${id}`,
     categoria: { id: 1, slug: 'restaurante', nombre: 'Restaurantes' },
     municipioId: 1,
+    destinoId: 1,
+    esEjemplo: false,
     ubicacion: { lat, lng },
     costoPromedio: 100,
     abiertoAhora: true,

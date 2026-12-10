@@ -34,5 +34,19 @@ export const migraciones = schemaMigrations({
         }),
       ],
     },
+    {
+      // OLA-1: honestidad del dato, destino y origen del contacto.
+      toVersion: 3,
+      steps: [
+        addColumns({
+          table: 'pois',
+          columns: [
+            { name: 'es_ejemplo', type: 'boolean', isOptional: true },
+            { name: 'destino_id', type: 'number', isOptional: true },
+            { name: 'contacto_origen', type: 'string', isOptional: true },
+          ],
+        }),
+      ],
+    },
   ],
 });
