@@ -68,7 +68,7 @@ El **Mapa** ya no es pestaña: se abre desde Inicio y Directorio como ruta profu
 | Inicio | Rutas destacadas, buscador, accesos | ✅ |
 | Directorio | Filas, filtros y carga incremental | ✅ |
 | Mapa | Pines, clustering, filtros, hoja de POI | 🟡 Sin clave Android no pinta teselas |
-| Ficha de POI | Fotos, horario, costo, contacto, “Cómo llegar” | 🟡 Sin contacto real |
+| Ficha de POI | Fotos, horario, costo, contacto, “Cómo llegar” | ✅ Contacto con origen y badge de datos de ejemplo; sin reseñas inventadas |
 | Itinerario | Generador y listado | ✅ |
 | Detalle de itinerario | Paradas, tiempos, costos, mapa | ✅ |
 | Editar itinerario | Ajustes manuales | ✅ |
@@ -122,6 +122,9 @@ El **Mapa** ya no es pestaña: se abre desde Inicio y Directorio como ruta profu
 - `meta_sync.ultima_sincronizacion` alimenta el banner offline.
 - Los filtros son locales; no golpean el API.
 - El detalle de POI se cachea al abrirlo; offline funciona para lo ya abierto.
+- El esquema local v3 guarda `es_ejemplo`, `destino_id` y `contacto_origen`.
+- La tarjeta y la ficha muestran «Datos de ejemplo» cuando `esEjemplo = true`.
+- La ficha indica si el contacto viene del lugar o del negocio; sin contacto no se muestran botones.
 
 ---
 

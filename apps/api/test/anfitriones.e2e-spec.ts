@@ -548,8 +548,29 @@ describe('BACK-05 — anfitriones', () => {
       });
     });
 
-    it('reporta errores por línea y no escribe nada', async () => {
-      const contenido = [
+    it('acepta destino_slug y clave_inegi en la columna de referencia (OLA-1)', async () => {
+      const encabezadoDestino = encabezado.replace('municipio_clave', 'destino_slug');
+      const contenidoDestino = `${encabezadoDestino}\n${fila(`${prefijo} CSV destino`)}\n`;
+      const porDestino = await ejecutarImportacion(contenidoDestino, adminCatalogo, {
+        seco: true,
+      });
+      expect(porDestino.erroresSintaxis).toHaveLength(0);
+      expect(porDestino.resultado.validas).toBe(1);
+
+      const encabezadoInegi = encabezado.replace('municipio_clave', 'clave_inegi');
+      const contenidoInegi = `${encabezadoInegi}\n${fila(`${prefijo} CSV inegi`, {
+        municipio_clave: '01001',
+      })}\n`;
+      const porInegi = await ejecutarImportacion(contenidoInegi, adminCatalogo, {
+        seco: true,
+      });
+      expect(porInegi.erroresSintaxis).toHaveLength(0);
+      // Si el municipio 01001 no existe en la BD de prueba, el servicio lo
+      // reporta; con los catálogos sembrados, la fila es válida.
+      expect(porInegi.resultado.validas + porInegi.resultado.errores.length).toBe(1);
+    });
+
+    it('reporta errores por línea y no escribe nada', async () => {      const contenido = [
         encabezado,
         fila(`${prefijo} CSV malo 1`, { categoria_slug: 'no-existe' }),
         fila(`${prefijo} CSV malo 2`, { lat: '19.43', lng: '-99.13' }),

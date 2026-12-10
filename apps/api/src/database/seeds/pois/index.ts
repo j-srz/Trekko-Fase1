@@ -36,7 +36,7 @@ export async function sembrarPois(
           nombre, descripcion, categoria_id, municipio_id, ubicacion, direccion,
           costo_promedio, duracion_visita_min, horario, contacto, fotos,
           destacado, punto_seguro, calificacion_promedio, num_resenas,
-          puntuacion_visible, verificado_en_campo, activo
+          puntuacion_visible, verificado_en_campo, activo, es_ejemplo
         )
         SELECT
           $1::varchar(150), $2, c.id, m.id,
@@ -44,7 +44,7 @@ export async function sembrarPois(
           $5, $6::numeric, $7::smallint,
           $8::jsonb, $9::jsonb, $10::text[],
           $11, $12, $13::numeric, $14::integer, $15::numeric,
-          $16, true
+          $16, true, true
         FROM categoria c, municipio m
         WHERE c.slug = $17
           AND m.clave = $18
@@ -128,14 +128,7 @@ async function limpiarLegadoDemo(manager: EntityManager): Promise<void> {
     SET nombre = btrim(regexp_replace(p.nombre, '^\\[DEMO\\]\\s*', '')),
         descripcion = 'Lugar de interés local en ' || m.nombre || '.',
         contacto = '{}'::jsonb,
-        fotos = CASE
-          WHEN cardinality(p.fotos) = 0
-            THEN ARRAY[
-              'https://picsum.photos/seed/trekko-' || p.id::text || '/800/600',
-              'https://picsum.photos/seed/trekko-' || p.id::text || '-b/800/600'
-            ]
-          ELSE p.fotos
-        END
+        es_ejemplo = true
     FROM municipio m
     WHERE p.municipio_id = m.id
       AND p.nombre LIKE '[DEMO]%'

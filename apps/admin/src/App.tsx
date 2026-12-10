@@ -11,7 +11,7 @@ import {
 } from './api';
 
 type Seccion = 'resumen' | 'cuentas' | 'lugares' | 'itinerarios';
-type Filtros = { q: string; estado?: string; activo?: string };
+type Filtros = { q: string; estado?: string; activo?: string; esEjemplo?: string; destinoId?: string };
 
 const POR_PAGINA = 8;
 const SECCIONES: { id: Seccion; etiqueta: string; icono: string }[] = [
@@ -141,6 +141,9 @@ function App() {
     const filtroActivo = filtros.activo === '' || filtros.activo === undefined
       ? undefined
       : filtros.activo;
+    const filtroEjemplo = filtros.esEjemplo === '' || filtros.esEjemplo === undefined
+      ? undefined
+      : filtros.esEjemplo;
     const base = { q: filtros.q, page: pagina, limit: POR_PAGINA };
     try {
       if (seccion === 'cuentas') {
@@ -151,7 +154,7 @@ function App() {
         if (solicitud === listaSolicitud.current) setCuentas(resultado);
       } else if (seccion === 'lugares') {
         const resultado = await cliente.solicitar<Pagina<PoiAdmin>>(
-          `/admin/pois${parametros({ ...base, activo: filtroActivo })}`,
+          `/admin/pois${parametros({ ...base, activo: filtroActivo, esEjemplo: filtroEjemplo, destinoId: filtros.destinoId })}`,
           { signal: controlador.signal },
         );
         if (solicitud === listaSolicitud.current) setLugares(resultado);
@@ -324,19 +327,21 @@ function App() {
                   <div className="search-wrap"><span aria-hidden="true">⌕</span><input aria-label="Buscar" placeholder={seccion === 'itinerarios' ? 'La búsqueda no está disponible' : seccion === 'cuentas' ? 'Buscar por nombre o correo' : 'Buscar por lugar, categoría o municipio'} value={busqueda} disabled={seccion === 'itinerarios'} onChange={(event) => setBusqueda(event.target.value)} /></div>
                   {seccion === 'cuentas' && <select aria-label="Filtrar por estado" value={filtros.estado ?? ''} onChange={(event) => { setPagina(1); setFiltros({ ...filtros, estado: event.target.value || undefined }); }}><option value="">Todos los estados</option><option value="activa">Activas</option><option value="suspendida">Suspendidas</option><option value="bloqueada">Bloqueadas</option></select>}
                   {seccion === 'lugares' && <select aria-label="Filtrar por visibilidad" value={filtros.activo ?? ''} onChange={(event) => { setPagina(1); setFiltros({ ...filtros, activo: event.target.value || undefined }); }}><option value="">Todos los lugares</option><option value="true">Visibles</option><option value="false">Ocultos</option></select>}
+                  {seccion === 'lugares' && <select aria-label="Filtrar por origen del dato" value={filtros.esEjemplo ?? ''} onChange={(event) => { setPagina(1); setFiltros({ ...filtros, esEjemplo: event.target.value || undefined }); }}><option value="">Datos reales y de ejemplo</option><option value="false">Datos reales</option><option value="true">Datos de ejemplo</option></select>}
+                  {seccion === 'lugares' && <input aria-label="Filtrar por destino" inputMode="numeric" placeholder="Destino (ID)" value={filtros.destinoId ?? ''} onChange={(event) => { const valor = event.target.value.replace(/\D/g, ''); setPagina(1); setFiltros({ ...filtros, destinoId: valor || undefined }); }} />}
                   <button className="button subtle refresh-list" onClick={() => void cargarLista()}><span aria-hidden="true">⟳</span> Actualizar lista</button>
                 </div>
                 {errorLista && <div className="notice error table-error" role="alert">{errorLista}<button className="text-button" onClick={() => void cargarLista()}>Reintentar</button></div>}
                 <div className="table-scroll">
                   <table>
-                    <thead><tr>{seccion === 'cuentas' ? <><th>CUENTA</th><th>ROL</th><th>ESTADO</th><th>REGISTRO</th></> : seccion === 'lugares' ? <><th>LUGAR</th><th>CATEGORÍA</th><th>COSTO PROMEDIO</th><th>VISIBILIDAD</th><th>ACCIÓN</th></> : <><th>ITINERARIO</th><th>PROPIETARIO</th><th>DESTINO</th><th>FECHA DEL VIAJE</th><th>COSTO</th></>}</tr></thead>
+                    <thead><tr>{seccion === 'cuentas' ? <><th>CUENTA</th><th>ROL</th><th>ESTADO</th><th>REGISTRO</th></> : seccion === 'lugares' ? <><th>LUGAR</th><th>CATEGORÍA</th><th>COSTO PROMEDIO</th><th>DATOS</th><th>VISIBILIDAD</th><th>ACCIÓN</th></> : <><th>ITINERARIO</th><th>PROPIETARIO</th><th>DESTINO</th><th>FECHA DEL VIAJE</th><th>COSTO</th></>}</tr></thead>
                     <tbody>
-                      {cargandoLista && !paginaVisible ? <tr><td className="loading-cell" colSpan={5}>Cargando datos…</td></tr> : null}
+                      {cargandoLista && !paginaVisible ? <tr><td className="loading-cell" colSpan={6}>Cargando datos…</td></tr> : null}
                       {cuentaActivo?.data.map((cuenta) => <tr key={cuenta.id}><td><div className="person-cell"><span className="avatar pale">{cuenta.nombre.slice(0, 1).toUpperCase()}</span><div><strong>{cuenta.nombre}</strong><small>{cuenta.correo}</small></div></div></td><td><span className="role-pill">{cuenta.roles.join(', ')}</span></td><td><Status activo={cuenta.estado === 'activa'} etiqueta={cuenta.estado} /></td><td>{fechaCorta(cuenta.fechaRegistro)}</td></tr>)}
-                      {poiActivo?.data.map((poi) => <tr key={poi.id}><td><div className="place-cell"><span className="place-symbol">⌖</span><div><strong>{poi.nombre}</strong><small>{poi.ubicacion.lat.toFixed(3)}, {poi.ubicacion.lng.toFixed(3)}</small></div></div></td><td>{poi.categoria.nombre}</td><td>{moneda(poi.costoPromedio)}</td><td><Status activo={poi.activo} etiqueta={poi.activo ? 'Visible' : 'Oculto'} /></td><td><button className={`action-link ${poi.activo ? 'danger-link' : ''}`} onClick={() => void cambiarEstadoPoi(poi)}>{poi.activo ? 'Ocultar' : 'Reactivar'}<span aria-hidden="true"> →</span></button></td></tr>)}
+                      {poiActivo?.data.map((poi) => <tr key={poi.id}><td><div className="place-cell"><span className="place-symbol">⌖</span><div><strong>{poi.nombre}</strong><small>{poi.ubicacion.lat.toFixed(3)}, {poi.ubicacion.lng.toFixed(3)}</small></div></div></td><td>{poi.categoria.nombre}</td><td>{moneda(poi.costoPromedio)}</td><td><span className="role-pill">{poi.esEjemplo ? 'Ejemplo' : 'Real'}</span><small className="block-sub">Destino {poi.destinoId}</small></td><td><Status activo={poi.activo} etiqueta={poi.activo ? 'Visible' : 'Oculto'} /></td><td><button className={`action-link ${poi.activo ? 'danger-link' : ''}`} onClick={() => void cambiarEstadoPoi(poi)}>{poi.activo ? 'Ocultar' : 'Reactivar'}<span aria-hidden="true"> →</span></button></td></tr>)}
                       {viajeActivo?.data.map((viaje) => <tr key={viaje.id}><td><strong>{viaje.titulo || 'Itinerario sin título'}</strong><small className="block-sub">{viaje.dias} {viaje.dias === 1 ? 'día' : 'días'} · {Math.round(viaje.duracionTotalMin / 60)} h</small></td><td><div className="owner-cell">{viaje.propietario.nombre}<small>{viaje.propietario.correo}</small></div></td><td>{viaje.municipio.nombre}</td><td>{fechaCorta(viaje.fechaViaje)}</td><td>{moneda(viaje.costoTotalMxn)}</td></tr>)}
-                      {paginaVisible?.data.length === 0 && !cargandoLista && <tr><td className="empty-cell" colSpan={5}><span className="empty-icon">⌕</span><strong>No hay resultados</strong><small>Prueba cambiando los filtros o la búsqueda.</small></td></tr>}
-                      {cargandoLista && paginaVisible?.data.length ? <tr><td className="loading-overlay" colSpan={5}>Actualizando lista…</td></tr> : null}
+                      {paginaVisible?.data.length === 0 && !cargandoLista && <tr><td className="empty-cell" colSpan={6}><span className="empty-icon">⌕</span><strong>No hay resultados</strong><small>Prueba cambiando los filtros o la búsqueda.</small></td></tr>}
+                      {cargandoLista && paginaVisible?.data.length ? <tr><td className="loading-overlay" colSpan={6}>Actualizando lista…</td></tr> : null}
                     </tbody>
                   </table>
                 </div>

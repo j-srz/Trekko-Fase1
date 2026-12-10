@@ -4,6 +4,7 @@ import type { Horario } from '@trekko/contracts';
 import { readFile } from 'node:fs/promises';
 import { POI_BBOX_POR_DEFECTO } from '../config/env.schema';
 import { dataSource } from '../database/data-source';
+import { leerDestinosCsv } from '../database/seeds/destinos';
 import {
   crearAdminCatalogoParaCli,
   type AdminCatalogoService,
@@ -29,6 +30,36 @@ export const COLUMNAS_CSV = [
   'direccion',
   'descripcion',
 ] as const;
+
+/** OLA-1: la tercera columna también puede ser `destino_slug` o `clave_inegi`. */
+const COLUMNAS_REFERENCIA = ['municipio_clave', 'destino_slug', 'clave_inegi'] as const;
+
+type ColumnaReferencia = (typeof COLUMNAS_REFERENCIA)[number];
+
+function mapaReferencias(): {
+  porDestino: Map<string, string>;
+  porInegi: Map<string, string>;
+} {
+  const destinos = leerDestinosCsv();
+  return {
+    porDestino: new Map(destinos.map((destino) => [destino.slug, destino.municipioClave])),
+    porInegi: new Map(destinos.map((destino) => [destino.claveInegi, destino.municipioClave])),
+  };
+}
+
+function resolverMunicipio(
+  valor: string,
+  columna: ColumnaReferencia,
+  mapa: ReturnType<typeof mapaReferencias>,
+): string {
+  if (columna === 'destino_slug') {
+    return mapa.porDestino.get(valor) ?? valor;
+  }
+  if (columna === 'clave_inegi') {
+    return mapa.porInegi.get(valor) ?? valor;
+  }
+  return valor;
+}
 
 export interface OpcionesImportacion {
   /** `--dry-run`: valida y reporta, sin escribir. */
@@ -64,15 +95,28 @@ export async function ejecutarImportacion(
   }
 
   const encabezado = registros[0].campos.map((campo) => campo.trim());
+  const columnaReferencia = encabezado[2] as ColumnaReferencia | undefined;
+  const referenciaValida =
+    columnaReferencia !== undefined &&
+    COLUMNAS_REFERENCIA.includes(columnaReferencia);
   if (
     encabezado.length !== COLUMNAS_CSV.length ||
-    encabezado.some((campo, indice) => campo !== COLUMNAS_CSV[indice])
+    !referenciaValida ||
+    encabezado.some((campo, indice) => {
+      if (indice === 2) {
+        return false;
+      }
+      return campo !== COLUMNAS_CSV[indice];
+    })
   ) {
     throw new Error(
-      `Encabezado inválido. Se esperaba exactamente: ${COLUMNAS_CSV.join(',')}.`,
+      `Encabezado inválido. La tercera columna debe ser ${COLUMNAS_REFERENCIA.join(
+        ' o ',
+      )}; el resto: ${COLUMNAS_CSV.join(',')}.`,
     );
   }
 
+  const referencias = mapaReferencias();
   const filas: FilaImportacionPoi[] = [];
   const erroresSintaxis: ErrorImportacionPoi[] = [];
 
@@ -137,7 +181,11 @@ export async function ejecutarImportacion(
       datos: {
         nombre: campos[0],
         categoriaSlug: campos[1],
-        municipioClave: campos[2],
+        municipioClave: resolverMunicipio(
+          campos[2],
+          columnaReferencia as ColumnaReferencia,
+          referencias,
+        ),
         lat,
         lng,
         costoPromedio: costo,

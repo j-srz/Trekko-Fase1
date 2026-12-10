@@ -1619,3 +1619,29 @@
 - `apps/api/test/admin-panel.e2e-spec.ts`
 - `apps/api/.env.example`, `.github/workflows/ci.yml`, `pnpm-lock.yaml`
 - `docs/specs/CONTRATO_API_REST.md`, `docs/PROGRESO.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 — Ola 1 (`step/OLA-1`).**
+
+## Qué se agregó o cambió
+- Migraciones nuevas: `1796875048544-DestinosContactoYHonestidad.ts` y `1796875048545-HorariosYMedia.ts` (no se editó ninguna aplicada).
+- `municipio.clave_inegi`/`estado`, tabla `destino`, `poi.destino_id`/`es_ejemplo`/contacto/ruteo, `poi_horario`, `poi_horario_excepcion` y `media`.
+- Contratos: `PoiResumen.esEjemplo`/`destinoId`, `PoiDetalle.contactoOrigen`, `PoiAdmin.esEjemplo`/`destinoId`.
+- API de catálogo con contacto por columnas/JSON/negocio, filtros admin `esEjemplo`/`destinoId` y trigger de destino.
+- Móvil: esquema WatermelonDB v3 (aditivo), badge «Datos de ejemplo», origen del contacto y campos en sync.
+- Seeds separados en `seed:perfiles`, `seed:catalogos`, `seed:dev` (sin POIs) y `seed:demo`; `seeds/data/destinos.csv`.
+- Importador CSV flexible (`municipio_clave`, `destino_slug` o `clave_inegi`).
+- Pruebas y documentación actualizadas.
+
+## Motivo
+- Ejecutar la Ola 1 completa sin adelantar Olas 2–4 y sin borrar el piloto cargado.
+
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/test/admin-panel.e2e-spec.ts`: el criterio «admin filtra por esEjemplo» exige probar el endpoint; se añadieron aserciones sin cambiar su alcance.
+- `apps/api/test/seeds-f1.e2e-spec.ts`: el cambio de `seed:dev` obliga a probar `seed:dev` y `seed:demo` por separado.
+- `apps/api/test/anfitriones.e2e-spec.ts`: prueba del encabezado alterno del importador.
+- `apps/api/src/cli/import-pois.command.ts`: lectura de `destinos.csv` para resolver `destino_slug`/`clave_inegi`.
+- `apps/mobile/src/features/itinerarios/services/__tests__/flujo-fase1.test.ts` y `apps/mobile/src/features/mapa/services/__tests__/cercania.test.ts`: actualización de fixtures por los campos nuevos del contrato.
+- `apps/mobile/test/esquema-local.test.ts` y `apps/mobile/test/helpers/*`: pruebas del esquema v3 y de los campos nuevos.

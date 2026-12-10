@@ -56,6 +56,9 @@ export class PoiResumenDto implements PoiResumen {
   @ApiProperty({ example: 1 })
   municipioId!: number;
 
+  @ApiProperty({ example: 1, description: 'Destino turístico (OLA-1).' })
+  destinoId!: number;
+
   @ApiProperty({ type: PuntoGeoDto })
   ubicacion!: PuntoGeoDto;
 
@@ -77,6 +80,12 @@ export class PoiResumenDto implements PoiResumen {
 
   @ApiProperty({ example: false })
   destacado!: boolean;
+
+  @ApiProperty({
+    example: false,
+    description: 'true = dato sintético/de demostración (OLA-1).',
+  })
+  esEjemplo!: boolean;
 
   @ApiProperty({ type: Number, nullable: true, example: null })
   puntuacionVisible!: number | null;

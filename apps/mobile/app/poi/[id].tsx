@@ -138,6 +138,9 @@ function ContenidoFicha({ poi, alVolver }: { poi: PoiVista; alVolver: () => void
 
       <View style={estilos.cabecera}>
         <Insignia etiqueta={poi.categoria.nombre} icono={iconoDeCategoria(poi.categoria.slug)} />
+        {poi.esEjemplo ? (
+          <Insignia etiqueta={t('catalogo.datosEjemplo')} icono={ICONOS.ejemplo} />
+        ) : null}
         <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.nombre}>
           {poi.nombre}
         </Text>
@@ -329,7 +332,11 @@ export default function PantallaPoi() {
           testID={TESTID.fichaGuardar}
           variante={VARIANTE.secundario}
         />
-        <BotonesContacto contacto={poi.contacto} enlaces={poi.enlaces} />
+        <BotonesContacto
+          contacto={poi.contacto}
+          enlaces={poi.enlaces}
+          origen={poi.contactoOrigen}
+        />
       </View>
     );
 

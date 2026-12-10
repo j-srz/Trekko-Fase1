@@ -102,6 +102,8 @@ describe('BACK-03 — catálogo y POIs', () => {
   let poiExcepcion = '';
   let poiLejos = '';
   let poiInactivo = '';
+  let poiContactoNegocio = '';
+  let poiSinContacto = '';
 
   const baseDelta = new Date(Date.now() - 60_000).toISOString();
   const futuroDelta = new Date(Date.now() + 60 * 60_000).toISOString();
@@ -152,6 +154,61 @@ describe('BACK-03 — catálogo y POIs', () => {
     query: Record<string, string | number>,
   ): ReturnType<ReturnType<typeof cliente>['get']> {
     return servidor.get('/pois/cercanos').set('Authorization', autorizacion).query(query);
+  }
+
+  /**
+   * Aplica el mismo backfill de OLA-1-B2 a un POI creado después de migrar.
+   * Así la prueba de paridad compara el JSON con las tablas normalizadas sin
+   * depender de datos sembrados.
+   */
+  async function normalizarHorario(poiId: string): Promise<void> {
+    const dias = `(VALUES ('lun',1),('mar',2),('mie',3),('jue',4),('vie',5),('sab',6),('dom',7))`;
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+        SELECT $1::uuid, d.dia, 1, true, false
+        FROM ${dias} AS d(clave, dia), poi p
+        WHERE p.id = $1::uuid
+          AND jsonb_typeof(p.horario -> d.clave) = 'array'
+          AND jsonb_array_length(p.horario -> d.clave) = 0
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h)
+        SELECT $1::uuid, d.dia, 1, false, true
+        FROM ${dias} AS d(clave, dia), poi p
+        WHERE p.id = $1::uuid
+          AND (p.horario -> d.clave) = '[["00:00","24:00"]]'::jsonb
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO poi_horario (poi_id, dia_semana, orden, cerrado, abierto_24h, abre, cierra)
+        SELECT
+          $1::uuid, d.dia, r.orden::smallint, false, false,
+          (r.rango ->> 0)::time, (r.rango ->> 1)::time
+        FROM ${dias} AS d(clave, dia), poi p,
+             LATERAL jsonb_array_elements(p.horario -> d.clave) WITH ORDINALITY AS r(rango, orden)
+        WHERE p.id = $1::uuid
+          AND jsonb_typeof(p.horario -> d.clave) = 'array'
+          AND jsonb_array_length(p.horario -> d.clave) > 0
+          AND (p.horario -> d.clave) <> '[["00:00","24:00"]]'::jsonb
+      `,
+      [poiId],
+    );
+    await dataSource.query(
+      `
+        INSERT INTO media (poi_id, url, orden, es_portada)
+        SELECT p.id, f.url, (f.orden - 1)::smallint, f.orden = 1
+        FROM poi p, LATERAL unnest(p.fotos) WITH ORDINALITY AS f(url, orden)
+        WHERE p.id = $1::uuid
+          AND btrim(f.url) <> ''
+      `,
+      [poiId],
+    );
   }
 
   beforeAll(async () => {
@@ -269,6 +326,34 @@ describe('BACK-03 — catálogo y POIs', () => {
       horario: TODO_EL_DIA,
       activo: false,
     });
+
+    poiContactoNegocio = await insertarPoi({
+      etiqueta: 'ContactoNegocio',
+      categoriaId,
+      dLat: 0.004,
+      dLng: -0.001,
+      costo: 500,
+      horario: TODO_EL_DIA,
+      contacto: {},
+      negocioId,
+      fotos: [],
+    });
+
+    poiSinContacto = await insertarPoi({
+      etiqueta: 'SinContacto',
+      categoriaId,
+      dLat: 0.0045,
+      dLng: 0.0005,
+      costo: 500,
+      horario: TODO_EL_DIA,
+      contacto: {},
+      fotos: [],
+    });
+
+    await dataSource.query(
+      'UPDATE negocio SET contacto = $2::jsonb WHERE id = $1::uuid',
+      [negocioId, JSON.stringify({ telefono: '+524491112233', whatsapp: '+524491112233' })],
+    );
 
     const registro = await servidor.post('/auth/register').send({
       nombre: 'Catálogo E2E',
@@ -484,7 +569,7 @@ describe('BACK-03 — catálogo y POIs', () => {
       const cuerpo2 = segunda.body as RespuestaPaginada<PoiResumen>;
       expect(cuerpo1.data).toHaveLength(2);
       expect(cuerpo1.meta).toMatchObject({ page: 1, limit: 2 });
-      expect(cuerpo1.meta.total).toBe(5);
+      expect(cuerpo1.meta.total).toBe(7);
       expect(cuerpo1.data.map((poi) => poi.id)).not.toEqual(
         cuerpo2.data.map((poi) => poi.id),
       );
@@ -541,9 +626,13 @@ describe('BACK-03 — catálogo y POIs', () => {
         costoPromedio: 250,
         duracionVisitaMin: 90,
         puntoSeguro: true,
+        esEjemplo: false,
         negocio: { id: negocioId, nombre: `${prefijo} Negocio`, verificado: false },
         resenas: { total: 0, items: [] },
       });
+      expect(detalle.destinoId).toBeGreaterThan(0);
+      expect(detalle.puntuacionVisible).toBeNull();
+      expect(detalle.contactoOrigen).toBe('lugar');
       expect(detalle.descripcion).toContain('BACK-03');
       expect(detalle.direccion).toBe('Calle E2E Beta');
       expect(detalle.fotos).toEqual(['https://ejemplo.mx/foto.jpg']);
@@ -567,6 +656,63 @@ describe('BACK-03 — catálogo y POIs', () => {
 
       expect(respuesta.status).toBe(200);
       expect((respuesta.body as PoiDetalle).negocio).toBeNull();
+    });
+
+    it('hereda el contacto del negocio cuando el lugar no tiene (OLA-1)', async () => {
+      const respuesta = await servidor
+        .get(`/pois/${poiContactoNegocio}`)
+        .set('Authorization', autorizacion);
+
+      expect(respuesta.status).toBe(200);
+      const detalle = respuesta.body as PoiDetalle;
+      expect(detalle.contactoOrigen).toBe('negocio');
+      expect(detalle.contacto).toEqual({
+        telefono: '+524491112233',
+        whatsapp: '+524491112233',
+      });
+      expect(detalle.enlaces).toEqual({
+        whatsapp: 'https://wa.me/524491112233',
+        llamada: 'tel:+524491112233',
+      });
+    });
+
+    it('sin contacto no inventa enlaces ni origen (OLA-1)', async () => {
+      const respuesta = await servidor
+        .get(`/pois/${poiSinContacto}`)
+        .set('Authorization', autorizacion);
+
+      expect(respuesta.status).toBe(200);
+      const detalle = respuesta.body as PoiDetalle;
+      expect(detalle.contacto).toEqual({});
+      expect(detalle.contactoOrigen).toBeNull();
+      expect(detalle.enlaces).toEqual({});
+    });
+
+    it('usa las columnas de contacto antes que el JSON (OLA-1)', async () => {
+      await dataSource.query(
+        `
+          UPDATE poi
+          SET telefono = '+524495556677',
+              whatsapp = '+524495556677',
+              sitio_web = 'https://ejemplo.mx/lugar',
+              contacto = '{"telefono":"+520000000000"}'::jsonb
+          WHERE id = $1::uuid
+        `,
+        [poiAlfa],
+      );
+
+      const respuesta = await servidor
+        .get(`/pois/${poiAlfa}`)
+        .set('Authorization', autorizacion);
+      const detalle = respuesta.body as PoiDetalle;
+
+      expect(detalle.contactoOrigen).toBe('lugar');
+      expect(detalle.contacto).toEqual({
+        telefono: '+524495556677',
+        whatsapp: '+524495556677',
+        sitioWeb: 'https://ejemplo.mx/lugar',
+      });
+      expect(detalle.enlaces.llamada).toBe('tel:+524495556677');
     });
 
     it('responde 404 para inactivos, UUID válido inexistente y UUID inválido', async () => {
@@ -605,6 +751,10 @@ describe('BACK-03 — catálogo y POIs', () => {
       expect(cuerpo.data.find((poi) => poi.id === poiCerrado)?.horario).toEqual(
         LUNES_9_18,
       );
+      const alfa = cuerpo.data.find((poi) => poi.id === poiAlfa);
+      expect(alfa?.esEjemplo).toBe(false);
+      expect(alfa?.destinoId).toBeGreaterThan(0);
+      expect(alfa?.enlaces.llamada).toBe('tel:+524495556677');
     });
 
     it('con actualizadoDesde incluye inactivos y expone activo/actualizadoEn', async () => {
@@ -688,6 +838,43 @@ describe('BACK-03 — catálogo y POIs', () => {
         .set('Authorization', autorizacion)
         .query({ categoria: 'otra-inventada' });
       expect(malaCategoria.status).toBe(400);
+    });
+
+    it('OLA-1-B2: paridad entre poi.horario y poi_horario en una muestra', async () => {
+      await normalizarHorario(poiAlfa);
+      await normalizarHorario(poiCerrado);
+
+      const abierto24 = await dataSource.query<
+        Array<{ dia_semana: number; cerrado: boolean; abierto_24h: boolean }>
+      >(
+        'SELECT dia_semana, cerrado, abierto_24h FROM poi_horario WHERE poi_id = $1 ORDER BY dia_semana',
+        [poiAlfa],
+      );
+      expect(abierto24).toHaveLength(7);
+      expect(abierto24.every((fila) => fila.abierto_24h && !fila.cerrado)).toBe(true);
+
+      const lunes = await dataSource.query<
+        Array<{ dia_semana: number; cerrado: boolean; abre: string; cierra: string }>
+      >(
+        'SELECT dia_semana, cerrado, abre::text, cierra::text FROM poi_horario WHERE poi_id = $1 ORDER BY dia_semana',
+        [poiCerrado],
+      );
+      expect(lunes).toHaveLength(7);
+      expect(lunes.find((fila) => fila.dia_semana === 1)).toMatchObject({
+        cerrado: false,
+        abre: '09:00:00',
+        cierra: '18:00:00',
+      });
+      expect(lunes.filter((fila) => fila.dia_semana !== 1).every((fila) => fila.cerrado)).toBe(
+        true,
+      );
+
+      const media = await dataSource.query<Array<{ total: number }>>(
+        'SELECT count(*)::int AS total FROM media WHERE poi_id = ANY($1::uuid[])',
+        [[poiAlfa, poiCerrado]],
+      );
+      // Alfa tiene una foto y Cerrado ninguna (fixture de esta suite).
+      expect(media[0]?.total).toBe(1);
     });
   });
 

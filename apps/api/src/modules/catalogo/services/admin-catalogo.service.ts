@@ -100,6 +100,11 @@ export class AdminCatalogoService {
         filtros.activo === undefined
           ? undefined
           : filtros.activo === 'true',
+      esEjemplo:
+        filtros.esEjemplo === undefined
+          ? undefined
+          : filtros.esEjemplo === 'true',
+      destinoId: filtros.destinoId,
       q: filtros.q,
     });
     return respuestaPaginada(

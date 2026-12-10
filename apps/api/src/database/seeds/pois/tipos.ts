@@ -62,9 +62,9 @@ export interface PoiSemilla {
   contacto: Record<string, string>;
   destacado: boolean;
   puntoSeguro: boolean;
-  calificacionPromedio: number;
+  calificacionPromedio: number | null;
   numResenas: number;
-  puntuacionVisible: number;
+  puntuacionVisible: number | null;
   verificadoEnCampo: boolean;
 }
 

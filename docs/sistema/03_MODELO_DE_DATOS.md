@@ -1,6 +1,6 @@
 # 03 · Modelo de datos
 
-**Estado:** ✅ esquema Fase 1 actual migrado · 🟡 modelo v2 objetivo por olas · 🔴 base de desarrollo sin datos (solo perfiles)
+**Estado:** ✅ esquema Fase 1 + Ola 1 migrado · 🟡 modelo v2 objetivo por olas · ✅ piloto cargado
 
 ---
 
@@ -462,10 +462,10 @@ Cada `down` debe ser real. La migración 4 exige respaldo y ventana de mantenimi
 
 ## 9. Estado de la base de desarrollo
 
-- Esquema: migraciones DB-01…DB-04 aplicadas.
-- Datos: **0** municipios, **0** categorías, **0** POIs, **0** negocios, **0** rutas.
+- Esquema: migraciones DB-01…DB-04 + OLA-1 (`DestinosContactoYHonestidad`, `HorariosYMedia`) aplicadas.
+- Datos: 5 municipios, 5 destinos, 6 categorías, 10 POIs reales de piloto, 0 negocios y 2 rutas de piloto.
 - Perfiles: 6 usuarios (ver `05` y `10`).
-- Secuencias de catálogos reiniciadas.
+- Los POIs del piloto tienen `es_ejemplo = false`; las reseñas/calificaciones se resetearon a 0/NULL.
 - Respaldo previo al vaciado: `trekko_dev_backup_2026-12-09.sql` (fuera del repo).
 
-> No ejecutar `seed:dev` mientras siga sembrando POIs de ejemplo: repoblaría la base. Ver `10_DATOS_SEEDS_OPERACION.md`.
+> No ejecutar `seed:demo` sobre datos reales: repoblaría el catálogo sintético. `seed:dev` ya no crea POIs. Ver `10_DATOS_SEEDS_OPERACION.md`.

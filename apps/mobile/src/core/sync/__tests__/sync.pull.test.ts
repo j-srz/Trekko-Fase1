@@ -20,6 +20,8 @@ describe('SyncService — pull incremental del catálogo', () => {
       id: 'a',
       nombre: 'Activo',
       activo: true,
+      esEjemplo: true,
+      destinoId: 9,
       actualizadoEn: '2026-11-24T12:00:00.000Z',
     });
     const inactivo = crearDelta({
@@ -46,6 +48,10 @@ describe('SyncService — pull incremental del catálogo', () => {
     await service.sincronizar();
 
     expect(deps.poiRepo.lotes).toEqual([[activo, inactivo]]);
+    expect(deps.poiRepo.lotes[0]?.[0]).toMatchObject({
+      esEjemplo: true,
+      destinoId: 9,
+    });
     expect(deps.poiRepo.upserts).toEqual([activo]);
     expect(deps.poiRepo.eliminados).toEqual(['b']);
     expect(deps.metaRepo.valores.get('pois_actualizado_desde')).toBe('2026-11-24T13:00:00.000Z');

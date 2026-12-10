@@ -19,6 +19,9 @@ export class PoiAdminDto {
   @ApiProperty({ example: 1 })
   municipioId!: number;
 
+  @ApiProperty({ example: 1, description: 'Destino turístico (OLA-1).' })
+  destinoId!: number;
+
   @ApiProperty({ example: { lat: 21.88, lng: -102.3 } })
   ubicacion!: { lat: number; lng: number };
 
@@ -43,6 +46,9 @@ export class PoiAdminDto {
   @ApiProperty({ example: true })
   activo!: boolean;
 
+  @ApiProperty({ example: false, description: 'true = dato de demostración.' })
+  esEjemplo!: boolean;
+
   @ApiProperty({ example: '2026-11-24T18:00:00.000Z' })
   creadoEn!: string;
 
@@ -60,6 +66,7 @@ export class PoiAdminDto {
         nombre: fila.categoria_nombre,
       },
       municipioId: fila.municipio_id,
+      destinoId: fila.destino_id,
       ubicacion: { lat: Number(fila.lat), lng: Number(fila.lng) },
       costoPromedio: Number(fila.costo_promedio),
       duracionVisitaMin: fila.duracion_visita_min,
@@ -68,6 +75,7 @@ export class PoiAdminDto {
       direccion: fila.direccion,
       negocioId: fila.negocio_id,
       activo: fila.activo,
+      esEjemplo: fila.es_ejemplo,
       creadoEn: new Date(fila.created_at).toISOString(),
       actualizadoEn: new Date(fila.updated_at).toISOString(),
     };

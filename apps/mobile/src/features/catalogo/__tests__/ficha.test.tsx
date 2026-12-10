@@ -137,4 +137,15 @@ describe('ficha de POI (FRONT-04 tarea 4)', () => {
 
     expect(screen.getByTestId(TESTID.fichaCargando)).toBeOnTheScreen();
   });
+
+  it('muestra el badge de datos de ejemplo y el origen del contacto (OLA-1)', async () => {
+    mockEstadoPoi = {
+      ...mockEstadoPoi,
+      poi: crearPoiVista({ ...DETALLE, esEjemplo: true, contactoOrigen: 'negocio' }),
+    };
+    await render(<PantallaPoi />);
+
+    expect(screen.getByText(cadenas.catalogo.datosEjemplo)).toBeOnTheScreen();
+    expect(screen.getByText(cadenas.catalogo.contacto.origenNegocio)).toBeOnTheScreen();
+  });
 });

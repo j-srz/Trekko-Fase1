@@ -6,8 +6,10 @@ import {
 import type {
   AlternativasCercanasPeticion,
   CategoriaPublica,
+  ContactoPoi,
   Horario,
   MunicipioPublico,
+  OrigenContactoPoi,
   PoiCatalogo,
   PoiDelta,
   PoiDetalle,
@@ -289,6 +291,7 @@ export class CatalogoService {
   }
 
   private aResumen(fila: FilaPoiResumen, ahora: Date): PoiResumen {
+    const contacto = this.contactoDeFila(fila);
     const resumen: PoiResumen = {
       id: fila.id,
       nombre: fila.nombre,
@@ -298,17 +301,19 @@ export class CatalogoService {
         nombre: fila.categoria_nombre,
       },
       municipioId: fila.municipio_id,
+      destinoId: fila.destino_id,
       ubicacion: { lat: Number(fila.lat), lng: Number(fila.lng) },
       costoPromedio: Number(fila.costo_promedio),
       abiertoAhora: this.horario.estaAbierto(this.horarioDe(fila), ahora),
       destacado: fila.destacado,
+      esEjemplo: fila.es_ejemplo,
       puntuacionVisible:
         fila.puntuacion_visible === null
           ? null
           : Number(fila.puntuacion_visible),
       numResenas: fila.num_resenas,
       imagenUrl: fila.imagen_url,
-      enlaces: this.enlaces.construir(fila.contacto ?? {}),
+      enlaces: this.enlaces.construir(contacto),
     };
 
     if (fila.distancia_m !== undefined) {
@@ -330,12 +335,14 @@ export class CatalogoService {
 
   private aDetalle(fila: FilaPoiDetalle): PoiDetalle {
     const horario = this.horarioDe(fila);
+    const origen = this.origenContacto(fila);
     return {
       ...this.aResumen(fila, new Date()),
       descripcion: fila.descripcion ?? '',
       direccion: fila.direccion ?? '',
       horario,
-      contacto: this.enlaces.sanear(fila.contacto ?? {}),
+      contacto: this.contactoDeFila(fila),
+      contactoOrigen: origen,
       fotos: fila.fotos ?? [],
       duracionVisitaMin: fila.duracion_visita_min,
       puntoSeguro: fila.punto_seguro,
@@ -349,6 +356,43 @@ export class CatalogoService {
           : null,
       resenas: { total: 0, items: [] },
     };
+  }
+
+  /**
+   * Contacto con precedencia `ficha → negocio` (OLA-1). Las columnas nuevas
+   * mandan; el JSON de la ficha y el del negocio se conservan como respaldo.
+   */
+  private contactoDeFila(fila: FilaPoiResumen): ContactoPoi {
+    return this.contactoConOrigen(fila).contacto;
+  }
+
+  private origenContacto(fila: FilaPoiResumen): OrigenContactoPoi | null {
+    return this.contactoConOrigen(fila).origen;
+  }
+
+  private contactoConOrigen(fila: FilaPoiResumen): {
+    contacto: ContactoPoi;
+    origen: OrigenContactoPoi | null;
+  } {
+    const propio: ContactoPoi = {};
+    if (fila.telefono) propio.telefono = fila.telefono;
+    if (fila.whatsapp) propio.whatsapp = fila.whatsapp;
+    if (fila.sitio_web) propio.sitioWeb = fila.sitio_web;
+    if (Object.keys(propio).length === 0) {
+      Object.assign(propio, fila.contacto ?? {});
+    }
+
+    const saneadoPropio = this.enlaces.sanear(propio);
+    if (Object.keys(saneadoPropio).length > 0) {
+      return { contacto: saneadoPropio, origen: 'lugar' };
+    }
+
+    const saneadoNegocio = this.enlaces.sanear(fila.negocio_contacto ?? {});
+    if (Object.keys(saneadoNegocio).length > 0) {
+      return { contacto: saneadoNegocio, origen: 'negocio' };
+    }
+
+    return { contacto: {}, origen: null };
   }
 
   private aCatalogo(fila: FilaPoiCatalogo): PoiCatalogo {

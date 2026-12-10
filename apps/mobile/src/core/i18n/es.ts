@@ -317,6 +317,7 @@ export const cadenas = {
     resenas: 'reseñas',
     deCinco: 'de 5',
     destacado: 'Destacado',
+    datosEjemplo: 'Datos de ejemplo',
     horario: 'Horario',
     horarioNoDisponible: 'Horario no disponible',
     cerrado: 'Cerrado',
@@ -344,6 +345,8 @@ export const cadenas = {
     contacto: {
       whatsapp: 'WhatsApp',
       llamar: 'Llamar',
+      origenLugar: 'Contacto del lugar',
+      origenNegocio: 'Contacto del negocio',
     },
     filtros: {
       titulo: 'Filtros',

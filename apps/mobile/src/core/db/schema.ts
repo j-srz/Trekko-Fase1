@@ -20,7 +20,7 @@ export const NOMBRES_TABLAS = {
   metaSync: 'meta_sync',
 } as const;
 
-export const VERSION_ESQUEMA = 2;
+export const VERSION_ESQUEMA = 3;
 
 export const esquema = appSchema({
   version: VERSION_ESQUEMA,
@@ -52,6 +52,9 @@ export const esquema = appSchema({
         { name: 'categoria_slug', type: 'string' },
         { name: 'categoria_nombre', type: 'string' },
         { name: 'municipio_id', type: 'number', isIndexed: true },
+        // OLA-1 (esquema v3): honestidad del dato y destino turístico.
+        { name: 'es_ejemplo', type: 'boolean', isOptional: true },
+        { name: 'destino_id', type: 'number', isOptional: true },
         { name: 'ubicacion_lat', type: 'number' },
         { name: 'ubicacion_lng', type: 'number' },
         { name: 'costo_promedio', type: 'number' },
@@ -65,6 +68,7 @@ export const esquema = appSchema({
         { name: 'direccion', type: 'string', isOptional: true },
         { name: 'horario_json', type: 'string', isOptional: true },
         { name: 'contacto_json', type: 'string', isOptional: true },
+        { name: 'contacto_origen', type: 'string', isOptional: true },
         { name: 'fotos_json', type: 'string', isOptional: true },
         { name: 'duracion_visita_min', type: 'number', isOptional: true },
         { name: 'punto_seguro', type: 'boolean', isOptional: true },

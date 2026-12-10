@@ -1,19 +1,19 @@
 # 10 · Datos, seeds y operación
 
-**Estado:** ✅ base vacía con perfiles · 🟡 catálogos y datos reales pendientes
+**Estado:** ✅ 6 perfiles + 10 POIs y 2 rutas de piloto cargados · 🟡 captura de más datos reales pendiente
 
 ---
 
 ## 1. Política de datos
 
-La base de desarrollo se dejó **vacía** por decisión del equipo:
+La base de desarrollo conserva el piloto cargado por el humano y no se vacía durante la Ola 1:
 
-- Sin POIs de demostración.
-- Sin negocios, suscripciones ni rutas.
-- Sin municipios ni categorías sembrados.
-- Solo perfiles de usuario.
+- 5 municipios, 5 destinos y 6 categorías.
+- 10 POIs reales de piloto (fuente en `docs/datos/piloto/pois.csv`) con `es_ejemplo = false`.
+- 2 rutas de piloto.
+- 6 perfiles de usuario.
 
-**Regla:** ningún dato sintético se presenta como real. Si se usa para demo, debe llevar `es_ejemplo = true` (modelo v2) y marcarse en la UI.
+**Regla:** ningún dato sintético se presenta como real. Si se usa para demo, lleva `es_ejemplo = true` y la UI lo marca.
 
 ---
 
@@ -58,28 +58,21 @@ La cuenta `sistema` se crea con un hash de un secreto aleatorio descartado: cump
 
 ---
 
-## 3. Catálogos mínimos (opcional)
+## 3. Catálogos y seeds separados
 
-Sin municipios ni categorías la app abre, pero el directorio y el generador quedan vacíos. Para operar se necesitan estos catálogos. **No son datos de prueba**; son configuración.
+Sin municipios, destinos ni categorías la app abre, pero el directorio y el generador quedan vacíos. **No son datos de prueba**; son configuración.
 
-```sql
-INSERT INTO municipio (clave, nombre, es_pueblo_magico, centroide) VALUES
-('aguascalientes',      'Aguascalientes',      false, ST_SetSRID(ST_MakePoint(-102.2960, 21.8798),4326)),
-('calvillo',            'Calvillo',            true,  ST_SetSRID(ST_MakePoint(-102.7188, 21.8469),4326)),
-('real-de-asientos',    'Real de Asientos',    true,  ST_SetSRID(ST_MakePoint(-102.0893, 22.2383),4326)),
-('san-jose-de-gracia',  'San José de Gracia',  true,  ST_SetSRID(ST_MakePoint(-102.4156, 22.1502),4326)),
-('pabellon-de-hidalgo', 'Pabellón de Hidalgo', true,  ST_SetSRID(ST_MakePoint(-102.3406, 22.1764),4326));
-
-INSERT INTO categoria (slug, nombre, tipo_gasto, icono) VALUES
-('restaurante', 'Restaurantes',         'comida',    'utensils'),
-('hospedaje',   'Hospedaje',            'hospedaje', 'bed'),
-('artesania',   'Artesanías',           'compra',    'shopping-bag'),
-('atractivo',   'Atractivos y cultura', 'acceso',    'landmark'),
-('aventura',    'Aventura',             'actividad', 'mountain'),
-('guia',        'Guías',                'actividad', 'compass');
+```powershell
+corepack pnpm --filter api seed:catalogos   # 5 municipios, 5 destinos y 6 categorías
+corepack pnpm --filter api seed:perfiles    # los 6 perfiles de desarrollo
+corepack pnpm --filter api seed:dev         # perfiles + catálogos (sin POIs)
+corepack pnpm --filter api seed:demo        # catálogo sintético + rutas, es_ejemplo=true
 ```
 
-> En el modelo v2, `municipio.clave` seguirá siendo el slug y se agregará `clave_inegi`. Pabellón de Hidalgo se vincula a Rincón de Romos (`01007`), no a Pabellón de Arteaga.
+- `seed:catalogos` lee `seeds/data/municipios.csv` y `seeds/data/destinos.csv`.
+- `municipio.clave` sigue siendo el slug; `clave_inegi` es la clave INEGI real.
+- Pabellón de Hidalgo se vincula a Rincón de Romos (`01007`), no a Pabellón de Arteaga.
+- `seed:dev` **no** crea POIs. `seed:demo` solo debe usarse en desarrollo y marca todo con `es_ejemplo = true`.
 
 ---
 
@@ -100,16 +93,20 @@ corepack pnpm --filter api cli:import-pois ruta/al/archivo.csv --dry-run
 corepack pnpm --filter api cli:import-pois ruta/al/archivo.csv
 ```
 
-Encabezado exacto:
+Encabezado base:
 
 ```csv
 nombre,categoria_slug,municipio_clave,lat,lng,costo_promedio,duracion_visita_min,horario_json,telefono,whatsapp,direccion,descripcion
 ```
 
+La tercera columna también puede ser `destino_slug` o `clave_inegi`; el importador la resuelve contra `destinos.csv`.
+
 - Transaccional: si una fila falla, no escribe nada.
 - Reporta línea y campo del error.
-- Idempotente por nombre + municipio.
+- Idempotente por nombre + municipio + ubicación.
 - Rechaza coordenadas fuera del bbox (`POI_BBOX_*`).
+- Los POIs importados son reales (`es_ejemplo = false`); el destino se deriva del municipio.
+- Prohibido `picsum.photos` en datos reales: si no hay foto, se deja vacío.
 
 ### 4.3 Alta manual
 
@@ -119,6 +116,9 @@ nombre,categoria_slug,municipio_clave,lat,lng,costo_promedio,duracion_visita_min
 
 ```sql
 SELECT count(*) FROM poi;
+SELECT count(*) FROM poi WHERE destino_id IS NULL;
+SELECT count(*) FROM poi WHERE es_ejemplo;
+SELECT count(*) FROM poi WHERE num_resenas > 0;
 SELECT count(*) FROM poi WHERE telefono IS NULL AND whatsapp IS NULL;
 SELECT count(*) FROM poi WHERE verificado_en_campo;
 ```
@@ -147,15 +147,16 @@ POST /admin/suscripciones/:id/cancelar
 
 ## 6. Qué **no** ejecutar
 
-`corepack pnpm --filter api seed:dev` sigue sembrando:
+No ejecutar `seed:demo` sobre una base con datos reales: crearía un catálogo sintético marcado `es_ejemplo = true`. `seed:dev` ya no siembra POIs; solo crea perfiles y catálogos.
 
-- 5 municipios y 6 categorías.
-- Admin y usuario sistema.
-- 12 POIs `[DEMO]` o el catálogo generado de 500, según la versión.
+```powershell
+# Correcto para una base real vacía
+corepack pnpm --filter api seed:catalogos
+corepack pnpm --filter api seed:perfiles
+# Después: importador CSV con datos reales
+```
 
-**No ejecutarlo** mientras la política sea base vacía: repoblaría datos de ejemplo.
-
-> Pendiente: separar `seed:perfiles`, `seed:catalogos` y `seed:demo`, y eliminar el catálogo sintético.
+> `seed:demo` es exclusivamente para desarrollo y demos.
 
 ---
 
