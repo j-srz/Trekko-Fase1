@@ -31,6 +31,24 @@ const PLUGINS_MAPS: NonNullable<ExpoConfig['plugins']> =
       ]
     : [];
 
+/**
+ * Solo para builds de prueba contra una API local por HTTP.
+ * En producción debe quedar apagado (HTTPS obligatorio).
+ */
+const PERMITIR_HTTP = process.env.EXPO_PUBLIC_PERMITIR_HTTP === 'true';
+const PLUGINS_HTTP: NonNullable<ExpoConfig['plugins']> = PERMITIR_HTTP
+  ? [
+      [
+        'expo-build-properties',
+        {
+          android: {
+            usesCleartextTraffic: true,
+          },
+        },
+      ],
+    ]
+  : [];
+
 const config: ExpoConfig = {
   name: 'Trekko',
   slug: 'trekko',
@@ -51,7 +69,7 @@ const config: ExpoConfig = {
     // Solo ubicación en primer plano; nunca ACCESS_BACKGROUND_LOCATION.
     permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
   },
-  plugins: ['expo-router', ...PLUGINS_MAPS],
+  plugins: ['expo-router', ...PLUGINS_MAPS, ...PLUGINS_HTTP],
   extra: {
     // Proyecto EAS vinculado (creado el 2026-12-09).
     eas: {
