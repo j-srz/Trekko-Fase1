@@ -53,6 +53,10 @@ const config: ExpoConfig = {
   },
   plugins: ['expo-router', ...PLUGINS_MAPS],
   extra: {
+    // Proyecto EAS vinculado (creado el 2026-12-09).
+    eas: {
+      projectId: '3089c3e9-6c98-4b89-b0af-3465b0904224',
+    },
     // Solo indica si hay clave; el valor nunca sale al bundle de la app.
     googleMapsHabilitado: CLAVE_GOOGLE_MAPS.length > 0,
   },
