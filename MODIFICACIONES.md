@@ -1645,3 +1645,33 @@
 - `apps/api/src/cli/import-pois.command.ts`: lectura de `destinos.csv` para resolver `destino_slug`/`clave_inegi`.
 - `apps/mobile/src/features/itinerarios/services/__tests__/flujo-fase1.test.ts` y `apps/mobile/src/features/mapa/services/__tests__/cercania.test.ts`: actualizaciÃ³n de fixtures por los campos nuevos del contrato.
 - `apps/mobile/test/esquema-local.test.ts` y `apps/mobile/test/helpers/*`: pruebas del esquema v3 y de los campos nuevos.
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B1 (prestador y contacto heredado).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796878184507-PrestadorContacto.ts` (no se editó ninguna aplicada): tabla `prestador` con `usuario_id`, `tipo`, contacto, `idiomas[]`, `verificado`, `estado` y timestamps; `negocio.prestador_id` nullable con `ON DELETE SET NULL`; backfill explícito a `NULL`; trigger propio para `actualizado_en`.
+- `apps/api/src/modules/anfitriones`: entidad `Prestador`, `PrestadorRepository` (SQL parametrizado), `PrestadoresService` (alta, lectura y actualización; valida la cuenta vinculada y otorga `anfitrion` si falta), función pura `resolverContactoHeredado` y exports en `index.ts`. No se agregaron controladores ni rutas HTTP: los endpoints de prestador pertenecen a B5.
+- `Negocio`/`NegocioRepository` aceptan `prestador_id`/`prestadorId` de forma interna; los DTO y contratos existentes de A-01/E-21 no cambian.
+- Pruebas e2e en `apps/api/test/anfitriones.e2e-spec.ts`: prestador sin negocio, negocio vinculado a prestador, POI sin teléfono que hereda el contacto del negocio, precedencia pura `ficha -> negocio -> prestador` y ciclo `down -> up` de la migración.
+
+## Motivo
+- Ejecutar solo OLA-2-B1 sin adelantar `ficha` (B2), endpoints (B5), Ola 3 ni Ola 4. La API de catálogo conserva su forma y el tramo `negocio -> poi` sigue funcionando.
+
+## Estado de las bases
+- `trekko_dev`: migración aplicada **solo hacia adelante**. No se ejecutó `down` ni se tocaron datos del piloto. Conteos antes y después: 6 perfiles, 5 municipios, 5 destinos, 6 categorías, 10 POIs, 2 rutas, 70 `poi_horario`, 29 `media`; `prestador = 0` y `negocio = 0` (no hay negocios que asignar).
+- `trekko_test`: ciclo `up -> down -> up` limpio verificado por CLI y por la suite e2e; queda con la migración aplicada.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796878184507-PrestadorContacto.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/entities/prestador.entity.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/entities/negocio.entity.ts`
+- `apps/api/src/modules/anfitriones/repositories/prestador.repository.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/repositories/negocio.repository.ts`
+- `apps/api/src/modules/anfitriones/services/prestadores.service.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/services/contacto-heredado.ts` (nuevo)
+- `apps/api/src/modules/anfitriones/anfitriones.module.ts`, `apps/api/src/modules/anfitriones/index.ts`
+- `apps/api/test/anfitriones.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`

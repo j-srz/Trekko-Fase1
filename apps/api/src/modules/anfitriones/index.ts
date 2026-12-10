@@ -4,6 +4,15 @@
  * repositories, entities ni dto internos.
  */
 export { AnfitrionesService } from './services/anfitriones.service';
+export { PrestadoresService } from './services/prestadores.service';
+export {
+  resolverContactoHeredado,
+  type CampoContactoHeredado,
+  type NivelContactoHeredado,
+  type NivelesContactoHeredado,
+  type OrigenContactoHeredado,
+  type ResultadoContactoHeredado,
+} from './services/contacto-heredado';
 export {
   EVENTO_SUSCRIPCION_ACTIVADA,
   SuscripcionActivadaEvent,

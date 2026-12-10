@@ -541,3 +541,15 @@ Fuente visual: 17 exportaciones de Figma en `Downloads/Trekko-Fase1-Android` (In
 | OLA1-07 | Los datos de demostración ya no generan reseñas ni fotos de Picsum; las fotos quedan vacías. | Evita reputación inventada y URLs de terceros; la UI muestra “Sin fotos aún”. |
 | OLA1-08 | El importador acepta `municipio_clave`, `destino_slug` o `clave_inegi` en la tercera columna. | Permite capturar con el catálogo nuevo sin romper los CSV existentes. |
 | OLA1-09 | El admin expone `esEjemplo`/`destinoId` y filtra por ambos; la tabla muestra “Ejemplo” o “Real”. | Hace visible la honestidad del dato en el panel interno. |
+
+## OLA-2-B1 - Prestador y contacto heredado (2026-12-09)
+
+| ID | Decisión | Motivo / estado |
+|---|---|---|
+| OLA2B1-01 | `prestador` es una entidad propia que puede existir sin `negocio`; `negocio.prestador_id` es nullable con `ON DELETE SET NULL`. | Separa persona/empresa (guía, tour) del establecimiento y evita borrar negocios al eliminar un prestador. |
+| OLA2B1-02 | `prestador.usuario_id` es nullable y usa `ON DELETE SET NULL`; al vincular una cuenta se le otorga `anfitrion` si falta. | En Fase 1 no existe un rol `prestador` en `rol_usuario`; se reutiliza el rol de anfitrión ya previsto para el portal, igual que en A-01. |
+| OLA2B1-03 | La precedencia de contacto es por **nivel**: `ficha -> negocio -> prestador`. El primer nivel con al menos un dato usable aporta el bloque completo; no se mezclan campos entre niveles. | Conserva el comportamiento y el valor único `contactoOrigen` de OLA-1-04. El tramo `ficha` queda como punto de extensión documentado hasta B2; en B1 solo opera `negocio -> poi`. |
+| OLA2B1-04 | La resolución de contacto se expone como función pura `resolverContactoHeredado` en `anfitriones` (services/contacto-heredado.ts) y se exporta por `modules/anfitriones/index.ts`. | Permite probar la precedencia sin tocar la forma actual de la API de catálogo; B2/B5 pueden reutilizarla o moverla a un módulo común si aparece un ciclo. |
+| OLA2B1-05 | B1 no agrega endpoints ni campos de contrato: `POST /prestadores`, `GET/PATCH /prestadores/mio` y `GET /prestadores/:id` quedan para B5. `NegocioRepository` acepta `prestadorId` internamente, pero los DTO de A-01/E-21 no cambian. | Evita inventar rutas fuera del bloque y mantiene compatibles los contratos existentes. |
+| OLA2B1-06 | `negocio.prestador_id` se rellena con `NULL` de forma explícita en el `up`; ningún negocio existente se asigna automáticamente a un prestador. | Hace reproducible el estado de la base sin depender de que esté vacía. |
+| OLA2B1-07 | `prestador.actualizado_en` usa el trigger propio `set_prestador_actualizado_en` en lugar de `set_updated_at()`. | La función de la migración Base escribe `NEW.updated_at`, pero la columna del modelo v2 se llama `actualizado_en`. |

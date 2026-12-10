@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 export interface FilaNegocio {
   id: string;
   propietario_id: string | null;
+  prestador_id: string | null;
   nombre: string;
   categoria_id: number;
   contacto: ContactoNegocio;
@@ -30,6 +31,8 @@ export interface CambiosNegocio {
   categoriaId?: number;
   contacto?: ContactoNegocio;
   propietarioId?: string;
+  /** Vínculo con el prestador; `null` lo desasigna (OLA-2-B1). */
+  prestadorId?: string | null;
 }
 
 /**
@@ -92,6 +95,10 @@ export class NegocioRepository {
     if (cambios.propietarioId !== undefined) {
       parametros.push(cambios.propietarioId);
       asignaciones.push(`propietario_id = $${parametros.length}::uuid`);
+    }
+    if (cambios.prestadorId !== undefined) {
+      parametros.push(cambios.prestadorId);
+      asignaciones.push(`prestador_id = $${parametros.length}::uuid`);
     }
 
     if (asignaciones.length === 0) {
