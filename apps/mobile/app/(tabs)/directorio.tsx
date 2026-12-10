@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { useRouter } from 'expo-router';
@@ -10,6 +10,7 @@ import { PoiFila } from '@/features/catalogo/components/PoiFila';
 import { formatearFechaSincronizacion } from '@/features/catalogo/formato';
 import {
   PLATAFORMA_ANDROID,
+  PAGINACION_DIRECTORIO,
   RENDIMIENTO_LISTA,
   TECLADO_LISTA,
   TIPO_BANNER,
@@ -52,15 +53,17 @@ export default function PantallaDirectorio() {
     [router],
   );
 
+  const firmaFiltros = JSON.stringify([
+    filtros.q,
+    filtros.categorias,
+    filtros.costoMax,
+    filtros.municipioId,
+    filtros.tiempoMaxMin,
+  ]);
   const textoConteo = `${pois.length} ${t('directorio.opciones')}`;
   const fechaSync = formatearFechaSincronizacion(ultimaSincronizacion);
   const mensajeOffline =
     fechaSync === null ? t('inicio.sinSincronizar') : `${t('inicio.datosDel')} ${fechaSync}`;
-
-  const renderPoi = useCallback(
-    ({ item }: { item: PoiVista }) => <PoiFila onPress={abrirPoi} poi={item} />,
-    [abrirPoi],
-  );
 
   return (
     <Pantalla titulo={t('pestanas.directorio')} testID={TESTID.inicioLista}>
@@ -110,52 +113,14 @@ export default function PantallaDirectorio() {
       {cargando && todos.length === 0 ? (
         <Cargando mensaje={t('inicio.cargando')} />
       ) : (
-        <FlatList
-          contentContainerStyle={estilos.listaContenido}
-          data={pois}
-          initialNumToRender={RENDIMIENTO_LISTA.iniciales}
-          keyboardShouldPersistTaps={TECLADO_LISTA.persistente}
-          keyExtractor={(poi) => poi.id}
-          maxToRenderPerBatch={RENDIMIENTO_LISTA.lote}
-          removeClippedSubviews={Platform.OS === PLATAFORMA_ANDROID}
-          testID={TESTID.inicioFlatList}
-          updateCellsBatchingPeriod={RENDIMIENTO_LISTA.actualizacionMs}
-          windowSize={RENDIMIENTO_LISTA.ventana}
-          ListEmptyComponent={
-            <View style={estilos.vacio}>
-              <EstadoVacio
-                mensaje={
-                  hayFiltrosActivos
-                    ? t('inicio.sinResultadosDetalle')
-                    : t('inicio.vacioDetalle')
-                }
-                testID={TESTID.inicioVacio}
-                titulo={
-                  hayFiltrosActivos
-                    ? t('inicio.sinResultadosTitulo')
-                    : t('inicio.vacioTitulo')
-                }
-              />
-              {hayFiltrosActivos ? (
-                <Boton
-                  etiqueta={t('inicio.limpiarFiltros')}
-                  onPress={limpiarFiltros}
-                  testID={TESTID.inicioLimpiarFiltros}
-                  variante={VARIANTE.secundario}
-                />
-              ) : null}
-            </View>
-          }
-          refreshControl={
-            <RefreshControl
-              colors={[colores.verdeAventuraTexto]}
-              onRefresh={() => void recargar()}
-              refreshing={sincronizando}
-              tintColor={colores.verdeAventuraTexto}
-            />
-          }
-          renderItem={renderPoi}
-          style={estilos.lista}
+        <ListaDirectorio
+          key={firmaFiltros}
+          abrirPoi={abrirPoi}
+          hayFiltrosActivos={hayFiltrosActivos}
+          limpiarFiltros={limpiarFiltros}
+          pois={pois}
+          recargar={recargar}
+          sincronizando={sincronizando}
         />
       )}
     </Pantalla>
@@ -188,3 +153,93 @@ const estilos = StyleSheet.create({
     paddingVertical: espacio.lg,
   },
 });
+
+type PropsListaDirectorio = {
+  pois: PoiVista[];
+  abrirPoi: (id: string) => void;
+  sincronizando: boolean;
+  recargar: () => Promise<void>;
+  hayFiltrosActivos: boolean;
+  limpiarFiltros: () => void;
+};
+
+function ListaDirectorio({
+  pois,
+  abrirPoi,
+  sincronizando,
+  recargar,
+  hayFiltrosActivos,
+  limpiarFiltros,
+}: PropsListaDirectorio) {
+  const [cantidadVisible, setCantidadVisible] = useState<number>(
+    PAGINACION_DIRECTORIO.iniciales,
+  );
+  const poisVisibles = useMemo(
+    () => pois.slice(0, cantidadVisible),
+    [cantidadVisible, pois],
+  );
+  const cargarMas = useCallback(() => {
+    if (cantidadVisible >= pois.length) {
+      return;
+    }
+    setCantidadVisible(
+      Math.min(cantidadVisible + PAGINACION_DIRECTORIO.lote, pois.length),
+    );
+  }, [cantidadVisible, pois.length]);
+  const renderPoi = useCallback(
+    ({ item }: { item: PoiVista }) => <PoiFila onPress={abrirPoi} poi={item} />,
+    [abrirPoi],
+  );
+
+  return (
+    <FlatList
+      contentContainerStyle={estilos.listaContenido}
+      data={poisVisibles}
+      initialNumToRender={RENDIMIENTO_LISTA.iniciales}
+      keyboardShouldPersistTaps={TECLADO_LISTA.persistente}
+      keyExtractor={(poi) => poi.id}
+      maxToRenderPerBatch={RENDIMIENTO_LISTA.lote}
+      onEndReached={cargarMas}
+      onEndReachedThreshold={PAGINACION_DIRECTORIO.umbral}
+      removeClippedSubviews={Platform.OS === PLATAFORMA_ANDROID}
+      testID={TESTID.inicioFlatList}
+      updateCellsBatchingPeriod={RENDIMIENTO_LISTA.actualizacionMs}
+      windowSize={RENDIMIENTO_LISTA.ventana}
+      ListEmptyComponent={
+        <View style={estilos.vacio}>
+          <EstadoVacio
+            mensaje={
+              hayFiltrosActivos
+                ? t('inicio.sinResultadosDetalle')
+                : t('inicio.vacioDetalle')
+            }
+            testID={TESTID.inicioVacio}
+            titulo={
+              hayFiltrosActivos
+                ? t('inicio.sinResultadosTitulo')
+                : t('inicio.vacioTitulo')
+            }
+          />
+          {hayFiltrosActivos ? (
+            <Boton
+              etiqueta={t('inicio.limpiarFiltros')}
+              onPress={limpiarFiltros}
+              testID={TESTID.inicioLimpiarFiltros}
+              variante={VARIANTE.secundario}
+            />
+          ) : null}
+        </View>
+      }
+      refreshControl={
+        <RefreshControl
+          colors={[colores.verdeAventuraTexto]}
+          onRefresh={() => void recargar()}
+          refreshing={sincronizando}
+          tintColor={colores.verdeAventuraTexto}
+        />
+      }
+      renderItem={renderPoi}
+      style={estilos.lista}
+    />
+  );
+}

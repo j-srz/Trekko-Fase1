@@ -61,7 +61,7 @@ describe('pantalla Inicio (UI-01)', () => {
   it('muestra el buscador, la sección de lugares y el estado vacío', async () => {
     await render(<PantallaInicio />);
 
-    expect(screen.getByText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
+    expect(screen.getByLabelText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
     expect(screen.getByText(cadenas.inicio.vacioTitulo)).toBeOnTheScreen();
     expect(screen.queryByText(cadenas.inicio.seccionHospedaje)).toBeNull();
   });

@@ -44,6 +44,7 @@ export interface FilaPoiResumen {
   destacado: boolean;
   puntuacion_visible: string | null;
   num_resenas: number;
+  imagen_url: string | null;
   contacto: ContactoPoi;
   horario: Horario;
   distancia_m?: number;
@@ -53,6 +54,7 @@ export interface FilaPoiResumen {
 export interface FilaPoiDelta extends FilaPoiResumen {
   activo: boolean;
   actualizado_en: Date;
+  duracion_visita_min: number;
 }
 
 /** Proyección de E-09. */
@@ -113,6 +115,18 @@ export interface FilaPoiAdmin {
   updated_at: Date;
 }
 
+export interface FiltrosPoiAdmin {
+  page: number;
+  limit: number;
+  activo?: boolean;
+  q?: string;
+}
+
+export interface ResultadoPoiAdmin {
+  filas: FilaPoiAdmin[];
+  total: number;
+}
+
 /** Datos ya validados para un alta o una importación de POI. */
 export interface DatosPoiAdmin {
   nombre: string;
@@ -143,6 +157,7 @@ export interface CambiosPoiAdmin {
   contacto?: ContactoPoi;
   direccion?: string;
   negocioId?: string;
+  activo?: boolean;
 }
 
 interface UbicacionPoi {
@@ -163,6 +178,7 @@ const COLUMNAS_RESUMEN = `
   p.destacado,
   p.puntuacion_visible,
   p.num_resenas,
+  p.fotos[1] AS imagen_url,
   p.contacto,
   p.horario,
   c.id AS categoria_id,
@@ -291,7 +307,8 @@ export class PoiRepository {
         SELECT
           ${COLUMNAS_RESUMEN},
           p.activo,
-          p.updated_at AS actualizado_en
+          p.updated_at AS actualizado_en,
+          p.duracion_visita_min
         FROM poi p
         JOIN categoria c ON c.id = p.categoria_id
         ${where}
@@ -558,6 +575,61 @@ export class PoiRepository {
     return (await this.buscarAdminPorId(filas[0].id)) as FilaPoiAdmin;
   }
 
+  async listarAdmin(filtros: FiltrosPoiAdmin): Promise<ResultadoPoiAdmin> {
+    const parametros: unknown[] = [filtros.activo ?? null, filtros.q ?? null];
+    const where = `
+      WHERE ($1::boolean IS NULL OR p.activo = $1)
+        AND (
+          $2::text IS NULL
+          OR p.nombre ILIKE '%' || $2 || '%'
+          OR c.nombre ILIKE '%' || $2 || '%'
+          OR m.nombre ILIKE '%' || $2 || '%'
+        )
+    `;
+
+    const totales = await this.dataSource.query<Array<{ total: number }>>(
+      `
+        SELECT count(*)::int AS total
+        FROM poi p
+        JOIN categoria c ON c.id = p.categoria_id
+        JOIN municipio m ON m.id = p.municipio_id
+        ${where}
+      `,
+      parametros,
+    );
+
+    const filas = await this.dataSource.query<FilaPoiAdmin[]>(
+      `
+        SELECT
+          p.id, p.nombre, p.descripcion,
+          p.municipio_id,
+          ST_Y(p.ubicacion) AS lat,
+          ST_X(p.ubicacion) AS lng,
+          p.costo_promedio,
+          p.duracion_visita_min,
+          p.horario,
+          p.contacto,
+          p.direccion,
+          p.negocio_id,
+          p.activo,
+          p.created_at,
+          p.updated_at,
+          c.id AS categoria_id,
+          c.slug AS categoria_slug,
+          c.nombre AS categoria_nombre
+        FROM poi p
+        JOIN categoria c ON c.id = p.categoria_id
+        JOIN municipio m ON m.id = p.municipio_id
+        ${where}
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT $3 OFFSET $4
+      `,
+      [...parametros, filtros.limit, (filtros.page - 1) * filtros.limit],
+    );
+
+    return { filas, total: totales[0]?.total ?? 0 };
+  }
+
   /** Ficha completa para el panel; incluye POIs inactivos. */
   async buscarAdminPorId(id: string): Promise<FilaPoiAdmin | null> {
     const filas = await this.dataSource.query<FilaPoiAdmin[]>(
@@ -646,6 +718,10 @@ export class PoiRepository {
     if (cambios.negocioId !== undefined) {
       parametros.push(cambios.negocioId);
       asignaciones.push(`negocio_id = $${parametros.length}::uuid`);
+    }
+    if (cambios.activo !== undefined) {
+      parametros.push(cambios.activo);
+      asignaciones.push(`activo = $${parametros.length}`);
     }
 
     if (asignaciones.length === 0) {

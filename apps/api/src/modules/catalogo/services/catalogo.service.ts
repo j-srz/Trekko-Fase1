@@ -307,6 +307,7 @@ export class CatalogoService {
           ? null
           : Number(fila.puntuacion_visible),
       numResenas: fila.num_resenas,
+      imagenUrl: fila.imagen_url,
       enlaces: this.enlaces.construir(fila.contacto ?? {}),
     };
 
@@ -322,6 +323,8 @@ export class CatalogoService {
       ...this.aResumen(fila, ahora),
       activo: fila.activo,
       actualizadoEn: new Date(fila.actualizado_en).toISOString(),
+      horario: this.horarioDe(fila),
+      duracionVisitaMin: fila.duracion_visita_min,
     };
   }
 

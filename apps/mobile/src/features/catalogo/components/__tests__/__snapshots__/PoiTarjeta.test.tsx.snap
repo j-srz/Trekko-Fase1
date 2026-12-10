@@ -37,44 +37,37 @@ exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de l
   testID="poi-tarjeta"
 >
   <View
-    accessible={false}
     style={
       {
         "backgroundColor": "#FFFFFF",
         "borderColor": "#D5DBDE",
-        "borderRadius": 16,
+        "borderRadius": 12,
         "borderWidth": 1,
-        "elevation": 2,
-        "gap": 8,
-        "padding": 16,
-        "shadowColor": "#0A3641",
-        "shadowOffset": {
-          "height": 4,
-          "width": 0,
-        },
-        "shadowOpacity": 0.08,
-        "shadowRadius": 9,
+        "gap": 0,
+        "overflow": "hidden",
+        "padding": 0,
       }
     }
   >
     <View
       style={
-        {
-          "alignItems": "center",
-          "flexDirection": "row",
-          "gap": 8,
-        }
+        [
+          {
+            "backgroundColor": "#E6F7F0",
+            "height": 96,
+            "overflow": "hidden",
+            "position": "relative",
+          },
+          null,
+        ]
       }
     >
       <View
         style={
           {
             "alignItems": "center",
-            "backgroundColor": "#E6F7F0",
-            "borderRadius": 12,
-            "height": 48,
+            "flex": 1,
             "justifyContent": "center",
-            "width": 48,
           }
         }
       >
@@ -88,7 +81,7 @@ exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de l
             [
               {
                 "color": "#0A3641",
-                "fontSize": 22,
+                "fontSize": 28,
               },
               undefined,
               {
@@ -103,153 +96,44 @@ exports[`PoiTarjeta (FRONT-04 tarea 6) adjunta un snapshot de accesibilidad de l
           
         </Text>
       </View>
-      <View
-        style={
-          {
-            "flexShrink": 1,
-            "gap": 4,
-          }
-        }
-      >
-        <View
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 8,
-            }
-          }
-        >
-          <Text
-            allowFontScaling={true}
-            style={
-              {
-                "color": "#0A3641",
-                "flexShrink": 1,
-                "fontSize": 18,
-                "fontWeight": "600",
-                "lineHeight": 26,
-              }
-            }
-          >
-            Fonda La Esquina
-          </Text>
-        </View>
-        <Text
-          allowFontScaling={true}
-          style={
-            {
-              "color": "#00754A",
-              "fontSize": 11,
-              "fontWeight": "700",
-              "letterSpacing": 0.5,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Restaurante
-        </Text>
-      </View>
-    </View>
-    <View
-      accessibilityLabel="Abierto ahora"
-      accessible={false}
-      style={
-        [
-          {
-            "alignItems": "center",
-            "alignSelf": "flex-start",
-            "borderRadius": 999,
-            "flexDirection": "row",
-            "gap": 4,
-            "paddingHorizontal": 8,
-            "paddingVertical": 4,
-          },
-          {
-            "backgroundColor": "#E6F7F0",
-          },
-        ]
-      }
-    >
-      <Text
-        accessibilityElementsHidden={true}
-        accessible={false}
-        allowFontScaling={false}
-        importantForAccessibility="no-hide-descendants"
-        selectable={false}
-        style={
-          [
-            {
-              "color": "#00754A",
-              "fontSize": 16,
-            },
-            undefined,
-            {
-              "fontFamily": "ionicons",
-              "fontStyle": "normal",
-              "fontWeight": "normal",
-            },
-            {},
-          ]
-        }
-      >
-        
-      </Text>
-      <Text
-        allowFontScaling={true}
-        style={
-          [
-            {
-              "flexShrink": 1,
-              "fontSize": 14,
-              "fontWeight": "600",
-              "lineHeight": 20,
-            },
-            {
-              "color": "#00754A",
-            },
-          ]
-        }
-      >
-        Abierto ahora
-      </Text>
     </View>
     <View
       style={
         {
-          "flexDirection": "row",
-          "flexWrap": "wrap",
-          "gap": 8,
+          "gap": 4,
           "justifyContent": "space-between",
+          "minHeight": 76,
+          "padding": 8,
         }
       }
     >
       <Text
         allowFontScaling={true}
+        numberOfLines={2}
         style={
           {
             "color": "#0A3641",
+            "flexShrink": 1,
             "fontSize": 14,
-            "fontWeight": "400",
+            "fontWeight": "700",
             "lineHeight": 20,
           }
         }
       >
-        120 pesos
+        Fonda La Esquina
       </Text>
       <Text
         allowFontScaling={true}
         style={
           {
             "color": "#0A3641",
-            "fontSize": 14,
+            "fontSize": 12,
             "fontWeight": "400",
-            "lineHeight": 20,
+            "lineHeight": 16,
           }
         }
       >
-        Sin reseñas aún
+        120 pesos
       </Text>
     </View>
   </View>

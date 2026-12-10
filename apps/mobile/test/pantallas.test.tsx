@@ -40,6 +40,6 @@ describe('pestañas', () => {
   it('Inicio no tiene título de pantalla y muestra el buscador (diseño UI-01)', async () => {
     await render(<PantallaInicio />);
 
-    expect(screen.getByText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
+    expect(screen.getByLabelText(cadenas.inicio.buscadorEtiqueta)).toBeOnTheScreen();
   });
 });

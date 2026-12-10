@@ -6,6 +6,19 @@ import { database } from '../database';
 import { Poi } from '../modelos';
 import { NOMBRES_TABLAS } from '../schema';
 
+export function actualizarFotosResumen(
+  fotosActuales: string[] | null,
+  imagenUrl: string | null | undefined,
+): string[] | null {
+  if (imagenUrl === undefined) {
+    return fotosActuales;
+  }
+  if (imagenUrl === null) {
+    return [];
+  }
+  return [imagenUrl, ...(fotosActuales ?? []).filter((foto) => foto !== imagenUrl)];
+}
+
 /**
  * Columnas que afectan a la tarjeta y a los filtros de Inicio. La lista debe
  * volver a emitirse cuando la ficha cachea detalle (horario, duración,
@@ -20,6 +33,7 @@ const COLUMNAS_TARJETA = [
   'destacado',
   'puntuacion_visible',
   'num_resenas',
+  'fotos_json',
   'horario_json',
   'duracion_visita_min',
   'descripcion',
@@ -46,6 +60,40 @@ export class PoiLocalRepo {
           p._raw.id = delta.id;
           this.aplicarDelta(p, delta);
         });
+      }
+    });
+  }
+
+  /** Aplica una página E-10 con una sola transacción local. */
+  async aplicarDeltas(deltas: PoiDelta[]): Promise<void> {
+    if (deltas.length === 0) {
+      return;
+    }
+
+    const coleccion = this.coleccion;
+    const unicos = [...new Map(deltas.map((delta) => [delta.id, delta])).values()];
+    const ids = unicos.map((delta) => delta.id);
+    await database.write(async () => {
+      const existentes = await coleccion.query(Q.where('id', Q.oneOf(ids))).fetch();
+      const existentesPorId = new Map(existentes.map((poi) => [poi.id, poi]));
+      const operaciones = unicos.flatMap((delta) => {
+        const existente = existentesPorId.get(delta.id);
+        if (!delta.activo) {
+          return existente ? [existente.prepareDestroyPermanently()] : [];
+        }
+        if (existente) {
+          return [existente.prepareUpdate((poi) => this.aplicarDelta(poi, delta))];
+        }
+        return [
+          coleccion.prepareCreate((poi) => {
+            poi._raw.id = delta.id;
+            this.aplicarDelta(poi, delta);
+          }),
+        ];
+      });
+
+      if (operaciones.length > 0) {
+        await database.batch(...operaciones);
       }
     });
   }
@@ -152,6 +200,12 @@ export class PoiLocalRepo {
 
   private aplicarDelta(p: Poi, delta: PoiDelta): void {
     this.aplicarResumen(p, delta);
+    if (delta.horario !== undefined) {
+      p.horarioJson = delta.horario;
+    }
+    if (delta.duracionVisitaMin !== undefined) {
+      p.duracionVisitaMin = delta.duracionVisitaMin;
+    }
     p.activo = delta.activo;
     p.actualizadoEn = Date.parse(delta.actualizadoEn);
   }
@@ -168,6 +222,7 @@ export class PoiLocalRepo {
     p.destacado = resumen.destacado;
     p.puntuacionVisible = resumen.puntuacionVisible;
     p.numResenas = resumen.numResenas;
+    p.fotosJson = actualizarFotosResumen(p.fotosJson, resumen.imagenUrl);
     p.enlacesJson = resumen.enlaces;
   }
 }

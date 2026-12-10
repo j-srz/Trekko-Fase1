@@ -42,14 +42,23 @@ describe('PoiTarjeta (FRONT-04 tarea 6)', () => {
   it('nunca muestra calificación sin número de reseñas', async () => {
     await render(<PoiTarjeta ahora={AHORA} onPress={jest.fn()} poi={FONDA} />);
 
-    expect(screen.getByText(cadenas.catalogo.sinResenas)).toBeOnTheScreen();
+    expect(screen.queryByText(cadenas.catalogo.sinResenas)).toBeNull();
+  });
+
+  it('muestra la calificación en la esquina de la foto cuando existe', async () => {
+    const calificada = crearPoiVista({ ...FONDA, puntuacionVisible: 4.5 });
+    await render(<PoiTarjeta ahora={AHORA} onPress={jest.fn()} poi={calificada} />);
+
+    expect(screen.getByText('4.5')).toBeOnTheScreen();
   });
 
   it('anuncia "Horario no disponible" cuando aún no hay horario cacheado', async () => {
     const sinHorario = crearPoiVista({ nombre: 'Kiosco', categoria: { id: 2, slug: 'otro', nombre: 'Otro' } });
     await render(<PoiTarjeta ahora={AHORA} onPress={jest.fn()} poi={sinHorario} />);
 
-    expect(screen.getByText(cadenas.catalogo.estado.desconocido)).toBeOnTheScreen();
+    expect(screen.getByTestId(TESTID.tarjeta).props.accessibilityLabel).toContain(
+      cadenas.catalogo.estado.desconocido,
+    );
   });
 
   it('adjunta un snapshot de accesibilidad de la tarjeta', async () => {

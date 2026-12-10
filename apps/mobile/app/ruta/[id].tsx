@@ -1,18 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useConectividad } from '@/core/conectividad/use-conectividad';
 import { t } from '@/core/i18n/es';
-import { colores, espacio, radio, tipografia } from '@/core/theme/tokens';
+import { colores, elevacion, espacio, radio, tipografia } from '@/core/theme/tokens';
 import {
-  textoAutorRuta,
-  textoCostoRuta,
-  textoDetalleParadaRuta,
-  textoDuracionRuta,
-  textoParadaRuta,
-  textoUsos,
+  formatearDuracion,
+  formatearMxn,
 } from '@/features/itinerarios/formato';
 import { useRuta } from '@/features/itinerarios/hooks/useRutas';
 import {
@@ -25,7 +21,33 @@ import {
 } from '@/features/itinerarios/types';
 import { TONO_SIN_FOTO } from '@/features/catalogo/types';
 import { esFechaCalendario, fechaLocalHoy } from '@/features/itinerarios/validacion';
-import { Banner, Boton, Campo, Cargando, EstadoVacio, Pantalla, SinFoto, Tarjeta } from '@/shared/ui';
+import {
+  Banner,
+  Boton,
+  Campo,
+  Cargando,
+  EstadoVacio,
+  Icono,
+  Pantalla,
+  SinFoto,
+  Tarjeta,
+} from '@/shared/ui';
+
+const ICONO_VOLVER = 'arrow-back-outline' as const;
+const ICONO_UBICACION = 'location-outline' as const;
+const TITULO_ITINERARIO = 'Itinerario';
+const ETIQUETA_RECORRIDO = 'TU RECORRIDO';
+const TEXTO_RUTA_COMPARTIDA = 'Ruta compartida por:';
+const TEXTO_MUNICIPIO_PENDIENTE = 'Ubicación del municipio por confirmar';
+const TEXTO_ALIAS_PENDIENTE = 'Alias no disponible';
+
+function textoCostoParada(costo: number): string {
+  return `${t('itinerarios.rutas.costo')}: ${formatearMxn(costo)}`;
+}
+
+function etiquetaVerFicha(nombre: string): string {
+  return `${t('itinerarios.rutas.verFicha')}: ${nombre}`;
+}
 
 /** Detalle de una ruta publicada y "Usar esta ruta" (FRONT-06 tarea 6). */
 export default function PantallaRuta() {
@@ -57,8 +79,8 @@ export default function PantallaRuta() {
     }
   };
 
-  // Barra de acción fija (DESIGN.md §6.9, UI-01): «Usar esta ruta» y dos
-  // acciones sin contrato en Fase 1, deshabilitadas.
+  // Se conservan las acciones y testID actuales: solo «Usar esta ruta» tiene
+  // comportamiento disponible en Fase 1.
   const pie =
     ruta === null ? undefined : (
       <View style={estilos.pie}>
@@ -97,13 +119,7 @@ export default function PantallaRuta() {
     ruta?.tipo === 'original' ? t('itinerarios.originalsTitulo') : t('itinerarios.rutas.comunitaria');
 
   return (
-    <Pantalla conScroll pie={pie} titulo={t('itinerarios.rutas.titulo')}>
-      <Boton
-        etiqueta={t('itinerarios.volver')}
-        onPress={() => router.back()}
-        variante={VARIANTE.texto}
-      />
-
+    <Pantalla conScroll pie={pie}>
       {error !== null ? (
         <Banner
           etiquetaReintentar={t('comun.reintentar')}
@@ -124,25 +140,42 @@ export default function PantallaRuta() {
         />
       ) : (
         <View style={estilos.contenido} testID={TESTID.rutaDetalle}>
-          <SinFoto alto={200} etiqueta={etiquetaTipo} icono={ICONOS.ruta} />
-          <Text
-            accessibilityRole={ROLES.encabezado}
-            allowFontScaling
-            style={estilos.titulo}
-          >
-            {ruta.titulo}
-          </Text>
-          {ruta.descripcion !== null && ruta.descripcion.length > 0 ? (
-            <Text allowFontScaling style={estilos.parrafo}>
-              {ruta.descripcion}
-            </Text>
-          ) : null}
+          <View style={estilos.hero}>
+            {/* TODO: Conectar con DeepSeek - imagenUrl de portada de la ruta. */}
+            <SinFoto alto={196} etiqueta={etiquetaTipo} icono={ICONOS.ruta} />
+            <Pressable
+              accessibilityLabel={t('itinerarios.volver')}
+              accessibilityRole={ROLES.boton}
+              onPress={() => router.back()}
+              style={estilos.botonVolver}
+            >
+              <Icono color={colores.azulProfundo} name={ICONO_VOLVER} size={22} />
+            </Pressable>
+          </View>
 
-          {ruta.autor.nombre.length > 0 ? (
-            <Text allowFontScaling style={estilos.meta}>
-              {textoAutorRuta(ruta.autor.nombre)}
+          <View style={estilos.encabezadoRuta}>
+            <View style={estilos.chipTipo}>
+              <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={15} />
+              <Text allowFontScaling style={estilos.textoChipTipo}>
+                {etiquetaTipo}
+              </Text>
+            </View>
+            {/* TODO: Conectar con DeepSeek - categoriaSlug de la ruta. */}
+            <Text
+              accessibilityRole={ROLES.encabezado}
+              allowFontScaling
+              style={estilos.titulo}
+            >
+              {ruta.titulo}
             </Text>
-          ) : null}
+            {/* TODO: Conectar con DeepSeek - nombre del municipio y entidad federativa. */}
+            <View style={estilos.ubicacion}>
+              <Icono color={colores.textoSecundario} name={ICONO_UBICACION} size={17} />
+              <Text allowFontScaling style={estilos.meta}>
+                {TEXTO_MUNICIPIO_PENDIENTE}
+              </Text>
+            </View>
+          </View>
 
           <View style={estilos.estadisticas}>
             <View style={estilos.estadistica}>
@@ -155,40 +188,49 @@ export default function PantallaRuta() {
             </View>
             <View style={estilos.estadistica}>
               <Text allowFontScaling style={estilos.estadisticaValor}>
-                {textoDuracionRuta(ruta.duracionMin)}
-              </Text>
-              <Text allowFontScaling style={estilos.meta}>
-                {t('itinerarios.rutas.enTotal')}
-              </Text>
-            </View>
-            <View style={estilos.estadistica}>
-              <Text allowFontScaling style={estilos.estadisticaValor}>
-                {textoCostoRuta(ruta.costoEstimado)}
+                {formatearMxn(ruta.costoEstimado)}
               </Text>
               <Text allowFontScaling style={estilos.meta}>
                 {t('itinerarios.rutas.costo')}
               </Text>
             </View>
+            <View style={estilos.estadistica}>
+              <Text allowFontScaling style={estilos.estadisticaValor}>
+                {formatearDuracion(ruta.duracionMin)}
+              </Text>
+              <Text allowFontScaling style={estilos.meta}>
+                {t('itinerarios.rutas.enTotal')}
+              </Text>
+            </View>
           </View>
 
-          <Text allowFontScaling style={estilos.meta}>
-            {textoUsos(ruta.usos)}
-          </Text>
-
-          <View style={estilos.seccion}>
-            <Text
-              accessibilityRole={ROLES.encabezado}
-              allowFontScaling
-              style={estilos.subtitulo}
-            >
-              {t('itinerarios.rutas.paradas')}
+          {ruta.descripcion !== null && ruta.descripcion.length > 0 ? (
+            <Text allowFontScaling style={estilos.parrafo}>
+              {ruta.descripcion}
             </Text>
+          ) : null}
+
+          <Tarjeta>
+            <View style={estilos.encabezadoItinerario}>
+              <View>
+                <Text allowFontScaling style={estilos.eyebrow}>
+                  {ETIQUETA_RECORRIDO}
+                </Text>
+                <Text
+                  accessibilityRole={ROLES.encabezado}
+                  allowFontScaling
+                  style={estilos.subtitulo}
+                >
+                  {TITULO_ITINERARIO}
+                </Text>
+              </View>
+            </View>
             {ruta.paradas.length === 0 ? (
               <Text allowFontScaling style={estilos.parrafo}>
                 {t('itinerarios.rutas.sinParadas')}
               </Text>
             ) : (
-              // Timeline vertical (DESIGN.md §6.11): guía verde + puntos.
+              // TODO: Conectar con DeepSeek - dia, horaLlegada y trasladoMin por parada.
               <View style={estilos.paradas}>
                 <View style={estilos.guia} />
                 {ruta.paradas.map((parada) => (
@@ -200,35 +242,80 @@ export default function PantallaRuta() {
                       <View style={estilos.punto} />
                     </View>
                     <View style={estilos.parada}>
-                      <Text allowFontScaling style={estilos.paradaTitulo}>
-                        {textoParadaRuta(parada.orden, parada.nombre)}
-                      </Text>
+                      <View style={estilos.filaParadaTitulo}>
+                        <Text allowFontScaling style={estilos.paradaTitulo}>
+                          {parada.nombre}
+                        </Text>
+                        <View style={estilos.duracionPildora}>
+                          <Text allowFontScaling style={estilos.duracionTexto}>
+                            {formatearDuracion(parada.duracionVisitaMin)}
+                          </Text>
+                        </View>
+                      </View>
                       <Text allowFontScaling style={estilos.meta}>
-                        {textoDetalleParadaRuta(
-                          parada.duracionVisitaMin,
-                          parada.costoPromedio,
-                        )}
+                        {textoCostoParada(parada.costoPromedio)}
                       </Text>
-                      <Boton
-                        etiqueta={t('itinerarios.rutas.verFicha')}
+                      <Pressable
+                        accessibilityLabel={etiquetaVerFicha(parada.nombre)}
+                        accessibilityRole={ROLES.boton}
                         onPress={() => router.push(`/poi/${parada.poiId}`)}
-                        variante={VARIANTE.texto}
-                      />
+                        style={estilos.enlaceFicha}
+                      >
+                        <Text allowFontScaling style={estilos.textoEnlace}>
+                          {t('itinerarios.rutas.verFicha')}
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
                 ))}
               </View>
             )}
-          </View>
+            <Campo
+              ayuda={t('itinerarios.formulario.fechaAyuda')}
+              error={errorFecha}
+              etiqueta={t('itinerarios.rutas.fecha')}
+              marcador={t('itinerarios.rutas.fechaMarcador')}
+              onChangeText={setFecha}
+              testID={TESTID.rutaFecha}
+              valor={fecha}
+            />
+          </Tarjeta>
 
-          {/* El mapa real de la ruta necesita coordenadas por parada, que
-              E-15 todavía no devuelve; la vista previa es decorativa. */}
+          {ruta.autor.nombre.length > 0 ? (
+            <View style={estilos.autor}>
+              <Text allowFontScaling style={estilos.tituloAutor}>
+                {TEXTO_RUTA_COMPARTIDA}
+              </Text>
+              <View style={estilos.filaAutor}>
+                <View style={estilos.avatarAutor}>
+                  <Text allowFontScaling style={estilos.inicialesAutor}>
+                    {ruta.autor.nombre.slice(0, 1).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={estilos.datosAutor}>
+                  <Text allowFontScaling style={estilos.nombreAutor}>
+                    {ruta.autor.nombre}
+                  </Text>
+                  {/* TODO: Conectar con DeepSeek - alias público del autor. */}
+                  <Text allowFontScaling style={estilos.meta}>
+                    {TEXTO_ALIAS_PENDIENTE}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
           <Tarjeta>
-            <Text allowFontScaling style={estilos.subtitulo}>
+            <Text
+              accessibilityRole={ROLES.encabezado}
+              allowFontScaling
+              style={estilos.subtitulo}
+            >
               {t('itinerarios.rutas.mapaTitulo')}
             </Text>
+            {/* TODO: Conectar con DeepSeek - coordenadas por parada para trazar el recorrido. */}
             <SinFoto
-              alto={120}
+              alto={210}
               etiqueta={t('itinerarios.rutas.mapaProximamente')}
               icono={ICONOS.ruta}
               redondeado={radio.tarjeta}
@@ -243,16 +330,6 @@ export default function PantallaRuta() {
               titulo={t('comun.sinConexion')}
             />
           ) : null}
-
-          <Campo
-            ayuda={t('itinerarios.formulario.fechaAyuda')}
-            error={errorFecha}
-            etiqueta={t('itinerarios.rutas.fecha')}
-            marcador={t('itinerarios.rutas.fechaMarcador')}
-            onChangeText={setFecha}
-            testID={TESTID.rutaFecha}
-            valor={fecha}
-          />
         </View>
       )}
     </Pantalla>
@@ -262,13 +339,96 @@ export default function PantallaRuta() {
 const estilos = StyleSheet.create({
   contenido: {
     gap: espacio.md,
+    paddingBottom: espacio.xs,
+  },
+  hero: {
+    position: 'relative',
+  },
+  botonVolver: {
+    position: 'absolute',
+    top: espacio.md,
+    left: espacio.md,
+    width: 48,
+    height: 48,
+    borderRadius: radio.chip,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.superficie,
+    ...elevacion.tarjeta,
+  },
+  encabezadoRuta: {
+    gap: espacio.sm,
+  },
+  chipTipo: {
+    alignSelf: 'flex-start',
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs,
+    paddingHorizontal: espacio.sm,
+    borderRadius: radio.chip,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+  },
+  textoChipTipo: {
+    ...tipografia.pie,
+    fontWeight: '700',
+    color: colores.textoPrimario,
+  },
+  ubicacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs,
+  },
+  encabezadoItinerario: {
+    marginBottom: espacio.sm,
+  },
+  eyebrow: {
+    ...tipografia.etiqueta,
+    color: colores.verdeAventuraTexto,
+  },
+  autor: {
+    gap: espacio.sm,
+  },
+  tituloAutor: {
+    ...tipografia.secundario,
+    fontWeight: '700',
+    color: colores.textoPrimario,
+  },
+  filaAutor: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.sm,
+  },
+  avatarAutor: {
+    width: 44,
+    height: 44,
+    borderRadius: radio.chip,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.superficieSuave,
+  },
+  inicialesAutor: {
+    ...tipografia.secundario,
+    fontWeight: '700',
+    color: colores.azulProfundo,
+  },
+  datosAutor: {
+    flex: 1,
+    gap: 2,
+  },
+  nombreAutor: {
+    ...tipografia.secundario,
+    color: colores.textoPrimario,
   },
   titulo: {
     ...tipografia.titulo,
+    lineHeight: 30,
     color: colores.textoPrimario,
   },
   parrafo: {
-    ...tipografia.cuerpo,
+    ...tipografia.secundario,
     color: colores.textoPrimario,
   },
   meta: {
@@ -282,16 +442,16 @@ const estilos = StyleSheet.create({
     ...tipografia.subtitulo,
     color: colores.textoPrimario,
   },
-  /** Contenedor del timeline, con línea guía verde continua. */
   paradas: {
     position: 'relative',
-    gap: espacio.sm,
+    gap: espacio.xs,
+    marginBottom: espacio.md,
   },
   guia: {
     position: 'absolute',
-    left: 7,
-    top: espacio.md,
-    bottom: espacio.md,
+    left: 8,
+    top: espacio.lg,
+    bottom: espacio.lg,
     width: 2,
     borderRadius: 999,
     backgroundColor: colores.verdeAventura,
@@ -299,34 +459,63 @@ const estilos = StyleSheet.create({
   },
   paradaFila: {
     flexDirection: 'row',
+    gap: espacio.sm,
   },
   puntoColumna: {
-    width: 16,
+    width: 18,
     alignItems: 'center',
   },
   punto: {
-    width: 12,
-    height: 12,
+    width: 14,
+    height: 14,
     borderRadius: 999,
-    borderWidth: 2,
-    borderColor: colores.verdeAventura,
-    backgroundColor: colores.superficie,
-    marginTop: espacio.md + 2,
+    backgroundColor: colores.verdeAventura,
+    borderWidth: 3,
+    borderColor: colores.verdeSuave,
+    marginTop: espacio.md,
   },
-  /** Tarjeta suave incrustada de la parada (DESIGN.md §6.11). */
   parada: {
     flex: 1,
-    gap: espacio.xs,
-    padding: espacio.md,
+    gap: espacio.sm,
+    paddingVertical: espacio.md,
+    paddingHorizontal: espacio.sm,
     borderRadius: radio.boton,
-    backgroundColor: colores.superficieSuave,
+    borderBottomWidth: 1,
+    borderBottomColor: colores.borde,
   },
   paradaTitulo: {
-    ...tipografia.cuerpo,
+    ...tipografia.secundario,
     fontWeight: '700',
     color: colores.textoPrimario,
+    flex: 1,
   },
-  /** Barra de acción inferior fija (fuera del scroll). */
+  filaParadaTitulo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs,
+  },
+  duracionPildora: {
+    maxWidth: 112,
+    paddingHorizontal: espacio.xs,
+    paddingVertical: 2,
+    borderRadius: radio.chip,
+    backgroundColor: colores.superficieSuave,
+  },
+  duracionTexto: {
+    ...tipografia.pie,
+    color: colores.textoSecundario,
+  },
+  enlaceFicha: {
+    minHeight: 36,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: espacio.xs,
+  },
+  textoEnlace: {
+    ...tipografia.pie,
+    fontWeight: '700',
+    color: colores.verdeAventuraTexto,
+  },
   pie: {
     gap: espacio.sm,
   },
@@ -344,10 +533,10 @@ const estilos = StyleSheet.create({
   },
   estadistica: {
     flex: 1,
-    gap: espacio.xs,
+    gap: 2,
   },
   estadisticaValor: {
-    ...tipografia.subtitulo,
+    ...tipografia.secundario,
     fontWeight: '700',
     color: colores.textoPrimario,
   },

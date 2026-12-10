@@ -4,6 +4,7 @@ import type {
   EnlacesPoi,
   MetaPaginacion,
   PoiDelta,
+  Horario,
   PoiResumen,
   PuntoGeo,
 } from '@trekko/contracts';
@@ -83,6 +84,13 @@ export class PoiResumenDto implements PoiResumen {
   @ApiProperty({ example: 0 })
   numResenas!: number;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Primera foto almacenada del POI; null si no tiene portada.',
+  })
+  imagenUrl?: string | null;
+
   @ApiProperty({ type: EnlacesPoiDto })
   enlaces!: EnlacesPoiDto;
 }
@@ -97,6 +105,20 @@ export class PoiDeltaDto extends PoiResumenDto implements PoiDelta {
     description: 'Marca `updated_at` para avanzar la sincronización.',
   })
   actualizadoEn!: string;
+
+  @ApiPropertyOptional({
+    type: Object,
+    nullable: true,
+    description: 'Horario semanal para generación local; ausente en servidores anteriores.',
+  })
+  horario?: Horario | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Duración de visita en minutos para generación local.',
+  })
+  duracionVisitaMin?: number | null;
 }
 
 export class MetaPaginacionDto implements MetaPaginacion {

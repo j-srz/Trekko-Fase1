@@ -9,8 +9,6 @@ import { Banner, Cargando, Icono } from '@/shared/ui';
 import {
   formatearDuracion,
   formatearMxn,
-  textoMetaRuta,
-  textoUsos,
 } from '@/features/itinerarios/formato';
 import { useRutasDestacadas } from '@/features/itinerarios/hooks/useRutas';
 import {
@@ -21,8 +19,10 @@ import {
   TIPO_BANNER,
 } from '@/features/itinerarios/types';
 
+const TITULO_RUTAS = 'Rutas recomendadas';
+
 /**
- * Sección "Trekko Originals" de Inicio (FRONT-06 tarea 6). Las rutas vienen
+ * Sección de rutas recomendadas de Inicio (FRONT-06 tarea 6). Las rutas vienen
  * del pull de E-15 a la caché local. Solo muestra rutas: la creación y la
  * gestión de itinerarios viven en la pestaña Itinerario (UI-01-25).
  *
@@ -39,10 +39,7 @@ export function RutasDestacadas() {
   return (
     <View style={estilos.contenedor} testID={TESTID.rutas}>
       <Text accessibilityRole={ROLES.encabezado} allowFontScaling style={estilos.titulo}>
-        {t('itinerarios.originalsTitulo')}
-      </Text>
-      <Text allowFontScaling style={estilos.detalle}>
-        {t('itinerarios.originalsDetalle')}
+        {TITULO_RUTAS}
       </Text>
 
       {error !== null ? (
@@ -79,20 +76,20 @@ export function RutasDestacadas() {
                 style={({ pressed }) => [estilos.tarjeta, pressed ? estilos.presionado : null]}
                 testID={testIdRuta(ruta.id)}
               >
-                <View style={estilos.filaTitulo}>
-                  <View style={estilos.iconoRuta}>
-                    <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={20} />
-                  </View>
-                  <Text allowFontScaling style={estilos.nombreRuta}>
-                    {ruta.titulo}
+                <View style={estilos.fotoRuta}>
+                  <Icono color={colores.azulProfundo} name={ICONOS.ruta} size={30} />
+                </View>
+                <Text allowFontScaling numberOfLines={2} style={estilos.nombreRuta}>
+                  {ruta.titulo}
+                </Text>
+                <View style={estilos.filaMeta}>
+                  <Text allowFontScaling style={estilos.metaCosto}>
+                    {formatearMxn(ruta.costoEstimado)}
+                  </Text>
+                  <Text allowFontScaling style={estilos.meta}>
+                    {formatearDuracion(ruta.duracionMin)}
                   </Text>
                 </View>
-                <Text allowFontScaling style={estilos.metaCosto}>
-                  {textoMetaRuta(ruta.costoEstimado, ruta.duracionMin)}
-                </Text>
-                <Text allowFontScaling style={estilos.meta}>
-                  {textoUsos(ruta.usos)}
-                </Text>
               </Pressable>
             );
           })}
@@ -111,6 +108,7 @@ const estilos = StyleSheet.create({
   },
   titulo: {
     ...tipografia.subtitulo,
+    fontWeight: '700',
     color: colores.textoPrimario,
   },
   detalle: {
@@ -121,21 +119,19 @@ const estilos = StyleSheet.create({
     gap: espacio.sm,
     paddingVertical: espacio.xs,
   },
-  /** Tarjeta elevada con bloque de icono (patrón Stitch de ruta, §6.1). */
   tarjeta: {
-    width: 232,
-    gap: espacio.xs,
-    padding: espacio.md,
-    borderRadius: radio.tarjeta,
+    width: 172,
+    overflow: 'hidden',
+    gap: espacio.sm,
+    paddingBottom: espacio.sm,
+    borderRadius: radio.boton,
     borderWidth: 1,
     borderColor: colores.borde,
     backgroundColor: colores.superficie,
     ...elevacion.tarjeta,
   },
-  iconoRuta: {
-    width: 40,
-    height: 40,
-    borderRadius: radio.boton,
+  fotoRuta: {
+    height: 86,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colores.verdeSuave,
@@ -143,24 +139,27 @@ const estilos = StyleSheet.create({
   presionado: {
     opacity: 0.85,
   },
-  filaTitulo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacio.sm,
-  },
   nombreRuta: {
-    ...tipografia.cuerpo,
+    ...tipografia.secundario,
     fontWeight: '700',
     color: colores.textoPrimario,
     flexShrink: 1,
+    paddingHorizontal: espacio.sm,
+  },
+  filaMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: espacio.xs,
   },
   metaCosto: {
-    ...tipografia.secundario,
+    ...tipografia.pie,
+    fontSize: 13,
     fontWeight: '600',
     color: colores.textoPrimario,
   },
   meta: {
-    ...tipografia.secundario,
+    ...tipografia.pie,
     color: colores.textoSecundario,
   },
 });

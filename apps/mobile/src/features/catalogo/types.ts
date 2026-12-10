@@ -113,6 +113,13 @@ export const RENDIMIENTO_LISTA = {
   actualizacionMs: 50,
 } as const;
 
+/** Paginación visible del Directorio; los resultados siguen viniendo de la caché local. */
+export const PAGINACION_DIRECTORIO = {
+  iniciales: 20,
+  lote: 20,
+  umbral: 0.5,
+} as const;
+
 /** Plataforma con recorte de celdas fuera de pantalla (FRONT-07). */
 export const PLATAFORMA_ANDROID = 'android';
 

@@ -3,7 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { cadenas } from '@/core/i18n/es';
 
 import { crearPoiVista } from '../../../../test/helpers/fakes-catalogo';
-import { FILTROS_INICIALES, RENDIMIENTO_LISTA, TESTID } from '../../catalogo/types';
+import {
+  FILTROS_INICIALES,
+  PAGINACION_DIRECTORIO,
+  RENDIMIENTO_LISTA,
+  TESTID,
+} from '../../catalogo/types';
 
 const mockPush = jest.fn();
 
@@ -87,7 +92,7 @@ describe('pestaña Directorio (UI-01)', () => {
     expect(mockPush).not.toHaveBeenCalledWith('/mapa');
   });
 
-  it('renderiza 300 POIs con la configuración de lotes de la lista', async () => {
+  it('carga el directorio en páginas y conserva el conteo completo', async () => {
     const muchos = Array.from({ length: 300 }, (_, indice) =>
       crearPoiVista({
         id: `poi-${indice}`,
@@ -102,8 +107,46 @@ describe('pestaña Directorio (UI-01)', () => {
     expect(lista.props.initialNumToRender).toBe(RENDIMIENTO_LISTA.iniciales);
     expect(lista.props.maxToRenderPerBatch).toBe(RENDIMIENTO_LISTA.lote);
     expect(lista.props.windowSize).toBe(RENDIMIENTO_LISTA.ventana);
+    expect(lista.props.data).toHaveLength(PAGINACION_DIRECTORIO.iniciales);
+    expect(screen.getByText(`300 ${cadenas.directorio.opciones}`)).toBeOnTheScreen();
     expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeGreaterThan(0);
     expect(screen.getAllByTestId(TESTID.tarjeta).length).toBeLessThanOrEqual(300);
+
+    await fireEvent(lista, 'onEndReached', { distanceFromEnd: 0 });
+
+    expect(screen.getByTestId(TESTID.inicioFlatList).props.data).toHaveLength(
+      PAGINACION_DIRECTORIO.iniciales + PAGINACION_DIRECTORIO.lote,
+    );
+    expect(screen.getByText(`300 ${cadenas.directorio.opciones}`)).toBeOnTheScreen();
+  });
+
+  it('reinicia la página visible cuando cambian los filtros', async () => {
+    const muchos = Array.from({ length: 60 }, (_, indice) =>
+      crearPoiVista({
+        id: `poi-${indice}`,
+        nombre: `Lugar ${indice}`,
+        categoria: { id: 1, slug: 'comida', nombre: 'Comida' },
+      }),
+    );
+    mockEstado = estadoBase({ pois: muchos, todos: muchos });
+    const vista = await render(<PantallaDirectorio />);
+    const lista = screen.getByTestId(TESTID.inicioFlatList);
+
+    await fireEvent(lista, 'onEndReached', { distanceFromEnd: 0 });
+    expect(screen.getByTestId(TESTID.inicioFlatList).props.data).toHaveLength(40);
+
+    mockEstado = estadoBase({
+      pois: muchos.slice(0, 25),
+      todos: muchos,
+      filtros: { ...FILTROS_INICIALES, q: 'Lugar' },
+      hayFiltrosActivos: true,
+    });
+    await vista.rerender(<PantallaDirectorio />);
+
+    expect(screen.getByText(`25 ${cadenas.directorio.opciones}`)).toBeOnTheScreen();
+    expect(screen.getByTestId(TESTID.inicioFlatList).props.data).toHaveLength(
+      PAGINACION_DIRECTORIO.iniciales,
+    );
   });
 
   it('distingue el vacío por filtros y ofrece limpiarlos', async () => {
