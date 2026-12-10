@@ -1,5 +1,6 @@
 import { dataSource } from '../src/database/data-source';
 import { FichaYLugar1796880177477 } from '../src/database/migrations/1796880177477-FichaYLugar';
+import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
 
 /**
  * DB-02 — esquema de Fase 1 (usuarios, catálogo, negocios y POIs).
@@ -777,10 +778,15 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
 
   it('down y up de la migración son reversibles y reproducen el backfill', async () => {
     const migracion = new FichaYLugar1796880177477();
+    // OLA-2-B3: `servicio`/`actividad`/`tarifa` y el trigger de ciclos dependen
+    // de `ficha` y `poi.lugar_padre_id`; se revierte B3 primero para probar el
+    // `down` de B2 de forma aislada.
+    const migracionB3 = new ServiciosActividadesTarifas1796881300000();
     const queryRunner = dataSource.createQueryRunner();
     await queryRunner.connect();
 
     try {
+      await migracionB3.down(queryRunner);
       await migracion.down(queryRunner);
 
       const objetos = await dataSource.query<
@@ -853,6 +859,7 @@ describe('OLA-2-B2 — ficha y lugar (migración FichaYLugar)', () => {
       expect(indicesMedia).toHaveLength(1);
 
       await migracion.up(queryRunner);
+      await migracionB3.up(queryRunner);
 
       const fichaRestaurada = await dataSource.query<
         Array<{ id: string; tipo: string; estado: string }>

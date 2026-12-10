@@ -1706,3 +1706,32 @@
 - `apps/api/test/db-esquema-f1.e2e-spec.ts`
 - `apps/api/test/catalogo.e2e-spec.ts`
 - `docs/DECISIONES.md`, `MODIFICACIONES.md`
+
+---
+
+## Fecha y Paso/Spec
+**2026-12-09 - Ola 2 / OLA-2-B3 (servicio, actividad, tarifa y jerarquía).**
+
+## Qué se agregó o cambió
+- Migración nueva `1796881300000-ServiciosActividadesTarifas.ts` (no se editó ninguna aplicada; la anterior es `1796880177477-FichaYLugar`):
+  - `servicio`: `ficha_id` PK/FK a `ficha` (`ON DELETE CASCADE`), `prestador_id` (`ON DELETE RESTRICT`), `lugar_id` (`ON DELETE SET NULL`), `punto_encuentro` (`Point,4326`), `area_cobertura` (`MultiPolygon,4326`), `nombre`, `clase` (`guia`/`tour`/`taller`/`renta`/`transporte`/`fotografia`), `modalidad` (`en_sitio`/`punto_encuentro`/`a_domicilio`/`zona`), duración min/max, `precio`, `unidad_precio`, `capacidad`, `idiomas[]`, `incluye[]`, `requiere_reserva`, `horario`, `temporada`, `estado`, `es_ejemplo` y timestamps con trigger propio. CHECK de ubicación (lugar, punto o área), área solo para modalidades móviles, duración coherente y renta en sitio.
+  - `actividad`: `ficha_id` PK/FK, `lugar_id`, `servicio_id`, `nombre`, `modo` (`autoguiada`/`con_prestador`), `sendero` (`LineString,4326`), `dificultad`, duración min/max, `temporada`, `requiere_equipo`, `edad_min`, `costo`, `es_recomendacion`, `estado` y timestamps con trigger propio.
+  - `tarifa`: `id`, `ficha_id`, `nombre`, `tipo_persona` (`adulto`/`nino`/`estudiante`/`inapam`/`general`), `precio`, `moneda` (`MXN`), `unidad` (`persona`/`vehiculo`/`grupo`), `condiciones`, vigencia y `es_base`; índice único parcial `uq_tarifa_base_ficha` (una base por ficha).
+  - `servicio` y `actividad` refuerzan `ficha.tipo` con FK compuesta `(ficha_id, tipo)` contra `ficha (id, tipo)`.
+  - Jerarquía de lugares: función `validar_ciclo_lugar_padre()` y trigger `trg_poi_lugar_padre_ciclo` (`BEFORE INSERT OR UPDATE OF lugar_padre_id ON poi`) que rechaza ciclos profundos y la auto-referencia.
+- Pruebas e2e en `apps/api/test/catalogo.e2e-spec.ts` (bloque OLA-2-B3): guía con punto de encuentro, servicio sin ubicación, renta en sitio, tarifas con base única, jerarquía con hijo/nieto y ciclos, convivencia de tipos y borrado en cascada. Limpieza por prefijo, borrando fichas de subtipo antes que los POIs.
+- No se tocaron seeds, contratos, repositorios, DTOs, móvil, admin ni el resto de las suites. `trekko_dev` no se migró.
+
+## Motivo
+- Ejecutar solo OLA-2-B3 (esquema + pruebas) sin adelantar la API de B5 ni romper las lecturas actuales de `poi`.
+
+## Estado de las bases
+- `trekko_dev`: **no se migró** (`db:migrate` no se ejecutó). Sigue con 6 perfiles, 5 destinos, 6 categorías, 10 POIs y 2 rutas; `ficha` no existe ahí.
+- `trekko_test`: migración aplicada y probada; `up → down → up` la ejercitan `db-base.e2e-spec.ts` y el ciclo de `db-esquema-f1.e2e-spec.ts`.
+
+## Archivos afectados
+- `apps/api/src/database/migrations/1796881300000-ServiciosActividadesTarifas.ts` (nuevo)
+- `apps/api/test/catalogo.e2e-spec.ts`
+- `docs/DECISIONES.md`, `MODIFICACIONES.md`
+## Archivos adicionales justificados (fuera del listado literal del bloque)
+- `apps/api/test/anfitriones.e2e-spec.ts` y `apps/api/test/db-esquema-f1.e2e-spec.ts`: sus pruebas de reversibilidad invocan directamente el `down` de B1/B2 de forma aislada. Las FKs nuevas de B3 (`servicio.prestador_id`, subtipos → `ficha`) y el trigger de ciclos sobre `poi.lugar_padre_id` hacen que ese `down` falle si B3 sigue aplicada. Se añadió **solo** la reversión de B3 antes de la prueba y su reaplicación después; ninguna aserción cambió. Sin este ajuste las dos suites quedaban en rojo aunque el `down` real de TypeORM (que revierte B3 primero) sí es correcto.

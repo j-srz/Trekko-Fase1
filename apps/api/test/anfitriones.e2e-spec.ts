@@ -12,6 +12,7 @@ import {
 import { DataSource } from 'typeorm';
 import { ejecutarImportacion } from '../src/cli/import-pois.command';
 import { PrestadorContacto1796878184507 } from '../src/database/migrations/1796878184507-PrestadorContacto';
+import { ServiciosActividadesTarifas1796881300000 } from '../src/database/migrations/1796881300000-ServiciosActividadesTarifas';
 import {
   AnfitrionesService,
   PrestadoresService,
@@ -1153,10 +1154,14 @@ describe('BACK-05 — anfitriones', () => {
 
     it('down elimina la columna y la tabla, y up las restaura', async () => {
       const migracion = new PrestadorContacto1796878184507();
+      // OLA-2-B3: `servicio.prestador_id` referencia `prestador`; se revierte
+      // B3 primero para poder probar el `down` de B1 de forma aislada.
+      const migracionB3 = new ServiciosActividadesTarifas1796881300000();
       const queryRunner = dataSource.createQueryRunner();
       await queryRunner.connect();
 
       try {
+        await migracionB3.down(queryRunner);
         await migracion.down(queryRunner);
 
         const tabla = await dataSource.query<Array<{ reg: string | null }>>(
@@ -1174,6 +1179,7 @@ describe('BACK-05 — anfitriones', () => {
         expect(columna).toHaveLength(0);
 
         await migracion.up(queryRunner);
+        await migracionB3.up(queryRunner);
 
         const tablaRestaurada = await dataSource.query<
           Array<{ reg: string | null }>
