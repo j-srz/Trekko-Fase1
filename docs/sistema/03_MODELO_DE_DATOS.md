@@ -4,6 +4,8 @@
 
 ---
 
+> **Esquema real generado desde la base:** [`ESQUEMA_ACTUAL.md`](./ESQUEMA_ACTUAL.md) — 32 tablas con columnas, tipos, PK/FK, checks e índices al cierre de Ola 4.
+
 ## 1. Convenciones
 
 - Tablas y columnas en `snake_case`, plural/singular según el esquema existente.

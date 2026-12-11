@@ -36,6 +36,7 @@ Cada documento indica su estado al inicio. Si algo está marcado ⬜, describe e
 | 11 | [Despliegue](./11_DESPLIEGUE.md) | Docker, Nginx, TLS, entornos, CI/CD, respaldos y monitoreo |
 | 12 | [Pruebas y calidad](./12_PRUEBAS.md) | Pirámide, suites, comandos, conteos y compuertas QA |
 | 13 | [Roadmap y riesgos](./13_ROADMAP.md) | Olas, decisiones abiertas, riesgos y próximos pasos |
+| 14 | [Esquema actual generado](./ESQUEMA_ACTUAL.md) | Columnas, tipos, PK/FK, checks e índices de las 32 tablas de `trekko_dev` (Ola 4) |
 
 ---
 
