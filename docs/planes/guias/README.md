@@ -154,6 +154,6 @@ Un bloque se considera terminado cuando:
 | 1 | 🟨 Local | Bloques B1–B6 implementados; pendiente validación humana y device |
 | 2 | 🟨 Local | B1–B6 implementados y verificados en local; pendiente validación en device, 30 POIs reales y aprobación humana |
 | 3 | 🟨 Local | B1–B3 implementados y verificados en local; pendiente APK/device, comparativa de dos perfiles y job del worker |
-| 4 | 🟨 Código en main | B1–B3 mergeados en 33e980; 	rekko_dev migrada con datos intactos. Pendiente: APK/device, UI de negocios/suscripciones, delta de ofertas y aprobación humana |
+| 4 | 🟨 Código en main | B1–B3 mergeados en 33e980; APK 4c2ee10 instalada y migración v3→v4 OK. Pendiente: device real, UI de negocios/suscripciones, delta de ofertas, UX municipio y aprobación humana |
 
 > Actualizar esta tabla al cerrar cada ola.

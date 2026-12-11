@@ -8,7 +8,7 @@ Monorepo **spec-driven**. La implementación avanza un paso de `docs/specs/` a l
 
 > **Actualización 2026-12-10 — Ola 3:** `step/OLA-3` quedó **fusionada en `main` localmente** con `--no-ff` (sin push). Valhalla 3.9.3 autoalojado con extracto de Aguascalientes `osm-2026-12-10`; `config_generador`, `traslado` (FK a `poi.ficha_id`), worker CLI de matriz y polylines, y el generador usa traslados reales con `modoTransporte` (`auto|caminando|bicicleta`). `trekko_dev` migrada forward: 270 traslados (90 por perfil) y 21 polylines de pares usados; 8 usuarios, 10 POIs, 10 fichas, 2 rutas intactos. Verificación: API 37 suites/360 + núcleo 5/29, móvil 87/431 + `expo export`, admin 8 pruebas + build. Ola 3 sigue **🟨** por validación en device/APK y por la comparativa de dos perfiles pendiente.
 
-> **Actualización 2026-12-10 — Ola 4:** `step/OLA-4` quedó fusionada en `main` (`b33e980`) y empujada. Retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` e `itinerario_parada.traslado_km`; contratos finales y WatermelonDB v4. `trekko_dev` quedó migrada con 10 POIs, 10 fichas, 29 media, 2 rutas y 8 usuarios; respaldo en `%TEMP%\trekko_dev_pre_ola4.dump`. Verificación: API 37 suites/361 + núcleo 5/29, móvil 87/432 + `expo export`, admin 8 + build. Ola 4 sigue 🟨 por APK/device, UI de negocios/suscripciones y delta de ofertas.
+> **Actualización 2026-12-10 — Ola 4:** `step/OLA-4` quedó fusionada en `main` (`b33e980`) y empujada. Retira `v_poi_api`, `poi.horario`, `poi.fotos`, `poi.contacto` e `itinerario_parada.traslado_km`; contratos finales y WatermelonDB v4. `trekko_dev` quedó migrada con 10 POIs, 10 fichas, 29 media, 2 rutas y 8 usuarios; respaldo en `%TEMP%\trekko_dev_pre_ola4.dump`. Verificación: API 37 suites/361 + núcleo 5/29, móvil 87/432 + `expo export`, admin 8 + build. APK `b4c2ee10` instalada en el emulador; migración WatermelonDB v3→v4 OK. Ola 4 sigue 🟨 por device real, UI de negocios/suscripciones (BACK-11), delta de ofertas, UX de municipio por defecto y aprobación humana.
 
 ## Fuente de verdad y flujo de trabajo
 
@@ -76,6 +76,8 @@ corepack pnpm --filter api seed:dev     # requiere ADMIN_SEED_CORREO/PASSWORD en
 - Las migraciones usan SQL crudo en `up/down`, nombre `<epoch-ms>-<PascalCase>.ts`, y el glob de `data-source.ts` carga `*.{ts,js}`.
 
 ## Trampas conocidas
+
+- **EAS — archivo de 660 MB:** `infra/valhalla/data` pesa ~679 MB y no estaba en `.gitignore`; EAS lo subía completo. `.easignore` y `.gitignore` lo excluyen. No quitar esas reglas ni volver a lanzar EAS con los tiles dentro del repo.
 
 - **OLA-3 — Valhalla:** dev publica `127.0.0.1:8002` (loopback) para que el API del host lo alcance; **prod no publica nada** y solo se llega por `http://valhalla:8002`. El servidor no debe exponerse a la LAN. `/status` es el healthcheck.
 - **OLA-3 — extracto:** el `.osm.pbf`, los tiles y el `tar` viven en `infra/valhalla/data/` (ignorado). `version_red=osm-2026-12-10`; al actualizar el extracto hay que subir la versión y recalcular `traslado`. La atribución ODbL debe seguir visible.
